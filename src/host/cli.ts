@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { ModelRuntime, SettingsManager } from "@earendil-works/pi-coding-agent";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { loadClaudeCodeProvider } from "../layer/claude-code.ts";
+import { BASE_VARIABLES, loginShell, probeLoginEnvironment } from "../layer/environment.ts";
 import { createPrompt } from "../layer/prompt.ts";
 import { createSkills } from "../layer/skills.ts";
 import { PierClient } from "./client.ts";
@@ -76,7 +77,6 @@ async function attachTui(target: AttachTarget, mode: TuiMode): Promise<number> {
 		socketPath: await reachable(),
 		target,
 		cwd: process.cwd(),
-		env: environment(),
 	});
 }
 
@@ -100,13 +100,6 @@ async function reachable(): Promise<string> {
 	} catch (error) {
 		throw new Error(`No pier daemon on ${path}: start one with \`pier daemon\``, { cause: error });
 	}
-}
-
-/** This process's environment, as the tools of the conversation will see it. */
-function environment(): Record<string, string> {
-	return Object.fromEntries(
-		Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
-	);
 }
 
 async function daemon(): Promise<number> {
@@ -134,6 +127,9 @@ async function daemon(): Promise<number> {
 	// Before this pier's Durable migrates the store, which the pier before can't then read.
 	const backup = backupBeforeUpgrade(store);
 	if (backup !== undefined) log(upgradeLine(backup));
+	// The base of every tool call's variables: the login shell's, read once, as a new terminal gets them.
+	const shell = loginShell();
+	const login = await probeLoginEnvironment(shell);
 	const models = await ModelRuntime.create({ allowModelNetwork: false, refreshOnCreate: false });
 	models.registerNativeProvider(await loadClaudeCodeProvider());
 	const running = await startDaemon({
@@ -144,8 +140,18 @@ async function daemon(): Promise<number> {
 		thinkingLevel,
 		...(maxTurns === undefined ? {} : { maxTurns }),
 		extensions: [createPrompt(), createSkills({ paths: skills })],
+		environment: {
+			login,
+			...(config.tools?.variables === undefined ? {} : { settings: config.tools.variables }),
+			...(config.tools?.timeout === undefined ? {} : { timeoutSeconds: config.tools.timeout }),
+			...(config.tools?.projectWait === undefined ? {} : { projectWaitMs: config.tools.projectWait * 1000 }),
+		},
 		log,
 	});
+	const kept = Object.keys(login).filter((name) =>
+		BASE_VARIABLES.some((entry) => (typeof entry === "string" ? entry === name : entry.test(name))),
+	);
+	log(`tools' base: ${shell}'s login environment, ${kept.length} of ${Object.keys(login).length} variables kept`);
 	log(`config ${configFile}: ${describeConfig(config)}`);
 	log(`storage ${store}`);
 	log(`skills ${skills.length === 0 ? "(none beyond projects')" : skills.join(" ")}`);
