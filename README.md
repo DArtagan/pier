@@ -161,15 +161,12 @@ one conversation. Each conversation's tools run in its directory, with the envir
 of the last pane that attached to it.
 
 The socket and the storage are where "Where pier keeps its state" (below) says;
-`PIER_SOCKET` and `PIER_STATE_DIR` move them. `PIER_MODEL`
-(`claude-code/claude-opus-5-5`) and `PIER_THINKING` (`high`) set what a new
-conversation runs with. `PIER_MAX_TURNS` (`300`, or `off`) is the most tool rounds one
-run takes: a run that reaches it stops without an answer, and a message goes on. It
-stops a loop, not a long task (the longest run by 2026-12-10 took 173 rounds), and the
-daemon gives it to each conversation it opens that has no limit of its own. The daemon
-refuses to start with a model it can't run, a thinking level that isn't pi's, or a
-limit that isn't a whole number. `PIER_SKILLS` lists the skills the daemon offers
-(below, "Skills").
+`PIER_SOCKET` and `PIER_STATE_DIR` move them. What a new conversation runs with is the
+daemon's configuration (below). `PIER_MAX_TURNS` (`300`, or `off`) is the most tool
+rounds one run takes: a run that reaches it stops without an answer, and a message goes
+on. It stops a loop, not a long task (the longest run by 2026-12-10 took 173 rounds),
+and the daemon gives it to each conversation it opens that has no limit of its own. The
+daemon refuses to start with a limit that isn't a whole number.
 
 ## Where pier keeps its state
 
@@ -189,9 +186,10 @@ $XDG_STATE_HOME/pier/               the state ($PIER_STATE_DIR; default ~/.local
 ```
 
 The daemon also runs in the state directory, so Claude Code, started from it outside
-any conversation's directory, sees nothing of a project. pier writes nothing else:
-its configuration is pi's `~/.pi/agent` (settings and credentials, shared with classic
-pi), and its log is the daemon's standard error (the journal, under systemd).
+any conversation's directory, sees nothing of a project. pier writes nothing else. It
+reads its own configuration (below, "Configuration"), and pi's `~/.pi/agent` (models'
+settings and credentials, shared with classic pi); its log is the daemon's standard
+error (the journal, under systemd).
 
 **The copies from before an upgrade.** A Durable release can change the store two
 ways, and once a newer pier has written it, an older one can't read it: how it's laid
@@ -230,6 +228,32 @@ The copies are for going back after an upgrade, on the host that made them, not 
 backup of the conversations: backing up the state directory is the user's concern.
 Anything may delete them once the new release is known to be good.
 
+## Configuration
+
+The daemon owns its configuration: `$XDG_CONFIG_HOME/pier/config.yaml`, or the file
+`PIER_CONFIG` names. It's read once, when the daemon starts, which logs what it read.
+No file means the defaults. A file that isn't YAML, or holds a key or value pier doesn't
+know, stops the daemon with the file's path and what's wrong: quote a value that YAML
+would read as a number or a boolean (`"1.10"`, `"yes"`).
+
+```yaml
+model: claude-code/claude-opus-5-5   # provider/model, for new conversations
+thinking: high                       # one of pi's thinking levels
+skills:                              # skill directories, absolute (below, "Skills")
+  - /nix/store/…-ketch/share/skills/ketch
+tools:
+  variables:                         # set for every tool call
+    GIT_CONFIG_GLOBAL: /home/will/.config/git/config-agent
+  timeout: 600                       # seconds, for a bash call that sets none
+```
+
+`PIER_MODEL`, `PIER_THINKING` and `PIER_SKILLS` override `model`, `thinking` and
+`skills`. The daemon refuses to start with a model it can't run, or a thinking level
+that isn't pi's. `tools` is checked and logged, but not applied yet: tools still run
+with the environment of the pane that last attached. On Will's hosts Nix writes the
+file; elsewhere it's written by hand. The service manager (systemd, or a foreground
+`pier daemon`) only supervises.
+
 ## Layout
 
 - `src/layer/` is what carries over to Earendil's app (`docs/vision.md`), and never imports the
@@ -243,8 +267,8 @@ Anything may delete them once the new release is known to be good.
 - `src/host/` is what's thrown away when Earendil's app takes over: `daemon.ts` runs the Harness and
   serves it on the socket, `protocol.ts` is what goes over it (the daemon checks each
   request against its schemas), `client.ts` and `tui.ts` are the client (`commands.ts`
-  its slash commands and their menus), and `cli.ts` is `pier` (`defaults.ts` the model
-  it runs).
+  its slash commands and their menus), and `cli.ts` is `pier` (`config.ts` the daemon's
+  configuration, `defaults.ts` the model it runs).
 - `scripts/` holds the tools pier's upkeep runs:
   - `gate/`, the gate: real Claude Code turns against a Durable Harness, each step in
     its own process so it can be killed;
@@ -327,8 +351,8 @@ then runs the command it describes with `bash`, in the pane's environment. So th
 command must be on the pane's PATH. They come from two places, read before each
 request, so a change shows on the next one:
 
-- **`PIER_SKILLS`**: the daemon's skill directories, absolute paths separated by `:`
-  as in `PATH`. Each is one skill (holding `SKILL.md`) or a directory of them. Point it
+- **`skills`** in the configuration, or **`PIER_SKILLS`**: the daemon's skill
+  directories, absolute paths (in `PIER_SKILLS`, separated by `:` as in `PATH`). Each is one skill (holding `SKILL.md`) or a directory of them. Point it
   at a package's `share/skills/<pname>`, where nixpkgs' `installAgentSkills` hook puts
   a package's skills (`share/skills/<pname>/<skill>/SKILL.md`). The daemon reads it
   when it starts, and logs the list.
@@ -337,8 +361,8 @@ request, so a change shows on the next one:
   repository, only its own directory.
 
 When two skills share a name, the project's wins, then the nearer directory, then the
-earlier one in `PIER_SKILLS`. pier reads nothing of classic pi's for skills: not
-`~/.pi/agent/skills`, not `settings.json`, not pi packages. Without `PIER_SKILLS`, only
+earlier one in the list. pier reads nothing of classic pi's for skills: not
+`~/.pi/agent/skills`, not `settings.json`, not pi packages. Without either, only
 projects' skills are offered.
 
 **No trust check.** A project's skills load without asking, as its AGENTS.md does
