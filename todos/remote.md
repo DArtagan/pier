@@ -434,7 +434,55 @@ Proposals are Claude's, until Will agrees.
    are `*.forge.local`. The LAN stays possible by address.
 8. **Towards C.** Keep "which host" and "where tools run" separate in names and code: a
    remembered host may later also be an environment (pi-env over the same SSH), which
-   is p3's slice 8 and belongs in `src/layer/`.
+   is p3's slice 8 and belongs in `src/layer/`. What p3 and pi-env have built since
+   (read 2026-11-29, pi-env 1.7.0, p3 at `ec4f8c0e3`):
+   - **pi-env's SSH is not the system's `ssh` as a person runs it.** `connectSsh`
+     deploys its daemon, verified by SHA-256, and runs `ssh` with `BatchMode=yes`,
+     `ForwardAgent=no`, `ClearAllForwardings=yes`, `ControlMaster=no`,
+     `RemoteCommand=none` and `SendEnv=-*`. It checks host keys strictly against the
+     application's own known-hosts file, under a fixed alias, with
+     `GlobalKnownHostsFile=none`. `~/.ssh/config` is still read (or one named with
+     `configFile`), and an `identityFile` can be given. So component 1's "the agent,
+     `known_hosts` and `ProxyJump` work with no code of pier's" holds for model A's
+     channel, not for C. C would need pier to keep a known-hosts file, show a host's
+     fingerprint once to accept it (`scanHostKey`, `acceptHostKey`), and give a key
+     that works without an agent. That fits `todos/credentials.md`: the agent's SSH,
+     not Will's unlocked key. p3 builds C the same way: the server, not the worker,
+     holds the connection (slice 8), and its SSH machine type isn't built yet
+     (ERNDL-731).
+   - **Everything pier needs for C is in one published package**,
+     `@earendil-works/pi-env`, released with pi under one version:
+     - `RemoteExecutionEnv`, a Durable `ExecutionEnv` whose results match
+       `NodeExecutionEnv` on the far machine;
+     - `listFiles`;
+     - `openProcess`, for an MCP server there;
+     - `openTerminal`, a login shell in a pseudo-terminal.
+
+     Since 1.7.0 its daemon kills every process of a command's or terminal's session
+     when it ends, which closes, for remote work, the gap of "Tools escape a
+     process-group kill" (`docs/history.md`).
+   - **Terminals for people, apart from the agent.** p3 opens shells for people on the
+     same machine as the agent, in pi-env's daemon, over one WebSocket per viewer,
+     drawn in the browser. For pier the useful part is the separation: "attach to the
+     host" and "a shell there" are separate requests on the same remembered host. A
+     `pier shell <host>` would only be `ssh <host>`, so it isn't worth building for
+     model A. It becomes worth it in C, or in the web UI (`todos/web.md`), where no
+     `ssh` is at hand.
+   - **Skills when tools run elsewhere.** pier offers a skill by its path, and the
+     model reads `SKILL.md` with the `read` tool, which runs where the tools run. In
+     model A that's the conversation's own host, where the skills are, so nothing
+     changes. In C the `read` tool would look on the far machine, where pier's skill
+     directories (`$PIER_SKILLS`, Nix store paths) may not exist. p3 has the answer:
+     its prompt plugin lists skills by name and description only, and offers a
+     `skills_read({ name })` tool that reads the skill on p3's own machine. It returns
+     the text and the names of the skill's other files, as JSON. Its files "stay on the
+     Pi for now: the tool names them" (`plugins/prompt/worker.ts`). pier's version
+     would be a `read_skill` tool in `src/layer/skills.ts`, beside the section, reading
+     from the daemon's disk whatever the conversation's environment. Its catch is the
+     one p3 notes: a skill's scripts and references are on the daemon's machine, so a
+     skill that runs its own script still needs it on the far one. A project's own
+     skills (`.agents/skills` in the conversation's directory) are on the far machine
+     already, and would be read there.
 
 ## Open questions for Will
 

@@ -64,6 +64,14 @@ Until 2026-11-16, `docs/principles.md` ruled a web UI out (*"Don't build what p3
 - **p2's web UI** (`apps/p2/src/hosts/web/`) is under the pi repository's MIT licence.
   It's useful to read for layout and for its Elanor integration (`elanor.css`,
   `ElanorMarkdown.tsx`), not to lift: it's built on Chord's app kit.
+- **p3's terminals** (`apps/p3/plugins/terminals`, read 2026-11-29 at `ec4f8c0e3`): a
+  person's shell on a machine, in pi-env's daemon (`openTerminal`), sent over one
+  binary WebSocket per viewer and drawn on the page by libghostty-vt (WebAssembly, so
+  the page's CSP needs `'wasm-unsafe-eval'`). Its output is kept in a ring per terminal
+  (`environments/ring.ts`), so a viewer that comes later reads the tail. About 3,200
+  lines with its view, built on p3's things and Elanor, so not reusable as it is. If
+  the phone ever needs a shell as well as a conversation, the pieces are pi-env's
+  `openTerminal` and a terminal emulator for the page, not pier's protocol.
 - **For classic pi**, Will's hosts already run agegr's pi-web and Pi Remote Control
   over the tailnet (dotfiles' `modules/pi/remote.nix`). They don't see pier's
   conversations.

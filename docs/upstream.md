@@ -235,7 +235,9 @@ transaction form of `submit()` into `admit()`; 1.7.0's changes are internal.
     and description rules. Instructions are things the same way, one prompt section
     each, written in Configure rather than read from AGENTS.md. pier's skills and
     AGENTS.md (read from the working directory) don't carry over as they are; they'd
-    become things.
+    become things. `skills_read` reads a skill on p3's own machine, wherever the
+    agent's tools run: what pier would need once tools run on another host
+    (`todos/remote.md`, component 8).
 - **Radius**, Earendil's hosted service: a paid model gateway, web search, shared
   artifacts and an MCP server, closed source (radius.earendil.com/docs, 2026-11-13).
   In p2 and p3 it's also the relay for remote access, the planned home of backups, one
