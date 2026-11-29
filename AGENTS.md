@@ -105,3 +105,18 @@ on (`<name>.evidence.md`). Both are deleted once the work lands. See `todos/READ
 
 `docs/` describes pier as it is now, never what's planned; `docs/history.md` is the one
 file there that isn't present tense. See `docs/README.md`.
+
+## Captures
+
+What's pulled out of a running thing to study or compare goes under
+`captures/<topic>/` at the root of the checkout doing the work, never the home
+directory or `/tmp`: the gate's `checks.json` and log, the wire sample's output, bench
+runs, a copy of the live store, upstream clones. `.gitignore` excludes `captures/`,
+because a capture holds whatever the process held (a store's conversations, tokens,
+paths), and nobody reads a dump line by line before `git add`.
+
+A capture lives as long as its checkout: `git worktree remove` deletes ignored files
+without asking, so a worktree's captures go with it. What needs to outlast that, such
+as the last gate's `checks.json` for the next update to compare with, is taken in the
+main checkout (`~/repositories/pier/captures/`), or its figures quoted in `docs/` or a
+spec.

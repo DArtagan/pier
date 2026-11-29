@@ -17,3 +17,6 @@ result
 
 # git worktrees
 .worktrees/
+
+# Captures, which hold whatever the captured process held. See "Captures" in AGENTS.md.
+/captures/

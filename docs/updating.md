@@ -19,20 +19,30 @@ with three aims:
   under one version. `<old>` is what `package.json` pins; `<new>` may skip a release
   (1.6.0 went straight to 1.7.0, past 1.6.1), so every changelog below runs from
   `<old>` to `<new>`, the releases between included.
-- **Clone upstream into a scratch directory**, never into the repo, then start the
-  gate's prerequisites: nothing below needs it, but the slow parts can overlap.
+- **Captures** go under `captures/` (`AGENTS.md`, "Captures"). What the next update
+  reuses or compares against goes in the main checkout's, which outlives the worktree:
 
   ```bash
-  mkdir -p /tmp/pier-upstream && cd /tmp/pier-upstream
+  KEEP=~/repositories/pier/captures     # kept between updates: upstream clones, gate checks
+  RUN=$PWD/captures/update-<new>         # this update's, in the worktree: goes with it
+  mkdir -p "$KEEP/upstream" "$KEEP/gate" "$RUN"
+  ```
+
+- **Clone upstream into `$KEEP/upstream`**, outside any package directory, then start
+  the gate's prerequisites: nothing below needs it, but the slow parts can overlap.
+
+  ```bash
+  cd "$KEEP/upstream"
   git clone -q --depth 1 --branch v<old> https://github.com/earendil-works/pi pi-<old>
   git clone -q --depth 1 --branch v<new> https://github.com/earendil-works/pi pi-<new>
   git clone -q https://github.com/earendil-works/pi pi-main            # for p3
   git clone -q https://github.com/earendil-works/pi-claude-code pcc
   ```
 
-  Two tagged clones let you diff exactly what changed in the files pier leans on. A
-  scratch directory left from the last update can stay: `git -C pi-main pull` and
-  `git -C pcc pull` bring those up to date.
+  Two tagged clones let you diff exactly what changed in the files pier leans on. The
+  clones stay between updates: `<old>`'s is the last update's `<new>`, and `git -C
+  pi-main pull` and `git -C pcc pull` bring those up to date. Delete tags older than
+  `<old>`.
 - **What `<old>` to `<new>` touched**, as a map before reading, in the packages pier
   imports:
 
@@ -182,8 +192,10 @@ In order, cheapest first; stop and fix at the first failure.
    long transcript). Diff the sample's output with `main`'s, ignoring ids and times:
 
    ```bash
+   node experiments/wire/sample.ts > "$RUN/wire-new.txt"
+   (cd ~/repositories/pier && node experiments/wire/sample.ts) > "$RUN/wire-main.txt"
    strip() { sed -E 's/[0-9]{10,}//g; s/:[a-z0-9]{8,}"/"/g' "$1"; }
-   diff <(strip /tmp/wire-old.txt) <(strip /tmp/wire-new.txt)
+   diff <(strip "$RUN/wire-main.txt") <(strip "$RUN/wire-new.txt")
    ```
 
    Compare the bench with `main`'s on the same Node, alternating the two trees and
@@ -196,13 +208,13 @@ In order, cheapest first; stop and fix at the first failure.
    consistently; the system may have no `sqlite3`):
 
    ```bash
-   mkdir -p /tmp/pier-store-copy/state /tmp/pier-store-copy/run && chmod 700 /tmp/pier-store-copy/run
+   COPY="$RUN/store"; mkdir -p "$COPY/state" "$COPY/run" && chmod 700 "$COPY/run"
    node -e 'const { DatabaseSync } = require("node:sqlite");
      const db = new DatabaseSync(process.env.HOME + "/.local/state/pier/pier.sqlite", { readOnly: true });
-     db.exec("VACUUM INTO '\''/tmp/pier-store-copy/state/pier.sqlite'\''");'
-   PI_CLAUDE_CODE_COMMAND=false PIER_SOCKET=/tmp/pier-store-copy/run/pier.sock \
-     PIER_STATE_DIR=/tmp/pier-store-copy/state node src/host/cli.ts daemon &
-   PIER_SOCKET=/tmp/pier-store-copy/run/pier.sock node src/host/cli.ts list --all
+     db.prepare("VACUUM INTO ?").run(process.argv[1]);' "$COPY/state/pier.sqlite"
+   PI_CLAUDE_CODE_COMMAND=false PIER_SOCKET="$COPY/run/pier.sock" \
+     PIER_STATE_DIR="$COPY/state" node src/host/cli.ts daemon > "$COPY/daemon.log" 2>&1 &
+   PIER_SOCKET="$COPY/run/pier.sock" node src/host/cli.ts list --all
    ```
 
    Every conversation should list, and the daemon's log show no reports. Then stop it,
@@ -217,16 +229,20 @@ In order, cheapest first; stop and fix at the first failure.
    it runs:
 
    ```bash
-   nohup devenv shell -- bash -c 'node --version; npm run gate' > /tmp/pier-gate.log 2>&1 &
+   nohup devenv shell -- bash -c 'node --version; npm run gate' > "$RUN/gate.log" 2>&1 &
    ```
 
-   Don't run `npm install` in the tree while it runs. Record its count, Node and Claude Code versions
-   (`claude --version`) in the commit message, and the result in `docs/history.md`.
-   A count that differs from the last run's is worth explaining: compare `checks.json`
-   in the gate's state directory with the last run's. The state directory is in `/tmp`
-   and doesn't outlast a reboot, so keep its `checks.json` with the log (`cp
-   /tmp/pier-gate-*/checks.json ~/.local/state/pier/gate-<version>.json`) for the next
-   update to compare against.
+   Don't run `npm install` in the tree while it runs. Record its count, Node and Claude
+   Code versions (`claude --version`) in the commit message, and the result in
+   `docs/history.md`. The gate's own state directory is a `mkdtemp` in `/tmp`, named on
+   the log's last line ("State: …"); keep its `checks.json` for the next update:
+   `cp <state>/checks.json "$KEEP/gate/<new>.json"`. A count that differs from the last
+   run's is worth explaining: compare the two.
+
+   ```bash
+   checks() { jq -r '.[] | "\(.ok) \(.group): \(.check)"' "$1"; }
+   diff <(checks "$KEEP/gate/<old>.json") <(checks "$KEEP/gate/<new>.json")
+   ```
 5. **By hand, in tmux**, if what a person sees changed (pi-tui, the coding agent's
    components, the theme): a real conversation with tools, Ctrl+O, a menu, `/tree`.
    Say in the pull request whether this was done.
