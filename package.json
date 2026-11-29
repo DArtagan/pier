@@ -31,12 +31,12 @@
 		"@earendil-works/pi-schema": "1.7.0",
 		"@earendil-works/pi-tui": "1.7.0",
 		"jiti": "2.7.0",
-		"ws": "8.23.0"
+		"ws": "8.23.1"
 	},
 	"devDependencies": {
-		"@types/node": "26.6.6",
+		"@types/node": "26.6.11",
 		"@types/ws": "8.18.2",
 		"typescript": "7.0.2",
-		"vitest": "5.1.1"
+		"vitest": "5.1.2"
 	}
 }
