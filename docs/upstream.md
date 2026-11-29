@@ -7,7 +7,9 @@ versions pier runs; an update replaces what changed (`docs/updating.md`).
 
 ## Pi Durable, as pier uses it
 
-Read from Durable 1.6.0's source and changelogs (a clone at `v1.6.0`), 2026-11-23.
+Read from Durable 1.6.0's source and changelogs (a clone at `v1.6.0`), 2026-11-23, and
+again at `v1.7.0`, 2026-11-29. 1.6.1 tagged Durable's unions with `kind` and split the
+transaction form of `submit()` into `admit()`; 1.7.0's changes are internal.
 
 - **A library, not an app.** A harness: storage, tasks, conversations, extensions,
   compaction. The coding agent (`pi`) doesn't use it, and pi 1.2.0 removed the
@@ -15,12 +17,12 @@ Read from Durable 1.6.0's source and changelogs (a clone at `v1.6.0`), 2026-11-2
   without notice between releases."
 - **Going back to an older Durable.** Three versions guard a store, each refusing
   what's newer than its code:
-  - SQLite's schema (`durable_schema`, 2 in 1.5.2 and 1.6.0): an older Durable won't
+  - SQLite's schema (`durable_schema`, 2 from 1.5.2 to 1.7.0): an older Durable won't
     open the store at all.
   - A document's version (`pi.live` 3, `pi.agent` 1, …; pier's own are 1): reading a
     newer one throws.
-  - A task's version (`pi.tool` 4 and `pi.generation` 3 in 1.6.0, 3 and 2 in 1.5.2): an
-    older Harness leaves a newer task `blocked`, `task_too_old`.
+  - A task's version (`pi.tool` 4 and `pi.generation` 3 from 1.6.0 to 1.7.0, 3 and 2 in
+    1.5.2): an older Harness leaves a newer task `blocked`, `task_too_old`.
 
   Going from 1.6.0 back to 1.5.2 meets only the last (tried 2026-11-24, on a copy).
   pier at 1.5.2 opened a store 1.6.0 had written, listed every conversation, and ran
@@ -146,9 +148,12 @@ Read from Durable 1.6.0's source and changelogs (a clone at `v1.6.0`), 2026-11-2
 - **pi-tui's `render()`** returns `readonly string[]`, and a `Container` returns the
   same cached array while its children are unchanged, so output must be copied before
   it's changed. Enter on a menu submits only from the command-name menu; pier's
-  `asPicker` sends an argument's command itself.
+  `asPicker` sends an argument's command itself. pi's `CustomEditor` runs Alt+Enter
+  (`app.message.followUp`) as an action, taking a menu's pick first as Enter does
+  (`confirmAutocomplete`); pier binds that action rather than catching the key ahead of
+  the editor.
 - **pi-claude-code** is pinned to `d5b5e04` (2026-11-05), its newest commit on
-  2026-11-23.
+  2026-11-29.
 - **Isolation, for later:** `@earendil-works/pi-env` runs tools on another machine
   through a small Rust daemon over SSH, while the harness and credentials stay local;
   Gondolin runs QEMU or krun micro-VMs. For that work to take up: pier trusts every
@@ -163,21 +168,34 @@ Read from Durable 1.6.0's source and changelogs (a clone at `v1.6.0`), 2026-11-2
   store per session (170–290 MiB each), owner sign-in, remote access through a tunnel
   or Radius. Its README: "p2 is a prototype. It will be gone soon. … Do not build on
   it."
-- **p3, "Pi Roam"**, its successor (`apps/p3/` on `main`, read at `ff0e0ff17`,
-  2026-11-23; still its newest p3 commit on 2026-11-24):
+- **p3, "Pi Roam"**, its successor (`apps/p3/` on `main`, read at `ae00a33b9`,
+  2026-11-29; 478 commits to `apps/p3` since `ff0e0ff17`, 2026-11-23, read through its
+  docs, not commit by commit):
+  - **Being reworked to a "target API"** (`docs/target-api.md`, `things-decisions.md`, an
+    18-chapter `tutorial/`, all new since 2026-11-27): "things" (a notebook, a login, a
+    machine, a session's agent), each of a kind a plugin declares, with owners, and
+    "ticks" that grant people and agents rights on them. A session "follows" one party
+    and gets that party's things (the coding tools, a login) without adding them by
+    hand. Plugins are trusted; an agent with a shell can do what the machine's user can
+    (2026-11-23). The slice briefs pier tracks (3, 7, 8, 9, 27) are unchanged; where
+    they and the target API differ, the target API wins (p3's `docs/README.md`).
+  - **Node 26.3.1 or newer** (`engines` in `apps/p3/package.json`), on pi 1.7.0, with
+    `@earendil-works/pi-env` and `pi-telemetry` among its dependencies.
   - "one Pi per person", built on Chord and Durable. One owner, who installs every
     plugin; almost everything is a plugin (the harness, models, environments, coding
     tools, the prompt, the transcript, people, apps, views, Radius). Plugins can
     provide model providers, so pi-claude-code would fit as one. Its docs never
     mention Claude Code. Data in `~/.pi/p3`, starting empty.
   - Built: slice 1, sessions with a worker per session (29.5 MiB idle), and the
-    release's three parts (slice 26: the build, the `p3` command, a supervisor),
-    under review. The base is a skeleton (2026-11-20), with only what must exist
-    before plugins load; the rest are plugins (`control`, `runner`, `sessions`,
-    `sign-in`). Not yet: the harness, models or chat. Nothing on npm
-    (`@earendil-works/p3` is 0.0.1, unpublished).
-  - Still briefs: the terminal client scaffold (slice 27), and a conversation,
-    models, environments and the prompt (slices 3, 7, 8, 9). Slice 8 settled one SSH
+    release's three parts (slice 26: the build, the `p3` command, a supervisor). The
+    base is a skeleton (2026-11-20), with only what must exist before plugins load.
+    It had four plugins on 2026-11-23 (`control`, `runner`, `sessions`, `sign-in`) and
+    has 19 on 2026-11-29, among them the harness (with subagents), providers (logins
+    and model catalogs), the prompt (instructions and skills, each a kind of thing),
+    the transcript, environments, the coding tools, and terminals (shells in pi-env's
+    daemon, drawn in the browser by libghostty-vt). Still no mention of Claude Code.
+    Nothing on npm (`@earendil-works/p3` is 0.0.1, unpublished).
+  - Still briefs: the terminal client scaffold (slice 27). Slice 8 settled one SSH
     connection per worker for remote environments, reused for everything.
   - **Node 26 or newer everywhere** (2026-11-18: "node 26+ all the way"), from a
     checkout and in tests; p3 ships with a Node of its own, likely as a single
@@ -208,6 +226,16 @@ Read from Durable 1.6.0's source and changelogs (a clone at `v1.6.0`), 2026-11-2
     the files, has no trust check, and reads none of classic pi's settings or packages.
     pier's `skills.ts` takes that shape: one extension lists them all, and a tool's
     extension would later add its directory, not a list of its own.
+  - **Skills as built** (`plugins/prompt`, read at `ae00a33b9`, 2026-11-29): not that
+    plan. A set of skills is a thing a person makes, whose setting is one folder under
+    the Pi's own `<data directory>/skills` (a folder outside it is refused); one prompt
+    section lists the skills of every set the session's agent may use, a name in two
+    sets the closer set's, and a `skills_read({ name })` tool reads one. No project or
+    machine scope yet, and SKILL.md is read with pi's front-matter reader and its name
+    and description rules. Instructions are things the same way, one prompt section
+    each, written in Configure rather than read from AGENTS.md. pier's skills and
+    AGENTS.md (read from the working directory) don't carry over as they are; they'd
+    become things.
 - **Radius**, Earendil's hosted service: a paid model gateway, web search, shared
   artifacts and an MCP server, closed source (radius.earendil.com/docs, 2026-11-13).
   In p2 and p3 it's also the relay for remote access, the planned home of backups, one

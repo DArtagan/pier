@@ -52,9 +52,10 @@ shows exactly what changed, and fails loudly when its text doesn't match.
 ## Working with Pi Durable
 
 - **Experimental, and pinned.** Every `@earendil-works/*` package is pinned exactly,
-  all to one release (1.6.0). It needn't match the pi nixpkgs ships: pier gets its
+  all to one release (1.7.0). It needn't match the pi nixpkgs ships: pier gets its
   packages from its own lockfile (see README, "Versions"). Breaking changes land in
-  minor releases (1.5.0 had about two dozen). Bump them together, by
+  minor releases (1.5.0 had about two dozen), and in patch releases too (1.6.1 had
+  seven in Durable). Bump them together, by
   `docs/updating.md`: changelogs, pier's workarounds, p3, then the tests and the gate.
 - **Read the source from a clone, not npm.** The npm packages ship `dist/` only.
   `git clone --depth 1 --branch v<version> https://github.com/earendil-works/pi` into

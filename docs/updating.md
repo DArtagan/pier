@@ -14,7 +14,13 @@ with three aims:
 
 - **Work in a worktree**: `git worktree add -b pi-<version> .worktrees/pi-<version>
   main`. Leave `main`'s working tree alone; it may hold Will's uncommitted work.
-- **Clone upstream into a scratch directory**, never into the repo:
+- **Check what's published**, first, for `<new>`: `npm view
+  @earendil-works/pi-durable time --json | tail -4`. The packages are released together,
+  under one version. `<old>` is what `package.json` pins; `<new>` may skip a release
+  (1.6.0 went straight to 1.7.0, past 1.6.1), so every changelog below runs from
+  `<old>` to `<new>`, the releases between included.
+- **Clone upstream into a scratch directory**, never into the repo, then start the
+  gate's prerequisites: nothing below needs it, but the slow parts can overlap.
 
   ```bash
   mkdir -p /tmp/pier-upstream && cd /tmp/pier-upstream
@@ -24,9 +30,16 @@ with three aims:
   git clone -q https://github.com/earendil-works/pi-claude-code pcc
   ```
 
-  Two tagged clones let you diff exactly what changed in the files pier leans on.
-- **Check what's published**: `npm view @earendil-works/pi-durable time --json | tail`
-  and the same for the other packages. They're released together, under one version.
+  Two tagged clones let you diff exactly what changed in the files pier leans on. A
+  scratch directory left from the last update can stay: `git -C pi-main pull` and
+  `git -C pcc pull` bring those up to date.
+- **What `<old>` to `<new>` touched**, as a map before reading, in the packages pier
+  imports:
+
+  ```bash
+  diff -rq pi-<old>/packages pi-<new>/packages -x CHANGELOG.md -x test -x '*.test.ts' \
+    | grep -E "packages/(durable|coding-agent|tui|ai|chord|schema)/src"
+  ```
 
 ## 1. Read
 
@@ -43,10 +56,16 @@ commit messages, `docs/upstream.md`, and the report at the end.
   done
   ```
 
-  Breaking changes first. Then read "Added" asking whether it does something pier does
-  for itself. A changelog can miss what matters to pier: a fix can land under no
-  heading at all. So **grep the new source for every workaround's subject** (below),
-  whatever the changelog says.
+  The awk range takes every release between the two, in one go. Breaking changes first;
+  they land in patch releases too (1.6.1 had seven in Durable). Then read "Added" asking
+  whether it does something pier does for itself, and "Fixed" asking whether pier has
+  the same bug in its own copy of upstream's behaviour (1.7.0 fixed Alt+Enter with a menu
+  open in pi's editor; pier caught the key ahead of the editor, so it had the bug too).
+  A changelog can miss what matters to pier: a fix can land under no heading at all, or
+  under another release's (1.7.0's Durable changelog is empty, its source not). So
+  **grep the new source for every workaround's subject** (below), whatever the
+  changelog says, and **diff Durable's `src/`** between the tags whatever its changelog
+  says: it's what pier stands on.
 - **What pier imports**, to know which changes touch it:
 
   ```bash
@@ -66,17 +85,43 @@ commit messages, `docs/upstream.md`, and the report at the end.
   For each: is the gap still there? Has the code pier copies or reaches into changed?
   Diff the upstream file between the two tags; a copy whose original changed needs
   bringing up to date. The comments carry no version: a workaround in the code is a gap
-  that's still open.
+  that's still open. To find each original's file and see whether it changed, for the
+  names the comments give:
+
+  ```bash
+  for sym in formatTokens getModelSearchText WorkingStatusIndicator InteractiveThemeController \
+      createInteractiveTui createChatViewport KEYBINDINGS getAssistantUsage; do
+    for f in $(grep -rl "\(function\|class\|const\) $sym\b" pi-<new>/packages/*/src); do
+      cmp -s "${f/pi-<new>/pi-<old>}" "$f" && echo "same $sym" || echo "CHANGED $sym $f"
+    done
+  done
+  ```
+
+  Beyond the copies, list where pier catches a key or event ahead of a pi component
+  (`tui.addInputListener` in `src/host/tui.ts`) and check the component's own handling
+  of it didn't change: pier's listener runs first, so it hides any fix.
 - **pi-claude-code's commits** since the pinned one (`git -C pcc log --oneline <pin>..`)
   and its `ARCHITECTURE.md`. It isn't released; it's a commit pinned as a tarball.
-- **p3**, on `main`: `git -C pi-main log --format='%h %cs %s' <last read>..HEAD --
-  apps/p3`, then `apps/p3/docs/decisions.md` (newest last), `docs/README.md`, and the
-  slice briefs pier tracks (3 transcript, 7 models, 8 environments, 9 prompt, 27
-  terminal). The last read's commit is in `docs/upstream.md`. Look for what changes
-  pier's course, and for what pier should follow now, such as p3's Node.
-- **The other dependencies**: `npm outdated`, then each one's release notes. And the
-  toolchain: Node's release lines (`https://nodejs.org/dist/index.json`), and what
-  devenv-nixpkgs offers.
+- **p3**, on `main`. The last read's commit is in `docs/upstream.md`. p3 moves fast
+  (478 commits in the six days to 2026-11-29), so read its docs, not its log:
+
+  ```bash
+  cd pi-main
+  git log --oneline <last read>..HEAD -- apps/p3 | wc -l
+  git diff --stat <last read>..HEAD -- apps/p3/docs
+  git diff <last read>..HEAD -- apps/p3/docs/decisions.md apps/p3/docs/README.md
+  git ls-tree --name-only <last read> apps/p3/plugins; ls apps/p3/plugins
+  grep -A2 '"engines"' apps/p3/package.json
+  ```
+
+  Then the slice briefs pier tracks (3 transcript, 7 models, 8 environments, 9 prompt,
+  27 terminal), if they changed, and the plugins that build what pier does: a brief can
+  stay unchanged while a plugin builds it otherwise (skills, 2026-11-29). Look for what
+  changes pier's course, and for what pier should follow now, such as p3's Node.
+- **The other dependencies**: `npm outdated`, then each one's release notes (`curl -s
+  https://api.github.com/repos/<owner>/<repo>/releases?per_page=3`). And the toolchain:
+  Node's release lines (`https://nodejs.org/dist/index.json`; note a security release
+  the devenv shell's Node is behind), and what devenv-nixpkgs offers.
 
 ## 2. Change
 
@@ -114,10 +159,13 @@ commit messages, `docs/upstream.md`, and the report at the end.
   p3's minimum. When Node's major changes, it changes in `devenv.nix`
   (`pkgs.nodejs_<n>`), `package.json`'s `engines`, `@types/node` and `AGENTS.md`.
 - **devenv**: try `devenv update`, then `devenv shell -- node --version`. If the
-  shell fails to build, update inputs one at a time (`devenv update git-hooks`,
-  `devenv update nixpkgs`) and keep the ones that build. devenv-nixpkgs' rolling
-  branch can break a hook's build (convco's, once); a nixpkgs held back for that says
-  so in its commit, and the next update tries again.
+  shell fails to build, `git checkout devenv.lock` and update inputs one at a time
+  (`devenv update devenv`, `devenv update git-hooks`, `devenv update nixpkgs`), keeping
+  the ones that build. devenv-nixpkgs' rolling branch can break a hook's build:
+  convco's (libgit2-sys) fails at rolling `958ba64` (2026-11-16), on 2026-11-23 and
+  2026-11-29. A nixpkgs held back for that says so in its commit, and the next update
+  tries again. `devenv update` writes the lock without a final newline, which the
+  end-of-file hook adds, failing the first commit: stage it again.
 - **Run every check inside the devenv shell**, so it runs on its Node:
   `devenv shell -- bash -c 'npm run check && npm run lint && npm run build && npm test'`.
   Outside it, `node` is the system's, which may be another major. The shell's start
@@ -131,8 +179,17 @@ In order, cheapest first; stop and fix at the first failure.
 1. `npm run check`, `npm run lint`, `npm run build`, `npm test`, in the devenv shell.
 2. The experiments that run offline: `node experiments/wire/sample.ts` (the wire
    format) and `node --expose-gc experiments/transcript/bench.ts` (the client with a
-   long transcript). Compare the bench with `main`'s on the same Node; record a change
-   worth noting in `docs/history.md`.
+   long transcript). Diff the sample's output with `main`'s, ignoring ids and times:
+
+   ```bash
+   strip() { sed -E 's/[0-9]{10,}//g; s/:[a-z0-9]{8,}"/"/g' "$1"; }
+   diff <(strip /tmp/wire-old.txt) <(strip /tmp/wire-new.txt)
+   ```
+
+   Compare the bench with `main`'s on the same Node, alternating the two trees and
+   running each at least twice: a tree's first run after a build can be a third slower
+   (972 against 673 ms on 2026-11-29, 662 against 664 on the third). Record a change
+   that holds in `docs/history.md`.
 3. **The live store, copied**: an update that bumps a document's version can make the
    store unreadable by the old pier, so check the new one opens it, before it's let
    near the real one. Copy it with SQLite's `VACUUM INTO` (it reads a live database
@@ -143,19 +200,33 @@ In order, cheapest first; stop and fix at the first failure.
    node -e 'const { DatabaseSync } = require("node:sqlite");
      const db = new DatabaseSync(process.env.HOME + "/.local/state/pier/pier.sqlite", { readOnly: true });
      db.exec("VACUUM INTO '\''/tmp/pier-store-copy/state/pier.sqlite'\''");'
-   PIER_SOCKET=/tmp/pier-store-copy/run/pier.sock PIER_STATE_DIR=/tmp/pier-store-copy/state \
-     node src/host/cli.ts daemon &
+   PI_CLAUDE_CODE_COMMAND=false PIER_SOCKET=/tmp/pier-store-copy/run/pier.sock \
+     PIER_STATE_DIR=/tmp/pier-store-copy/state node src/host/cli.ts daemon &
    PIER_SOCKET=/tmp/pier-store-copy/run/pier.sock node src/host/cli.ts list --all
    ```
 
    Every conversation should list, and the daemon's log show no reports. Then stop it,
-   and delete the copy.
+   and delete the copy. `PI_CLAUDE_CODE_COMMAND=false` keeps the copy off real Claude:
+   the daemon resumes every run the copy caught mid-way, and an update done in pier
+   itself is one (tried 2026-11-29: the run's generation failed at once, "Claude Code
+   status check failed", and its bash call was interrupted, in the copy only).
 4. **The gate**, `npm run gate`, in the devenv shell: required for a pi bump, a
    provider bump, or a Node bump (`docs/principles.md`, section 5). About fifteen
-   minutes, on Will's subscription. Record its count, Node and Claude Code versions
+   minutes, on Will's subscription. It runs on its own state directory and agent dir,
+   so start it in the background as soon as the tests pass, and write the docs while
+   it runs:
+
+   ```bash
+   nohup devenv shell -- bash -c 'node --version; npm run gate' > /tmp/pier-gate.log 2>&1 &
+   ```
+
+   Don't run `npm install` in the tree while it runs. Record its count, Node and Claude Code versions
    (`claude --version`) in the commit message, and the result in `docs/history.md`.
    A count that differs from the last run's is worth explaining: compare `checks.json`
-   in the gate's state directory with the last run's.
+   in the gate's state directory with the last run's. The state directory is in `/tmp`
+   and doesn't outlast a reboot, so keep its `checks.json` with the log (`cp
+   /tmp/pier-gate-*/checks.json ~/.local/state/pier/gate-<version>.json`) for the next
+   update to compare against.
 5. **By hand, in tmux**, if what a person sees changed (pi-tui, the coding agent's
    components, the theme): a real conversation with tools, Ctrl+O, a menu, `/tree`.
    Say in the pull request whether this was done.
@@ -165,14 +236,20 @@ In order, cheapest first; stop and fix at the first failure.
 - **Commits**: one per concern, each passing the hooks on its own. The pi bump is
   `feat: run on pi <version>` (it changes what pier runs on, and cuts a release); the
   toolchain is `build: …`; the docs are `docs: …`. Each message says what changed, why,
-  and what was checked, on which Node.
+  and what was checked, on which Node. To commit the pi bump apart from the other
+  dependencies after installing both, set the others back in `package.json` and run
+  `npm install --package-lock-only`, which rewrites the lock alone and leaves
+  `node_modules` (and a running gate) as it is; commit; then put them back.
 - **`docs/upstream.md`**: brought up to date, so it says what's true of the versions
   pier now runs, and the commit p3 was read at. Replace what changed rather than
   adding a dated layer on top; keep history only where it makes a point (a store that
   can't go back to an older version).
 - **README, `AGENTS.md`, `docs/principles.md`**: the pinned version, and every claim
   about upstream that changed. `grep -rn "<old version>" README.md AGENTS.md docs todos`
-  finds the first. Version numbers belong where pier pins them, not in comments.
+  finds the first. Specs in `todos/` that name the old version as evidence keep it: it's
+  what they were checked against; change one only if the update changes what it says.
+  `todos/upstream.md` is the exception: its gaps are re-checked on every update, so
+  drop one that closed, and keep the rest's descriptions true. Version numbers belong where pier pins them, not in comments.
 - **`docs/history.md`**: the gate's result, and anything that went wrong.
 - **dotfiles** packages pier (`pkgs/pier/package.nix`). A Node change needs its
   `nodejs` changed there when the release carrying it is packaged; say so in the
