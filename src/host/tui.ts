@@ -46,7 +46,7 @@ import { Footer, footerState } from "./footer.ts";
 import { type AttachTarget, type BlockedTask, DAEMON_CLOSING, type ModelSummary } from "./protocol.ts";
 import { type Run, runEndingAt, runLine } from "./run-line.ts";
 import { startTheme } from "./theme.ts";
-import { installKeybindings, isDequeueKey, isExpandKey, isThinkingKey, ToolCalls } from "./tool-calls.ts";
+import { FOLLOW_UP, installKeybindings, isDequeueKey, isExpandKey, isThinkingKey, ToolCalls } from "./tool-calls.ts";
 import { WorkingLine } from "./working.ts";
 
 const sgr = (open: number, close: number) => (text: string) => `\x1b[${open}m${text}\x1b[${close}m`;
@@ -511,18 +511,12 @@ export async function runTui(options: TuiOptions): Promise<number> {
 		const action = trimmed.startsWith("/") ? command(trimmed) : submit(trimmed, "steer");
 		void action.catch((error: unknown) => notify(red(errorText(error))));
 	};
+	bindFollowUp(editor, (text) => {
+		// `setText` doesn't redraw; without this the text stays until the next key.
+		tui.requestRender();
+		void submit(text, "followUp");
+	});
 	tui.addInputListener((data) => {
-		if (matchesKey(data, "alt+enter") || matchesKey(data, "ctrl+shift+enter")) {
-			const text = editor.getText().trim();
-			if (text !== "") {
-				editor.addToHistory(text);
-				editor.setText("");
-				// `setText` doesn't redraw; without this the text stays until the next key.
-				tui.requestRender();
-				void submit(text, "followUp");
-			}
-			return { consume: true };
-		}
 		if (isDequeueKey(data)) {
 			void dequeue().catch((error: unknown) => notify(red(errorText(error))));
 			return { consume: true };
@@ -578,6 +572,24 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	else tui.stop();
 	client.close();
 	return code;
+}
+
+/**
+ * Alt+Enter queues what's typed as a follow-up, as pi's editor runs it: with a menu open
+ * it first takes the picked item, as Enter does, and a command it sends as Enter would.
+ */
+export function bindFollowUp(editor: CustomEditor, followUp: (text: string) => void): void {
+	editor.onAction(FOLLOW_UP, () => {
+		const text = editor.getText().trim();
+		if (text === "") return;
+		if (text.startsWith("/")) {
+			editor.onSubmit?.(text);
+			return;
+		}
+		editor.addToHistory(text);
+		editor.setText("");
+		followUp(text);
+	});
 }
 
 /** The alternate screen, set up as pi's `createInteractiveTui` sets it up (not exported). */

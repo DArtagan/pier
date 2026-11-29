@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { asPicker, type CommandSource, commandCompletions, family } from "../src/host/commands.ts";
 import type { ConversationSummary, ModelSummary } from "../src/host/protocol.ts";
 import { installKeybindings } from "../src/host/tool-calls.ts";
-import { fillHistory } from "../src/host/tui.ts";
+import { bindFollowUp, fillHistory } from "../src/host/tui.ts";
 
 const MODELS: ModelSummary[] = [
 	{ provider: "claude-code", id: "claude-opus-5-5", thinkingLevels: ["low", "medium", "high", "xhigh", "max"] },
@@ -55,7 +55,7 @@ const source: CommandSource = {
 	cwd: "/work",
 };
 
-const KEYS = { up: "\x1b[A", down: "\x1b[B", enter: "\r", tab: "\t" };
+const KEYS = { up: "\x1b[A", down: "\x1b[B", enter: "\r", tab: "\t", altEnter: "\x1b\r", ctrlShiftEnter: "\x1b[13;6u" };
 
 /** pi's editor, with pier's commands, as the client sets it up; and what it sends. */
 function editor() {
@@ -75,7 +75,9 @@ function editor() {
 		sent.push(text.trim());
 		made.setText("");
 	};
-	return { editor: made, sent };
+	const followUps: string[] = [];
+	bindFollowUp(made, (text) => followUps.push(text));
+	return { editor: made, sent, followUps };
 }
 
 /** Let the menu's requests (some async) settle. */
@@ -163,6 +165,40 @@ describe("the commands' menu", () => {
 		await type(target, "/new");
 		target.handleInput(KEYS.enter);
 		await settle();
+		expect(sent).toEqual(["/new"]);
+	});
+});
+
+describe("Alt+Enter", () => {
+	it("queues what's typed as a follow-up, and Ctrl+Shift+Enter does too", async () => {
+		const { editor: target, sent, followUps } = editor();
+		await type(target, "one");
+		target.handleInput(KEYS.altEnter);
+		await type(target, "two");
+		target.handleInput(KEYS.ctrlShiftEnter);
+		expect(followUps).toEqual(["one", "two"]);
+		expect(sent).toEqual([]);
+		expect(target.getText()).toBe("");
+		target.handleInput(KEYS.up);
+		expect(target.getText()).toBe("two");
+	});
+
+	it("takes the picked item with a menu open, as Enter does, instead of queuing what's half typed", async () => {
+		const { editor: target, sent, followUps } = editor();
+		await type(target, "/model son");
+		target.handleInput(KEYS.altEnter);
+		await settle();
+		expect(followUps).toEqual([]);
+		expect(sent).toEqual([]);
+		expect(target.getText()).toBe("/model claude-code/claude-sonnet-5");
+	});
+
+	it("runs a command, as Enter does, rather than sending it to the model", async () => {
+		const { editor: target, sent, followUps } = editor();
+		await type(target, "/new");
+		target.handleInput(KEYS.altEnter);
+		await settle();
+		expect(followUps).toEqual([]);
 		expect(sent).toEqual(["/new"]);
 	});
 });
