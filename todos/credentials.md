@@ -83,16 +83,51 @@ that doesn't need a password typed.
 
 ## Related art, to evaluate
 
-Gathered by Will on 2026-11-25, for future evaluation. Each note below is from its own
-README or site, read 2026-11-25 (Boundary from its docs: the product page answered
-HTTP 429); nothing was installed or tried, and none of it is evaluated yet. The pages
-are tagged `credentials-art` in ketch (`ketch tag show credentials-art`). Grouped by
-the principle or design question each bears on most; several span groups, and the
-notes say where.
+Gathered by Will on 2026-11-25, for future evaluation, and widened by Claude's research
+the same week. Each note is from the project's own README, site or docs, read
+2026-11-25 (Boundary from its docs: the product page answered HTTP 429). The ones in
+"Upkeep" below were also read in their repositories on 2026-11-29: code, commit
+history, issues, releases and security advisories, through `gh api` and shallow
+clones. Nothing was installed or run, and none of it is evaluated yet. The pages are
+tagged `credentials-art` in ketch (`ketch tag show credentials-art`). Grouped by the
+principle or design question each bears on most; several span groups, and the notes
+say where.
 
 What they share: the commercial ones have all moved, by late 2026, into credentials
 for AI agents (brokering, placeholders, just-in-time grants), so "use without
-exposure" (principle 6) is now a product category, not only p2's idea.
+exposure" (principle 6) is now a product category, not only p2's idea. The open-source
+ones that make it hold, rather than ask for it, are sandboxes: a credential proxy
+without one is a convention a tool running as Will can step around (principle 11).
+agent-vault, lockfamily and Formal each say so in their own way.
+
+**Claude's reading, 2026-11-29 (not decided; for Will):**
+- srt is the strongest candidate for the boundary principle 11 waits on, for tier 1.
+  Tier 2 can't go through it (it blocks Unix sockets, so no SSH agent), and needs
+  another route.
+- nono is the alternative to watch, not to adopt, until its alpha security record
+  settles.
+- SecretSpec looks like the place for a project's declarations, with output scrubbing
+  included; mind its pending private security report and its 1Password field flaw.
+- For SSH, plain OpenSSH (certificates, or keys restricted to some hosts) may be
+  sounder than a one-person agent filter.
+
+**Upkeep, checked 2026-11-29** (stars, contributors and releases from GitHub's API;
+commits from the clones):
+
+| Project | Stars | Contributors | Releases, latest | Who keeps it up | Status |
+|---|---|---|---|---|---|
+| srt (Anthropic's sandbox-runtime) | 7.3k | 38 | 46, v0.0.83 2026-11-13, about weekly | Anthropic staff | "Beta research preview", 0.0.x |
+| nono | 5.2k | 100+ | 100+, v0.82.0 2026-11-14 | a maintainer council across companies (Nolabs, Sigstore people) | "alpha", in its own governance file |
+| SecretSpec | 1.7k | 59 | 37 since 2025-07, v0.21.1 2026-09-27 | mostly Domen Kožar (Cachix), and dependabot | before 1.0 |
+| Fly's tokenizer | 514 | 5 | none (`VERSION` v0.0.1) | Fly's security team reviews changes | quiet, kept up |
+| Setec | 494 | 13 | none | Tailscale | quiet |
+| OneCLI | 3.7k | 28 | 100+, v2.20.0 2026-11-09 | mostly one person | an agent platform for teams |
+| ssh-agent-proxy | 4 | 1 | 4, v0.100.0 2026-10-15 | one person | active |
+| hasp | 325 | 1 | 37, v1.0.48 2026-11-02 | one person | source-available (Fair Core License), not open source |
+| secretgate | 4 | 1 | 32, v1.10.0 2026-11-27 | one person | very active |
+| agent-creds | 32 | 1 | none | one person | no commits since 2026-08-28 |
+| Aegis | 16 | 1 | 15, v1.0.5 2026-08-06 | one person | no commits since 2026-08-06 |
+| Veil | 10 | 2 | 1, v0.2.0 2026-05-21 | one person | no commits since 2026-05-21 |
 
 - **Secret stores, and handing values to tools** (design questions 1 and 2;
   principles 1, 7 and 12):
@@ -111,7 +146,21 @@ exposure" (principle 6) is now a product category, not only p2's idea.
     thenixbeast 2026-11-25: `secretspec` 0.21.0 is installed, devenv is 2.4.0, nearly
     every project in `~/repositories` has a `devenv.nix`, and reelbarrow already uses
     SecretSpec (keyring provider, secrets given only through `secretspec run`, devenv's
-    loading off).
+    loading off). From its repository (2026-11-29):
+    - **Scrubbing (principle 9):** `secretspec run` masks exact secret values in the
+      command's stdout and stderr, `as_path` files' contents included (it pipes the
+      output, which can change how interactive programs behave). Rust embedders get a
+      `Redactor`.
+    - **A Node SDK** (`secretspec-node`, napi, at 0.21.1), so pier could read a
+      project's `secretspec.toml` itself.
+    - **Security:** fixes are promised for stable releases up to 90 days old; no
+      published advisories. On 2026-11-27 someone asked the maintainers to enable
+      private vulnerability reporting, to share a report (#568, open): an undisclosed
+      issue is pending.
+    - **The 1Password provider** stores values in a plain-text field, visible to
+      anyone looking at the item in the app (#557, open).
+    - nixpkgs (the system's) has 0.21.0; Will's `~/repositories/nixpkgs` clone,
+      from 2026-05-05, has 0.8.2.
   - [SOPS](https://github.com/getsops/sops): an editor of encrypted files (YAML, JSON,
     ENV, INI, binary), with age, PGP or a cloud KMS; a CNCF sandbox project. Already in
     use (dotfiles, vulcanus-proxmox); see "What exists today".
@@ -176,6 +225,93 @@ exposure" (principle 6) is now a product category, not only p2's idea.
     StrongDM), Formal, Boundary, KeeperPAM, ManageEngine PAM360, Netwrix, Okta
     Privileged Access and Teleport; it names Segura, WALLIX, Securden, One Identity
     Safeguard, ARCON, Devolutions and Entra PIM as unread. Mostly enterprise PAM.
+  - [Fly's tokenizer](https://github.com/superfly/tokenizer) (Go, about 6,000 lines):
+    an HTTP proxy that adds a credential to requests. The secret is sealed to the
+    proxy's public key, and the sealed blob carries its own rules (which hosts, how the
+    client must authenticate), so only the proxy can open it, and a sealed token in a
+    config file, or a transcript, is harmless: another answer to principle 7.
+    Processors for Bearer, HMAC, OAuth, AWS SigV4, JWT and **GitHub App installation
+    tokens** (it mints them itself). The client speaks plain HTTP to it, so the hop
+    to the proxy must be private already. Never released; one advisory (2023, medium,
+    brute-forcing a client's secret).
+  - [agent-creds](https://github.com/dtkav/agent-creds) (Go, one author, stopped): the
+    agent, in bubblewrap, gVisor or runc, gets a short-lived macaroon instead of the
+    credential; a per-agent Envoy and a shared Vault check it and swap in the real
+    one. Macaroons carry their own limits (host, method, path, time), so a grant can
+    be narrower than the credential behind it (principle 4). Heavy, and stopped: the
+    idea is what's worth keeping.
+  - [Veil](https://github.com/getveil/veil) (Go, stopped): `veil init` moves the Bearer
+    tokens in a `.env` into the OS keychain and leaves look-alike placeholders (right
+    prefix, length and characters); `veil run <agent>` sets `HTTPS_PROXY` to a local
+    proxy that swaps them back, with a CA of its own, and logs to SQLite. A migration
+    for principle 10, but only for Bearer tokens over HTTP.
+  - [Aegis](https://github.com/getaegis/aegis) (TypeScript, stopped): a local proxy
+    and MCP server; credentials stored with the domains they may go to, agents given
+    tokens and granted credentials by name, every request logged.
+  - [hasp](https://github.com/gethasp/hasp) (Go, one author): a "local secret broker"
+    with vaults, repositories bound to it, grants, sessions, audit and redaction, and
+    a committed value-free manifest. Source-available, under the Fair Core License
+    (Apache only after a delay), not open source.
+  - [OneCLI](https://github.com/onecli/onecli): an agent platform for teams ("a
+    secured personal agent" per employee), cloud or self-hosted, with a credential
+    gateway that mints GitHub App tokens and injects them. Far bigger than pier needs.
+- **Sandboxes that keep credentials out** (principle 11, which makes 2 and 6 hold;
+  `todos/environment.evidence.md`, "Reach", has the options already weighed:
+  `systemd-run`, `bwrap`, Gondolin):
+  - [srt, Anthropic's sandbox-runtime](https://github.com/anthropics/sandbox-runtime):
+    what Claude Code sandboxes its bash tool with; a CLI and a **TypeScript library**
+    (`SandboxManager.initialize(config)`, then `wrapWithSandbox(command)` per command),
+    so it would go where Durable gives tools their environment (Durable's example
+    `29-sandbox-per-conversation.ts`). From its repository:
+    - **Code:** about 33,000 lines, 133 test files; dependencies commander, zod,
+      node-forge and a SOCKS server.
+    - **On Linux:** bubblewrap, with the network namespace removed, so all traffic goes
+      through proxies on the host that allow only listed domains; files hidden by
+      `denyRead` (`~/.ssh`). Needs `bwrap` and `socat`, neither on the PATH on
+      thenixbeast (2026-11-29). nixpkgs has `sandbox-runtime` 0.0.83, current.
+    - **Credentials:** `credentials.envVars` and `credentials.files`. `mode: "deny"`
+      withholds the value; `mode: "mask"` puts a random placeholder in its place, and
+      the proxy puts the real value back on requests to that entry's `injectHosts`.
+      Masking needs the proxy to terminate TLS, with a CA of its own. It can mask part
+      of a value (`extract`, the password in a `DATABASE_URL`) and JWT claims, and
+      re-sign AWS requests. Files are masked on Linux only.
+    - **Unix sockets are blocked on Linux** (seccomp refuses to create any `AF_UNIX`
+      socket; it can't tell paths apart), so `ssh` inside can't reach an SSH agent
+      unless `allowAllUnixSockets` turns the whole block off. Tier 2 needs another
+      route: a socket opened outside and handed in, or certificates.
+    - **Upkeep:** a release about weekly, by Anthropic staff, much of the recent work
+      on Windows; one advisory (2025-12, low, a network escape). Its interfaces still
+      change (0.0.x), and the README is long and full of edge cases.
+  - [nono](https://github.com/nolabs-ai/nono) (Apache-2.0; from the team behind
+    Sigstore): a capability sandbox, not a VM: Landlock and seccomp on Linux (kernel
+    6.18 on thenixbeast, Landlock enabled), no root. From its repository:
+    - **Code:** about 290,000 lines of Rust; many authors; big changes go through
+      written proposals (`neps/`), and namespace isolation is an accepted one.
+    - **Per-command sandboxes:** each command can get a sandbox of its own ("the `aws`
+      CLI can use a credential, but `curl` can't"; `git` may use the SSH agent, the
+      agent may not call `ssh`), finer than per-conversation grants.
+    - **Credentials:** a local proxy adds real keys from the keyring or 1Password
+      (`op://`), or they go in as variables. A tamper-evident audit log (principle 8);
+      a published profile for pi.
+    - **Security record:** 15 advisories, 2026-05-17 to 2026-10-29, four high: seccomp
+      bypassed through legacy system calls, `io_uring` getting around its Unix-socket
+      block, endpoint rules letting through paths they shouldn't, an escape through
+      D-Bus and `systemd-run --user`. All disclosed and fixed: scrutiny, and
+      immaturity.
+    - **Fit:** it wraps a process from outside rather than being a library pier calls;
+      a commercial platform sits behind it (`nono platform login`). nixpkgs has 0.82.0.
+  - **Tools as a separate Unix user** (Claude's knowledge, not research): a
+    `pier-agent` user can't read Will's `~/.ssh`, keyring or `~/.config`. The classic
+    boundary, needing nothing new; a large change to how tools reach a project's files.
+- **Scrubbing tool output** (principle 9; the spec's after-tool hook):
+  - SecretSpec's `secretspec run` masks exact values (above).
+  - [secretgate](https://github.com/maxgfr/secretgate) (one author, very active): hooks
+    that redact secrets in prompts, file reads and tool output to stable
+    `SECRETGATE_<hmac>` placeholders, and put the real values back when the agent
+    writes one; gitleaks' rules plus its own. Also seen: GitGuardian's ggshield hook,
+    [redact-hook](https://github.com/SilentAutomaton/redact-hook) (no stars, one file).
+  - The caveat, from hasp's guide: *"A redactor is a net under a leak that already
+    happened."* A backstop, not a defence.
 - **SSH and infrastructure access: bastions, short-lived certificates, recorded
   sessions** (tier 2; principles 4, 5 and 8):
   - [The Bastion](https://github.com/ovh/the-bastion) (OVH): an SSH bastion, the single
@@ -197,6 +333,26 @@ exposure" (principle 6) is now a product category, not only p2's idea.
     users assigned to hosts, every session recorded and replayable in a web UI, TOTP
     and OpenID Connect, "tickets" as temporary access credentials. One Rust binary,
     self-hosted.
+  - [ssh-agent-proxy](https://github.com/krisiasty/ssh-agent-proxy) (Go, about 10,000
+    lines, 23 test files, one author): in front of an existing agent, 1Password's
+    included, it offers groups of keys, each on a socket of its own (0600); through a
+    group's socket only its keys can be listed or used, and the upstream agent's
+    approval prompts still apply. pier could hand each conversation an agents-only
+    group, so dotfiles' 1Password plan and pier's narrow keys share one agent. It
+    refuses every agent extension; as far as Claude knows, keys restricted to some
+    hosts (`ssh-add -h`) need one of them, `session-bind`, so the two may not combine
+    (not tested). It logs the caller (PID, UID), but doesn't filter by it. Similar:
+    [ssh-agent-keyfilter](https://github.com/mattdrees/ssh-agent-keyfilter) (no
+    stars, quiet since July); ssh-agent-filter (tiwe-de) isn't on GitHub under that
+    name any more.
+  - **OpenSSH certificates** (Claude's knowledge): `ssh-keygen -s` signs a key valid
+    for, say, an hour and for named users only; hosts trust the CA. BLESS's idea with
+    no service.
+- **A narrow GitHub token** (principle 4; the agents' token decided above):
+  - **A GitHub App** instead of a fine-grained personal token: installed on chosen
+    repositories, and its installation tokens expire after an hour. The daemon could
+    mint them; Fly's tokenizer and OneCLI do. Worth weighing against the token
+    already decided on.
 - **Network access** (design question 5, `todos/remote.md`), several now with PAM
   features that bear on tier 2:
   - [Tailscale](https://tailscale.com): the tailnet pier's remote access already
