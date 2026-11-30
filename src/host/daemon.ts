@@ -139,6 +139,14 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	});
 	registry.install(environment.tools());
 	log(`projects' environments: ${environment.projects.direnv ?? "no direnv, so none"}`);
+	const credentials = options.environment.credentials;
+	if (credentials !== undefined) {
+		await credentials.start();
+		for (const name of credentials.names) {
+			const why = credentials.unavailable.get(name);
+			log(`credential ${name}: ${why === undefined ? "ready" : `unavailable (${why})`}`);
+		}
+	}
 	// pi-claude-code runs Claude Code in the directory this records for each conversation.
 	registry.install(ConversationDirectories);
 	for (const extension of options.extensions ?? [createPrompt(), createSkills()]) registry.install(extension);
@@ -236,6 +244,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			await new Promise<void>((resolve) => sockets.close(() => resolve()));
 			await new Promise<void>((resolve) => server.close(() => resolve()));
 			await harness.close(context);
+			await options.environment.credentials?.close();
 			await rm(options.socketPath, { force: true });
 		})();
 		return closing;

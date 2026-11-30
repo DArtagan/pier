@@ -19,13 +19,17 @@ import { delimiter, join } from "node:path";
 import { inflateSync } from "node:zlib";
 import type { Context } from "@earendil-works/chord/context";
 import {
+	AgentDoc,
 	type ConversationId,
 	type DocumentReader,
 	defineExtension,
 	type Extension,
+	hook,
 	section,
+	ToolTask,
 } from "@earendil-works/pi-durable";
 import { createBashTool, createEditTool, createReadTool, createWriteTool } from "@earendil-works/pi-durable/tools";
+import { type Credentials, redact } from "./credentials.ts";
 
 /**
  * The login shell's variables a tool gets; one the shell doesn't set is left out. Not
@@ -352,6 +356,8 @@ export interface EnvironmentOptions {
 	log?: (message: string) => void;
 	/** Shared with other users of the same login, to evaluate each directory once. */
 	projects?: ProjectEnvironments;
+	/** What a call may act as elsewhere: none when absent. */
+	credentials?: Credentials;
 }
 
 /** The contract, assembled for each call. */
@@ -360,8 +366,11 @@ export class ToolEnvironment {
 	readonly projects: ProjectEnvironments;
 	readonly #options: EnvironmentOptions;
 
+	readonly credentials: Credentials | undefined;
+
 	constructor(options: EnvironmentOptions) {
 		this.#options = options;
+		this.credentials = options.credentials;
 		this.base = baseVariables(options.login);
 		this.projects =
 			options.projects ??
@@ -375,15 +384,28 @@ export class ToolEnvironment {
 		read: DocumentReader,
 		context: Context,
 	): Promise<Record<string, string>> {
+		return (await this.#call(cwd, conversationId, read, context)).variables;
+	}
+
+	/** A call's variables, the credentials it was given, and their values to redact. */
+	async #call(
+		cwd: string,
+		conversationId: ConversationId,
+		read: DocumentReader,
+		context: Context,
+	): Promise<{ variables: Record<string, string>; names: readonly string[]; secrets: readonly Secret[] }> {
 		const variables = { ...this.base };
 		const project = await this.projects.get(cwd, this.#options.projectWaitMs ?? 60_000);
 		apply(variables, project.variables);
 		Object.assign(variables, this.#options.settings ?? {});
+		// Credentials after the settings: a granted agent or token wins over one named there.
+		const delivery = await this.credentials?.deliver(cwd, variables);
+		Object.assign(variables, delivery?.variables ?? {});
 		variables.PIER = "1";
 		const name = await this.#options.name?.(conversationId, read, context);
 		if (name === undefined) delete variables.PIER_CONVERSATION;
 		else variables.PIER_CONVERSATION = name;
-		return variables;
+		return { variables, names: delivery?.names ?? [], secrets: delivery?.secrets ?? [] };
 	}
 
 	/**
@@ -392,30 +414,92 @@ export class ToolEnvironment {
 	 * `CodingTools`, and `section()` with the prompt's.
 	 */
 	tools(): Extension {
+		// The secrets each running call was given, by call, for its output's redaction.
+		const given = new Map<string, readonly Secret[]>();
 		const bash = createBashTool({
 			prepare: async (execution, api, context) => {
-				execution.env = await this.variables(execution.cwd, api.conversationId, api, context);
+				const call = await this.#call(execution.cwd, api.conversationId, api, context);
+				execution.env = call.variables;
 				execution.inheritEnv = false;
+				if (call.secrets.length > 0) given.set(api.callId, call.secrets);
+				// The call's record (principle 8): which credentials it was given, by name, never value.
+				if (call.names.length > 0) {
+					api.diagnostic({
+						severity: "info",
+						code: "pier.credentials",
+						message: `Credentials given: ${call.names.join(", ")}`,
+					});
+				}
 			},
 		});
 		const timeout = this.#options.timeoutSeconds;
-		const tools = [createReadTool(), createWriteTool(), createEditTool(), bash].map((tool) =>
-			tool !== bash || timeout === undefined
-				? tool
-				: {
-						...bash,
-						execute: (args: Parameters<typeof bash.execute>[0], ...rest: DropFirst<Parameters<typeof bash.execute>>) =>
-							bash.execute({ ...args, timeout: args.timeout ?? timeout }, ...rest),
-					},
-		);
-		return defineExtension({ name: "coding-tools", tools });
+		const execute: typeof bash.execute = async (args, api, context) => {
+			// Streamed output is shown, and stored as it runs, before the result's hooks see it
+			// ("shown is not stored"), so the redaction happens as it streams. A chunk split
+			// inside a value slips through here; the result is redacted whole afterwards.
+			const output = (chunk: string | Uint8Array, skipped?: Parameters<typeof api.output>[1]) => {
+				const secrets = given.get(api.callId);
+				if (secrets === undefined) return api.output(chunk, skipped);
+				const text = typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+				return api.output(redact(text, secrets), skipped);
+			};
+			// A proxy, so the api's own methods (its document reads among them) keep their receiver.
+			const redacting = new Proxy(api, {
+				get(target, key) {
+					if (key === "output") return output;
+					// Durable: a wrapper that transforms output turns the window off, so skipped text can't get around it.
+					if (key === "outputWindow") return;
+					const value: unknown = Reflect.get(target, key, target);
+					return typeof value === "function" ? value.bind(target) : value;
+				},
+			});
+			try {
+				return await bash.execute(
+					timeout === undefined ? args : { ...args, timeout: args.timeout ?? timeout },
+					this.credentials === undefined ? api : redacting,
+					context,
+				);
+			} finally {
+				given.delete(api.callId);
+			}
+		};
+		return defineExtension({
+			name: "coding-tools",
+			tools: [createReadTool(), createWriteTool(), createEditTool(), { ...bash, execute }],
+			hooks: this.credentials === undefined ? [] : [this.#redaction()],
+		});
+	}
+
+	/**
+	 * Every tool's result, in a directory where tokens are granted, with their values
+	 * replaced: a `read` of a file that holds one too, and what slipped past the streaming.
+	 */
+	#redaction() {
+		const credentials = this.credentials;
+		return hook(ToolTask, {
+			afterTool: async (_call, result, api, context) => {
+				if (credentials === undefined) return;
+				const cwd = (await api.snapshot(AgentDoc, api.conversationId, context))?.cwd;
+				if (cwd === undefined) return;
+				const secrets = await credentials.secrets(cwd);
+				if (secrets.length === 0) return;
+				// Every string the result carries: the model's text, programs' structured output, the UI's details.
+				const redacted = redactStrings(result, secrets);
+				return redacted === result ? undefined : redacted;
+			},
+		});
 	}
 
 	/** A prompt section saying when the project's environment isn't there: pending, not allowed, or failed. */
 	section(): Extension {
 		return defineExtension({
 			name: "pier.environment",
-			sections: [section("project_environment", (input) => this.#describe(input.agent.cwd))],
+			sections: [
+				section("project_environment", (input) => this.#describe(input.agent.cwd)),
+				section("credentials", (input) =>
+					input.agent.cwd === undefined ? undefined : this.credentials?.describe(input.agent.cwd),
+				),
+			],
 		});
 	}
 
@@ -440,4 +524,24 @@ export class ToolEnvironment {
 	}
 }
 
-type DropFirst<T extends readonly unknown[]> = T extends readonly [unknown, ...infer Rest] ? Rest : never;
+interface Secret {
+	readonly name: string;
+	readonly value: string;
+}
+
+/** `value` with `secrets` redacted from every string in it; the same object when there's nothing to redact. */
+function redactStrings<T>(value: T, secrets: readonly Secret[]): T {
+	if (typeof value === "string") return redact(value, secrets) as T;
+	if (Array.isArray(value)) {
+		const items = value.map((item: unknown) => redactStrings(item, secrets));
+		return items.some((item, index) => item !== value[index]) ? (items as T) : value;
+	}
+	if (value === null || typeof value !== "object") return value;
+	let changed = false;
+	const entries = Object.entries(value).map(([key, item]) => {
+		const redacted = redactStrings(item, secrets);
+		if (redacted !== item) changed = true;
+		return [key, redacted] as const;
+	});
+	return changed ? (Object.fromEntries(entries) as T) : value;
+}

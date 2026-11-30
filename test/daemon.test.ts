@@ -37,6 +37,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { AttachedConversation, connectWhenUp, DaemonError, PierClient } from "../src/host/client.ts";
 import { type Daemon, startDaemon } from "../src/host/daemon.ts";
 import { PROTOCOL_VERSION } from "../src/host/protocol.ts";
+import { Credentials } from "../src/layer/credentials.ts";
 import { findExecutable, probeLoginEnvironment } from "../src/layer/environment.ts";
 import { createPrompt } from "../src/layer/prompt.ts";
 
@@ -244,6 +245,79 @@ describe("daemon", () => {
 		it("gives a bash call the configured timeout when the model sets none", async () => {
 			await start([], undefined, { timeoutSeconds: 0.2 });
 			expect(await toolOutput("sleep 3; echo finished")).toMatch(/timed out after 0\.2 seconds/u);
+		});
+
+		describe("with a token granted", () => {
+			const value = "github_pat_11ABCDEFG0123456789";
+			async function granted(grant: "everywhere" | string[] = "everywhere"): Promise<void> {
+				const file = join(dir, "github_token");
+				await writeFile(file, `${value}\n`, { mode: 0o600 });
+				await start([], undefined, {
+					credentials: new Credentials({
+						credentials: { github: { kind: "token", file, variables: ["GH_TOKEN"], git: ["github.com"], grant } },
+						runtimeDir: join(dir, "credentials"),
+					}),
+				});
+			}
+			/** The first tool result's entry, whole: its text, its diagnostics, its details. */
+			async function toolResult(call: { name: string; args: Record<string, string> }, cwd = dir) {
+				let live = "";
+				faux.setResponses([
+					fauxAssistantMessage(fauxToolCall(call.name, call.args), { stopReason: "toolUse" }),
+					fauxAssistantMessage("done"),
+				]);
+				const { client: connected, conversation: attached } = await client();
+				await attached.attach({ kind: "new" }, cwd);
+				// Everything the live view shows while the call runs: what's streamed, before its result.
+				const stop = attached.subscribe((shown) => {
+					live += JSON.stringify(shown.docs["pi.live"] ?? {});
+				});
+				await connected.request("submit", { text: "run it" });
+				const view = await until(attached, answered("done"));
+				stop();
+				const result = entries(view).find((entry) => entry.kind === "pi.tool-result");
+				return { text: JSON.stringify(result), live };
+			}
+
+			it("gives bash the token, and records its name on the call, never its value", async () => {
+				await granted();
+				const { text } = await toolResult({
+					name: "bash",
+					args: { command: '[ -n "$GH_TOKEN" ] && echo token-set; echo "prompt:$GIT_TERMINAL_PROMPT"' },
+				});
+				expect(text).toContain("token-set");
+				expect(text).toContain("prompt:0");
+				expect(text).toContain("Credentials given: github");
+				expect(text).not.toContain(value);
+			});
+
+			it("redacts its value from bash's output, as it streams and in the result", async () => {
+				await granted();
+				// Printed, then held long enough for the live view to show it before the result.
+				const { text, live } = await toolResult({
+					name: "bash",
+					args: { command: 'echo "leaked: $GH_TOKEN"; sleep 1.5; echo after' },
+				});
+				expect(text).toContain("leaked: [redacted: github]");
+				expect(text).not.toContain(value);
+				expect(live).toContain("[redacted: github]");
+				expect(live).not.toContain(value);
+			});
+
+			it("redacts its value from any tool's result, a read of a file that holds it too", async () => {
+				await granted();
+				await writeFile(join(dir, "notes.txt"), `the token is ${value}\n`);
+				const { text } = await toolResult({ name: "read", args: { path: join(dir, "notes.txt") } });
+				expect(text).toContain("the token is [redacted: github]");
+				expect(text).not.toContain(value);
+			});
+
+			it("gives nothing outside its grant", async () => {
+				await granted([join(dir, "granted")]);
+				const { text } = await toolResult({ name: "bash", args: { command: 'echo "token:${GH_TOKEN:-absent}"' } });
+				expect(text).toContain("token:absent");
+				expect(text).not.toContain("Credentials given");
+			});
 		});
 	});
 

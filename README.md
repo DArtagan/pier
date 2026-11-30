@@ -168,6 +168,55 @@ stops accidental use, not a deliberate one; only isolation would. Claude Code's 
 environment is the daemon's, which pi-claude-code passes on: it's the provider's, not a
 tool's.
 
+## Credentials
+
+What a tool may act as elsewhere: none by default. Each credential is named in the
+configuration, its value left in a file where it already lives (sops-nix's
+`/run/secrets/…`, or any file readable only by you), and granted everywhere or to some
+directories and everything under them (`src/layer/credentials.ts`). The configuration
+holds paths, never a value. Two kinds:
+
+```yaml
+credentials:
+  github:                              # a token, read from its file at each call
+    token: /run/secrets/pier/github_token
+    variables: [GH_TOKEN]              # given as these; the first is git's
+    git: [github.com]                  # git gets it over HTTPS for these hosts
+    grant: everywhere
+  infrastructure:                      # an SSH key, which never reaches a tool
+    sshKey: /run/secrets/pier/ssh_key
+    destinations: [root@vulcanus.forge.local, root@mini-nas.forge.local]
+    grant: [/home/will/repositories/vulcanus-proxmox]
+```
+
+- **A token** is read at each call, so a rotated one needs no restart. A granted call
+  gets it in its `variables`. For each `git` host, git gets it through a credential
+  helper that reads the variable, so git's config never holds the value. `git@host:`
+  and `ssh://git@host/` remotes are rewritten to HTTPS, so a repository's SSH remote
+  pushes with the token, unchanged. No credential helper from your own git config is
+  asked first. `GIT_TERMINAL_PROMPT=0`: nothing waits on a prompt.
+- **An SSH key** is loaded, when the daemon starts, into an `ssh-agent` of its own,
+  started by the daemon and ended with it, holding that key alone. The key is
+  restricted to its `destinations` (`ssh-add -h`), checked against their host keys in
+  `~/.ssh/known_hosts` and `/etc/ssh/ssh_known_hosts` (or `knownHosts`), so the agent
+  refuses to sign for any other host, by host key, whatever name it's reached by. A
+  destination with no known host key is left out, and logged. A granted call gets the
+  agent's socket as `SSH_AUTH_SOCK`, never the key. A port other than 22 is written
+  `user@[host]:port`.
+
+The daemon logs each credential as ready or unavailable, and why. A call that's given
+credentials records their names as a diagnostic on its result (`Credentials given:
+github`), which the model sees too, so a transcript says which calls could have used
+which. The prompt lists what's granted in the conversation's directory, by name. A
+granted token's value is replaced with `[redacted: <name>]` in bash's output as it
+streams, and in every tool's result, `read`'s included, before either is stored or
+shown. A value split across two chunks of output is caught in the result, not while it
+streams; one that's transformed (base64, split by the command) isn't caught at all.
+
+As with variables, this isn't a boundary: a tool runs as you, and can read a
+credential's file itself. It keeps credentials from calls that weren't granted them,
+and out of the transcript; only isolation would stop a deliberate use.
+
 ## Layout
 
 - `src/layer/` is what carries over to p3 (`docs/vision.md`), and never imports the
@@ -179,7 +228,9 @@ tool's.
     them;
   - `skills.ts` lists the skills the model is offered (below);
   - `environment.ts` is the environment contract: the variables tool calls run with
-    (above).
+    (above);
+  - `credentials.ts` is what they may act as elsewhere: tokens, SSH keys in an agent of
+    the daemon's, their grants and their redaction (above).
 - `src/host/` is what's thrown away when p3 takes over: `daemon.ts` runs the Harness and
   serves it on the socket, `protocol.ts` is what goes over it (the daemon checks each
   request against its schemas), `client.ts` and `tui.ts` are the client (`commands.ts`
