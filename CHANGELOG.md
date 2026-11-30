@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.8.0](https://github.com/DArtagan/pier/compare/v0.7.0...v0.8.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tui:** /quit no longer stops the run before leaving, /exit no longer waits for it, and /detach is gone.
+
+### Features
+
+* run on pi 1.7.0 ([37d3b9c](https://github.com/DArtagan/pier/commit/37d3b9c4507846aef6c1c2a11c8fe71c9f944879))
+* **tui:** Esc stops a run, /quit and /exit leave; /detach removed ([#26](https://github.com/DArtagan/pier/issues/26)) ([ef250a4](https://github.com/DArtagan/pier/commit/ef250a417511fde1aeebdfa20ae3d6bf8de53e82))
+
+
+### Bug Fixes
+
+* **tui:** Alt+Enter takes the menu's pick, and runs a command, as Enter does, instead of queuing the text ([37d3b9c](https://github.com/DArtagan/pier/commit/37d3b9c4507846aef6c1c2a11c8fe71c9f944879))
+
 ## [0.7.0](https://github.com/DArtagan/pier/compare/v0.6.0...v0.7.0) (2026-11-24)
 
 
