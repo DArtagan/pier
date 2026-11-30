@@ -135,9 +135,12 @@ daemon's own, not the pane's. An allowlist, never a denylist (`src/layer/environ
 - **Base:** the user's login shell (`getent passwd`), run once at the daemon's start as
   `<shell> -lc 'env -0'` from only `HOME` and `USER`, as a new terminal gets it, then
   kept to `HOME USER LOGNAME SHELL PATH LANG LC_* TZ TZDIR TMPDIR LOCALE_ARCHIVE NIX_PATH
-  NIX_PROFILES NIX_USER_PROFILE_DIR TERMINFO_DIRS XDG_DATA_DIRS XDG_CONFIG_DIRS
-  XDG_RUNTIME_DIR`, and `TERM=dumb`. A change to the profile reaches tools at the
-  daemon's next start.
+  NIX_PROFILES NIX_USER_PROFILE_DIR TERMINFO_DIRS XDG_DATA_DIRS XDG_CONFIG_DIRS`, and
+  `TERM=dumb`. A change to the profile reaches tools at the daemon's next start. Not
+  `XDG_RUNTIME_DIR`: D-Bus clients find the session bus there without an address, and
+  through it the keyring's Secret Service, so a tool that has it can reach them by
+  accident. A tool that needs it (a socket kept there) is given it in `tools.variables`.
+  pier's own socket is the daemon's, not a tool's.
 - **Project:** `direnv export json` in the conversation's directory, given the whole
   login environment (direnv reports a difference against what it's given). Only an
   allowed `.envrc` runs. A project's `.env`, if its `.envrc` loads it, passes as it is:
@@ -147,7 +150,9 @@ daemon's own, not the pane's. An allowlist, never a denylist (`src/layer/environ
   `tools.projectWait`, then runs without it; the prompt says when the project's
   environment is still being prepared, isn't allowed, or failed.
 - **Agent settings:** the configuration's `tools.variables`, such as `GIT_CONFIG_GLOBAL`
-  or `PAGER=cat`.
+  or `PAGER=cat`. **Never a secret's value:** the file is plain text, and Nix writes it
+  into the store, which every user can read. A setting may name where a credential is (a
+  path, a socket), never hold it.
 - **Identity:** `PIER=1` and `PIER_CONVERSATION=<host>#<number>`, as `thenixbeast#3`.
 
 A call runs in bash, non-login and non-interactive, with stdin closed and no terminal,
@@ -156,8 +161,9 @@ in the conversation's directory, under `tools.timeout` when the model sets none.
 
 So a `nix shell`, an `export` or an `ssh-agent` in a pane doesn't reach tools: put it in
 the project's `.envrc`, or in `tools.variables`. **Variables aren't a boundary.** A tool
-runs as you: it can still read `~/.ssh`, reach an SSH agent or the tmux server by its
-socket's path, and read other processes' environments in `/proc`. Leaving variables out
+runs as you: it can still read `~/.ssh`, reach an SSH agent, the tmux server or the
+session bus (and the keyring on it) by its socket's path, and read other processes'
+environments in `/proc` (`experiments/environment/` checks both kinds). Leaving variables out
 stops accidental use, not a deliberate one; only isolation would. Claude Code's own
 environment is the daemon's, which pi-claude-code passes on: it's the provider's, not a
 tool's.

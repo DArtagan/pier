@@ -82,6 +82,18 @@ Will, 2026-11-25, verbatim, on step 2's open questions:
 - **`PIER_CONVERSATION`:** *"host#number is a good convention, go with that."* So
   `thenixbeast#3`.
 
+Will, 2026-11-29, verbatim, after the credentials spec's related art was read against
+this one:
+
+- **The session bus:** on dropping `XDG_RUNTIME_DIR` from the base, through which D-Bus
+  clients find the session bus and the keyring's Secret Service, *"Yes, let's try
+  dropping XDG_RUNTIME_DIR & D-Bus"*.
+- **GitHub and SSH before this merges:** *"Before this PR merges, we need to find a
+  solution that allows: a.) pushing to GitHub and b.) SSHing to other machines (e.g.
+  vulcanus.forge.local). We should prefer implementing something that is a proper
+  solution over implementing a throw-away measure. And it should be done within the
+  context of what we know about the long-term direction of this project's design."*
+
 ## The contract
 
 An environment is where and how a conversation's tools run. Every part has one source,
@@ -103,8 +115,9 @@ last. Four groups, each a question:
 | | stdin, terminal | none: stdin closed, no TTY |
 
 The base list: `HOME USER LOGNAME SHELL PATH LANG LC_* TZ TZDIR TMPDIR LOCALE_ARCHIVE
-NIX_PATH NIX_PROFILES NIX_USER_PROFILE_DIR TERMINFO_DIRS XDG_DATA_DIRS XDG_CONFIG_DIRS
-XDG_RUNTIME_DIR`, and `TERM=dumb`; a name the login shell doesn't set is left out.
+NIX_PATH NIX_PROFILES NIX_USER_PROFILE_DIR TERMINFO_DIRS XDG_DATA_DIRS XDG_CONFIG_DIRS`,
+and `TERM=dumb`; a name the login shell doesn't set is left out. Not `XDG_RUNTIME_DIR`
+(Will, 2026-11-29): it leads D-Bus clients to the session bus.
 
 Everything else is kept from tools: the pane's terminal (`TMUX`, `ALACRITTY_*`), the
 desktop (`DISPLAY`, `WAYLAND_DISPLAY`, `SWAYSOCK`, D-Bus), the shell's state, anything

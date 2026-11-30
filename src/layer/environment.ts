@@ -27,7 +27,12 @@ import {
 } from "@earendil-works/pi-durable";
 import { createBashTool, createEditTool, createReadTool, createWriteTool } from "@earendil-works/pi-durable/tools";
 
-/** The login shell's variables a tool gets; one the shell doesn't set is left out. */
+/**
+ * The login shell's variables a tool gets; one the shell doesn't set is left out. Not
+ * XDG_RUNTIME_DIR (Will, 2026-11-29): D-Bus clients find the session bus at
+ * `$XDG_RUNTIME_DIR/bus` by default, and through it the keyring's Secret Service, so a
+ * tool that had it could reach them by accident. A tool can still reach them by path.
+ */
 export const BASE_VARIABLES: readonly (string | RegExp)[] = [
 	"HOME",
 	"USER",
@@ -46,7 +51,6 @@ export const BASE_VARIABLES: readonly (string | RegExp)[] = [
 	"TERMINFO_DIRS",
 	"XDG_DATA_DIRS",
 	"XDG_CONFIG_DIRS",
-	"XDG_RUNTIME_DIR",
 ];
 
 const MARKER = "\0pier-login-environment\0";
