@@ -247,6 +247,18 @@ describe("daemon", () => {
 			);
 		});
 
+		it("keeps out the session bus and the runtime directory, even when the login shell sets them", async () => {
+			// D-Bus clients find the session bus at $XDG_RUNTIME_DIR/bus without an address.
+			await start([], undefined, {
+				environment: {
+					login: { ...login, XDG_RUNTIME_DIR: "/run/user/1", DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/1/bus" },
+				},
+			});
+			expect(
+				await toolOutput('echo "runtime:${XDG_RUNTIME_DIR:-absent} bus:${DBUS_SESSION_BUS_ADDRESS:-absent}"'),
+			).toContain("runtime:absent bus:absent");
+		});
+
 		it("lets the settings stand in for a base variable", async () => {
 			await start([], undefined, { environment: { settings: { TERM: "xterm" } } });
 			expect(await toolOutput("echo term:$TERM")).toContain("term:xterm");

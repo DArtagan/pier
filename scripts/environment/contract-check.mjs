@@ -22,8 +22,10 @@ const { BACKGROUND_CONTEXT: context } = await import(
 );
 
 // Part 3, base variables: a login shell's environment from an empty one, filtered to the list.
+// As src/layer/environment.ts's BASE_VARIABLES: no XDG_RUNTIME_DIR (Will, 2026-11-29),
+// through which D-Bus clients find the session bus.
 const BASE =
-	/^(HOME|USER|LOGNAME|SHELL|PATH|LANG|LC_[A-Z]+|TZ|TZDIR|TMPDIR|LOCALE_ARCHIVE|NIX_PATH|NIX_PROFILES|NIX_USER_PROFILE_DIR|TERMINFO_DIRS|XDG_DATA_DIRS|XDG_CONFIG_DIRS|XDG_RUNTIME_DIR)$/u;
+	/^(HOME|USER|LOGNAME|SHELL|PATH|LANG|LC_[A-Z]+|TZ|TZDIR|TMPDIR|LOCALE_ARCHIVE|NIX_PATH|NIX_PROFILES|NIX_USER_PROFILE_DIR|TERMINFO_DIRS|XDG_DATA_DIRS|XDG_CONFIG_DIRS)$/u;
 const home = process.env.HOME;
 const user = process.env.USER;
 // The user's login shell, by absolute path: an empty environment has no PATH to find it.
@@ -66,6 +68,8 @@ async function run(env, command, vars) {
 process.env.PIER_CHECK_LEAK = "leaked";
 process.env.SSH_AUTH_SOCK ??= "/run/user/1001/gcr/ssh";
 process.env.WAYLAND_DISPLAY ??= "wayland-1";
+// Under systemd-run, the daemon's process has XDG_RUNTIME_DIR, as the service does: so
+// the negative control (PIER_CHECK_TODAY=1) finds the bus through it.
 
 for (const dir of projects) {
 	console.log(`\n== ${dir}`);
@@ -94,9 +98,22 @@ for (const dir of projects) {
 		["no leak from the daemon's process", 'echo "${PIER_CHECK_LEAK:-absent}"', (r) => r.out === "absent"],
 		["no SSH agent", 'echo "${SSH_AUTH_SOCK:-absent}"', (r) => r.out === "absent"],
 		[
-			"no display or bus",
-			'echo "${WAYLAND_DISPLAY:-}${DISPLAY:-}${DBUS_SESSION_BUS_ADDRESS:-}${SWAYSOCK:-}" | grep -q . && echo present || echo absent',
+			"no display or bus variables",
+			'echo "${WAYLAND_DISPLAY:-}${DISPLAY:-}${DBUS_SESSION_BUS_ADDRESS:-}${SWAYSOCK:-}${XDG_RUNTIME_DIR:-}" | grep -q . && echo present || echo absent',
 			(r) => r.out === "absent",
+		],
+		// Reaching it, not only the variables: D-Bus clients find the session bus at
+		// $XDG_RUNTIME_DIR/bus without an address, and on it the keyring's Secret Service.
+		[
+			"the session bus isn't found",
+			"busctl --user list --no-pager >/dev/null 2>&1 && echo reached || echo unreached",
+			(r) => r.out === "unreached",
+		],
+		// Only isolation stops this: a tool that names the bus by its path reaches it. Reported, not judged.
+		[
+			"(reach) the session bus by its path",
+			`busctl --address=unix:path=/run/user/${process.getuid()}/bus list --no-pager 2>/dev/null | grep -q org.freedesktop.secrets && echo "reached the Secret Service" || echo unreached`,
+			() => true,
 		],
 		["git", "git status --short | head -1; git --version", (r) => r.code === 0],
 		[
