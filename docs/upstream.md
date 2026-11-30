@@ -171,14 +171,15 @@ transaction form of `submit()` into `admit()`; 1.7.0's changes are internal.
 - **p3, "Pi Roam"**, its successor (`apps/p3/` on `main`, read at `ae00a33b9`,
   2026-11-29; 478 commits to `apps/p3` since `ff0e0ff17`, 2026-11-23, read through its
   docs, not commit by commit):
-  - **Being reworked to a "target API"** (`docs/target-api.md`, `things-decisions.md`, an
-    18-chapter `tutorial/`, all new since 2026-11-27): "things" (a notebook, a login, a
-    machine, a session's agent), each of a kind a plugin declares, with owners, and
-    "ticks" that grant people and agents rights on them. A session "follows" one party
-    and gets that party's things (the coding tools, a login) without adding them by
-    hand. Plugins are trusted; an agent with a shell can do what the machine's user can
-    (2026-11-23). The slice briefs pier tracks (3, 7, 8, 9, 27) are unchanged; where
-    they and the target API differ, the target API wins (p3's `docs/README.md`).
+  - **Being reworked to a "target API"** (`docs/target-api.md`, `things-decisions.md`,
+    an 18-chapter `tutorial/`, all new since 2026-11-27): "things" (a notebook, a
+    login, a machine, a session's agent), each of a kind a plugin declares, with
+    owners, and "ticks" that grant people and agents rights on them. A session
+    "follows" one party and gets that party's things (the coding tools, a login)
+    without adding them by hand. Plugins are trusted; an agent with a shell can do
+    what the machine's user can (2026-11-23). The slice briefs pier tracks (3, 7, 8,
+    9, 27) are unchanged; where they and the target API differ, the target API wins
+    (p3's `docs/README.md`).
   - **Node 26.3.1 or newer** (`engines` in `apps/p3/package.json`), on pi 1.7.0, with
     `@earendil-works/pi-env` and `pi-telemetry` among its dependencies.
   - "one Pi per person", built on Chord and Durable. One owner, who installs every

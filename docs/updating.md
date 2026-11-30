@@ -23,8 +23,8 @@ with three aims:
   reuses or compares against goes in the main checkout's, which outlives the worktree:
 
   ```bash
-  KEEP=~/repositories/pier/captures     # kept between updates: upstream clones, gate checks
-  RUN=$PWD/captures/update-<new>         # this update's, in the worktree: goes with it
+  KEEP=~/repositories/pier/captures  # kept between updates: upstream, gate checks
+  RUN=$PWD/captures/update-<new>      # this update's, in the worktree: goes with it
   mkdir -p "$KEEP/upstream" "$KEEP/gate" "$RUN"
   ```
 
@@ -69,8 +69,9 @@ commit messages, `docs/upstream.md`, and the report at the end.
   The awk range takes every release between the two, in one go. Breaking changes first;
   they land in patch releases too (1.6.1 had seven in Durable). Then read "Added" asking
   whether it does something pier does for itself, and "Fixed" asking whether pier has
-  the same bug in its own copy of upstream's behaviour (1.7.0 fixed Alt+Enter with a menu
-  open in pi's editor; pier caught the key ahead of the editor, so it had the bug too).
+  the same bug in its own copy of upstream's behaviour (1.7.0 fixed Alt+Enter with a
+  menu open in pi's editor; pier caught the key ahead of the editor, so it had the bug
+  too).
   A changelog can miss what matters to pier: a fix can land under no heading at all, or
   under another release's (1.7.0's Durable changelog is empty, its source not). So
   **grep the new source for every workaround's subject** (below), whatever the
@@ -99,8 +100,9 @@ commit messages, `docs/upstream.md`, and the report at the end.
   names the comments give:
 
   ```bash
-  for sym in formatTokens getModelSearchText WorkingStatusIndicator InteractiveThemeController \
-      createInteractiveTui createChatViewport KEYBINDINGS getAssistantUsage; do
+  for sym in formatTokens getModelSearchText WorkingStatusIndicator \
+      InteractiveThemeController createInteractiveTui createChatViewport \
+      KEYBINDINGS getAssistantUsage; do
     for f in $(grep -rl "\(function\|class\|const\) $sym\b" pi-<new>/packages/*/src); do
       cmp -s "${f/pi-<new>/pi-<old>}" "$f" && echo "same $sym" || echo "CHANGED $sym $f"
     done
@@ -213,7 +215,8 @@ In order, cheapest first; stop and fix at the first failure.
      const db = new DatabaseSync(process.env.HOME + "/.local/state/pier/pier.sqlite", { readOnly: true });
      db.prepare("VACUUM INTO ?").run(process.argv[1]);' "$COPY/state/pier.sqlite"
    PI_CLAUDE_CODE_COMMAND=false PIER_SOCKET="$COPY/run/pier.sock" \
-     PIER_STATE_DIR="$COPY/state" node src/host/cli.ts daemon > "$COPY/daemon.log" 2>&1 &
+     PIER_STATE_DIR="$COPY/state" node src/host/cli.ts daemon \
+     > "$COPY/daemon.log" 2>&1 &
    PIER_SOCKET="$COPY/run/pier.sock" node src/host/cli.ts list --all
    ```
 
@@ -265,7 +268,8 @@ In order, cheapest first; stop and fix at the first failure.
   finds the first. Specs in `todos/` that name the old version as evidence keep it: it's
   what they were checked against; change one only if the update changes what it says.
   `todos/upstream.md` is the exception: its gaps are re-checked on every update, so
-  drop one that closed, and keep the rest's descriptions true. Version numbers belong where pier pins them, not in comments.
+  drop one that closed, and keep the rest's descriptions true. Version numbers belong
+  where pier pins them, not in comments.
 - **`docs/history.md`**: the gate's result, and anything that went wrong.
 - **dotfiles** packages pier (`pkgs/pier/package.nix`). A Node change needs its
   `nodejs` changed there when the release carrying it is packaged; say so in the

@@ -125,10 +125,10 @@ Two lessons run through all of these:
    environment is read there.
 2. **Filtering variables isn't isolation; a sandbox is.**
 
-### p3's environments, as built (read 2026-11-29, `apps/p3/plugins/environments` at `ec4f8c0e3`)
+### p3's environments, as built (read 2026-11-29)
 
-p3 has built what slice 8 planned for one machine, and the shape is worth following;
-its variables aren't.
+Read in `apps/p3/plugins/environments` at `ec4f8c0e3`. p3 has built what slice 8
+planned for one machine, and the shape is worth following; its variables aren't.
 
 - **A location is a machine and a folder**, per conversation. The environment comes
   from the location, never from a client: lesson 1, as pier's contract has it.

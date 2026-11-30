@@ -109,9 +109,9 @@ file there that isn't present tense. See `docs/README.md`.
 ## Captures
 
 What's pulled out of a running thing to study or compare goes under
-`captures/<topic>/` at the root of the checkout doing the work, never the home
-directory or `/tmp`: the gate's `checks.json` and log, the wire sample's output, bench
-runs, a copy of the live store, upstream clones. `.gitignore` excludes `captures/`,
+`captures/<topic>/` at the root of the checkout doing the work: the gate's
+`checks.json` and log, the wire sample's output, bench runs, a copy of the live store,
+upstream clones. `.gitignore` excludes `captures/`,
 because a capture holds whatever the process held (a store's conversations, tokens,
 paths), and nobody reads a dump line by line before `git add`.
 
