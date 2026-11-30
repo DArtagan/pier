@@ -95,14 +95,127 @@ and its tool calls; a **run** is the turns from an input to its **final answer**
 response with no tool calls that ends it. A conversation is busy while a run is going.
 
 Conversations are numbered #1, #2, … on each host. Any number of panes can attach to
-one conversation. Each conversation's tools run in its directory, with the environment
-of the last pane that attached to it.
+one conversation. Each conversation's tools run in its directory, with the variables
+the environment contract gives them, and nothing of the pane's (below).
 
 The socket is `$XDG_RUNTIME_DIR/pier/pier.sock` and the storage
-`$XDG_STATE_HOME/pier/pier.sqlite`; `PIER_SOCKET`, `PIER_STATE_DIR`, `PIER_MODEL`
-(`claude-code/claude-opus-5-5`) and `PIER_THINKING` (`high`) override them. The daemon
-refuses to start with a model it can't run, or a thinking level that isn't pi's.
-`PIER_SKILLS` lists the skills the daemon offers (below, "Skills").
+`$XDG_STATE_HOME/pier/pier.sqlite`; `PIER_SOCKET` and `PIER_STATE_DIR` override them.
+
+## Configuration
+
+The daemon owns its configuration: `$XDG_CONFIG_HOME/pier/config.yaml`, or the file
+`PIER_CONFIG` names. It's read once, when the daemon starts, which logs what it read.
+No file means the defaults. A file that isn't YAML, or holds a key or value pier doesn't
+know, stops the daemon with the file's path and what's wrong: quote a value that YAML
+would read as a number or a boolean (`"1.10"`, `"yes"`).
+
+```yaml
+model: claude-code/claude-opus-5-5   # provider/model, for new conversations
+thinking: high                       # one of pi's thinking levels
+skills:                              # skill directories, absolute (below, "Skills")
+  - /nix/store/…-ketch/share/skills/ketch
+tools:
+  variables:                         # set for every tool call
+    GIT_CONFIG_GLOBAL: /home/will/.config/git/config-agent
+  timeout: 600                       # seconds, for a bash call that sets none
+```
+
+`PIER_MODEL`, `PIER_THINKING` and `PIER_SKILLS` override `model`, `thinking` and
+`skills`. The daemon refuses to start with a model it can't run, or a thinking level
+that isn't pi's. `tools` is what tool calls run with (below), and `tools.projectWait`
+(seconds, default 60) how long a call waits for its project's environment. On Will's
+hosts Nix writes the file; elsewhere it's written by hand. The service manager
+(systemd, or a foreground `pier daemon`) only supervises.
+
+## The environment tools run with
+
+A tool call gets exactly these variables, later ones winning, and nothing else: not the
+daemon's own, not the pane's. An allowlist, never a denylist (`src/layer/environment.ts`).
+
+- **Base:** the user's login shell (`getent passwd`), run once at the daemon's start as
+  `<shell> -lc 'env -0'` from only `HOME` and `USER`, as a new terminal gets it, then
+  kept to `HOME USER LOGNAME SHELL PATH LANG LC_* TZ TZDIR TMPDIR LOCALE_ARCHIVE NIX_PATH
+  NIX_PROFILES NIX_USER_PROFILE_DIR TERMINFO_DIRS XDG_DATA_DIRS XDG_CONFIG_DIRS`, and
+  `TERM=dumb`. A change to the profile reaches tools at the daemon's next start. Not
+  `XDG_RUNTIME_DIR`: D-Bus clients find the session bus there without an address, and
+  through it the keyring's Secret Service, so a tool that has it can reach them by
+  accident. A tool that needs it (a socket kept there) is given it in `tools.variables`.
+  pier's own socket is the daemon's, not a tool's.
+- **Project:** `direnv export json` in the conversation's directory, given the whole
+  login environment (direnv reports a difference against what it's given). Only an
+  allowed `.envrc` runs. A project's `.env`, if its `.envrc` loads it, passes as it is:
+  pointing a conversation at a project grants it the project's secrets. Evaluated in the
+  background and cached per directory, again when a file direnv watches changes (the
+  `.envrc`, devenv's files, `direnv allow`). A call waits for an evaluation up to
+  `tools.projectWait`, then runs without it; the prompt says when the project's
+  environment is still being prepared, isn't allowed, or failed.
+- **Agent settings:** the configuration's `tools.variables`, such as `GIT_CONFIG_GLOBAL`
+  or `PAGER=cat`. **Never a secret's value:** the file is plain text, and Nix writes it
+  into the store, which every user can read. A setting may name where a credential is (a
+  path, a socket), never hold it.
+- **Identity:** `PIER=1` and `PIER_CONVERSATION=<host>#<number>`, as `thenixbeast#3`.
+
+A call runs in bash, non-login and non-interactive, with stdin closed and no terminal,
+in the conversation's directory, under `tools.timeout` when the model sets none. `read`,
+`write` and `edit` take no environment.
+
+So a `nix shell`, an `export` or an `ssh-agent` in a pane doesn't reach tools: put it in
+the project's `.envrc`, or in `tools.variables`. **Variables aren't a boundary.** A tool
+runs as you: it can still read `~/.ssh`, reach an SSH agent, the tmux server or the
+session bus (and the keyring on it) by its socket's path, and read other processes'
+environments in `/proc` (`experiments/environment/` checks both kinds). Leaving variables out
+stops accidental use, not a deliberate one; only isolation would. Claude Code's own
+environment is the daemon's, which pi-claude-code passes on: it's the provider's, not a
+tool's.
+
+## Credentials
+
+What a tool may act as elsewhere: none by default. Each credential is named in the
+configuration, its value left in a file where it already lives (sops-nix's
+`/run/secrets/…`, or any file readable only by you), and granted everywhere or to some
+directories and everything under them (`src/layer/credentials.ts`). The configuration
+holds paths, never a value. Two kinds:
+
+```yaml
+credentials:
+  github:                              # a token, read from its file at each call
+    token: /run/secrets/pier/github_token
+    variables: [GH_TOKEN]              # given as these; the first is git's
+    git: [github.com]                  # git gets it over HTTPS for these hosts
+    grant: everywhere
+  infrastructure:                      # an SSH key, which never reaches a tool
+    sshKey: /run/secrets/pier/ssh_key
+    destinations: [root@vulcanus.forge.local, root@mini-nas.forge.local]
+    grant: [/home/will/repositories/vulcanus-proxmox]
+```
+
+- **A token** is read at each call, so a rotated one needs no restart. A granted call
+  gets it in its `variables`. For each `git` host, git gets it through a credential
+  helper that reads the variable, so git's config never holds the value. `git@host:`
+  and `ssh://git@host/` remotes are rewritten to HTTPS, so a repository's SSH remote
+  pushes with the token, unchanged. No credential helper from your own git config is
+  asked first. `GIT_TERMINAL_PROMPT=0`: nothing waits on a prompt.
+- **An SSH key** is loaded, when the daemon starts, into an `ssh-agent` of its own,
+  started by the daemon and ended with it, holding that key alone. The key is
+  restricted to its `destinations` (`ssh-add -h`), checked against their host keys in
+  `~/.ssh/known_hosts` and `/etc/ssh/ssh_known_hosts` (or `knownHosts`), so the agent
+  refuses to sign for any other host, by host key, whatever name it's reached by. A
+  destination with no known host key is left out, and logged. A granted call gets the
+  agent's socket as `SSH_AUTH_SOCK`, never the key. A port other than 22 is written
+  `user@[host]:port`.
+
+The daemon logs each credential as ready or unavailable, and why. A call that's given
+credentials records their names as a diagnostic on its result (`Credentials given:
+github`), which the model sees too, so a transcript says which calls could have used
+which. The prompt lists what's granted in the conversation's directory, by name. A
+granted token's value is replaced with `[redacted: <name>]` in bash's output as it
+streams, and in every tool's result, `read`'s included, before either is stored or
+shown. A value split across two chunks of output is caught in the result, not while it
+streams; one that's transformed (base64, split by the command) isn't caught at all.
+
+As with variables, this isn't a boundary: a tool runs as you, and can read a
+credential's file itself. It keeps credentials from calls that weren't granted them,
+and out of the transcript; only isolation would stop a deliberate use.
 
 ## Layout
 
@@ -113,18 +226,22 @@ refuses to start with a model it can't run, or a thinking level that isn't pi's.
     sends requests through Claude Code (below);
   - `prompt.ts` builds the system prompt from AGENTS.md files, found the way pi finds
     them;
-  - `skills.ts` lists the skills the model is offered (below).
+  - `skills.ts` lists the skills the model is offered (below);
+  - `environment.ts` is the environment contract: the variables tool calls run with
+    (above);
+  - `credentials.ts` is what they may act as elsewhere: tokens, SSH keys in an agent of
+    the daemon's, their grants and their redaction (above).
 - `src/host/` is what's thrown away when p3 takes over: `daemon.ts` runs the Harness and
   serves it on the socket, `protocol.ts` is what goes over it (the daemon checks each
   request against its schemas), `client.ts` and `tui.ts` are the client (`commands.ts`
-  its slash commands and their menus), and `cli.ts` is `pier` (`defaults.ts` the model
-  it runs).
+  its slash commands and their menus), and `cli.ts` is `pier` (`config.ts` the daemon's
+  configuration, `defaults.ts` the model it runs).
 - `experiments/gate/` holds the gate: real Claude Code turns against a Durable Harness,
   each step in its own process so it can be killed.
 - `experiments/wire/` measures what a conversation watch sends.
 - `experiments/transcript/` measures the terminal client with a long transcript.
-- `experiments/environment/` runs tool commands as the environment contract would
-  (`todos/environment.md`), outside any terminal: what works, what's kept out
+- `experiments/environment/` runs tool commands as the environment contract does
+  (above), outside any terminal: what works, what's kept out
   (`contract-check.mjs`), and what a tool can still reach as you (`authority-check.mjs`).
 - `experiments/cwd/` studies Claude Code's environment block: what it says under
   different directories and flags, against a stub API (`env-block.ts`); and, with real
@@ -194,12 +311,12 @@ pi's extension API. It's in git history, and `docs/history.md` records what it t
 The prompt lists the skills the model may use, in the
 [agentskills.io](https://agentskills.io) format: each skill's name, description and
 `SKILL.md`. When a task matches one, the model reads its `SKILL.md` with the `read` tool,
-then runs the command it describes with `bash`, in the pane's environment. So the
-command must be on the pane's PATH. They come from two places, read before each
+then runs the command it describes with `bash`, under the environment contract (above).
+So the command must be on the login shell's PATH, or the project's. They come from two places, read before each
 request, so a change shows on the next one:
 
-- **`PIER_SKILLS`**: the daemon's skill directories, absolute paths separated by `:`
-  as in `PATH`. Each is one skill (holding `SKILL.md`) or a directory of them. Point it
+- **`skills`** in the configuration, or **`PIER_SKILLS`**: the daemon's skill
+  directories, absolute paths (in `PIER_SKILLS`, separated by `:` as in `PATH`). Each is one skill (holding `SKILL.md`) or a directory of them. Point it
   at a package's `share/skills/<pname>`, where nixpkgs' `installAgentSkills` hook puts
   a package's skills (`share/skills/<pname>/<skill>/SKILL.md`). The daemon reads it
   when it starts, and logs the list.
@@ -208,8 +325,8 @@ request, so a change shows on the next one:
   repository, only its own directory.
 
 When two skills share a name, the project's wins, then the nearer directory, then the
-earlier one in `PIER_SKILLS`. pier reads nothing of classic pi's for skills: not
-`~/.pi/agent/skills`, not `settings.json`, not pi packages. Without `PIER_SKILLS`, only
+earlier one in the list. pier reads nothing of classic pi's for skills: not
+`~/.pi/agent/skills`, not `settings.json`, not pi packages. Without either, only
 projects' skills are offered.
 
 **No trust check.** A project's skills load without asking, as its AGENTS.md does
