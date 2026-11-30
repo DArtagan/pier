@@ -1,7 +1,7 @@
 // The daemon and its clients, over a real Unix socket, with a faux model in place of
 // Claude: attach, submit, watch, several clients, the client's environment, abort, a
 // restart, and reconnecting after one.
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -141,6 +141,34 @@ describe("daemon", () => {
 		const view = await until(conversation, answered("done"));
 		const result = entries(view).find((entry) => entry.kind === "pi.tool-result");
 		expect(JSON.stringify(result?.model)).toContain("marker:from-the-pane");
+	});
+
+	it("finishes a run whose client left mid-tool, and shows it to the next client", async () => {
+		// What /quit and Ctrl+C rely on: the client's socket closing only stops its watch.
+		await start([
+			fauxAssistantMessage(fauxToolCall("bash", { command: "sleep 0.5; echo finished > detached.txt" }), {
+				stopReason: "toolUse",
+			}),
+			fauxAssistantMessage("done without you"),
+		]);
+		const first = await client();
+		await first.conversation.attach({ kind: "new" }, dir, {});
+		const id = first.conversation.id;
+		if (id === undefined) throw new Error("attached without an id");
+		await first.client.request("submit", { text: "run it" });
+		await until(first.conversation, (latest) => JSON.stringify(latest).includes('"running"'));
+		first.client.close();
+		await first.client.closed;
+
+		// No client attached while the tool finishes and the model answers.
+		await new Promise((resolve) => setTimeout(resolve, 1500));
+		expect(await readFile(join(dir, "detached.txt"), "utf8")).toBe("finished\n");
+		const second = await client();
+		await second.conversation.attach({ kind: "id", id }, dir, {});
+		// The first view a new client gets already holds the answer, and the run is over.
+		const view = await until(second.conversation, () => true);
+		expect(answered("done without you")(view)).toBe(true);
+		expect(idle(view)).toBe(true);
 	});
 
 	it("runs a batch of tool calls one at a time, so a call sees what the call before it wrote", async () => {

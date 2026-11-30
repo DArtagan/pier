@@ -23,8 +23,10 @@ pier --tui-mode regular …  # the client in the terminal's own scrollback, not 
 In this repo, `npm run pier -- <args>`, or `node src/host/cli.ts`; the package (dotfiles
 builds it with Nix) runs `dist/`, from `npm run build`. In the client,
 `/help` lists the keys and commands. Enter sends, and steers while Claude works;
-Alt+Enter queues a follow-up, and Alt+Up takes what's queued back into the editor; Esc
-stops the run; Ctrl+C on an empty editor leaves, and the run carries on. Up in an empty
+Alt+Enter queues a follow-up, and Alt+Up takes what's queued back into the editor. Esc
+is the one way to stop a run. Leaving is another thing, `/quit` (`/exit` too) or Ctrl+C
+on an empty editor (Ctrl+C clears one that isn't): it never stops a run, which goes on in the
+daemon until its final answer, for `pier resume <n>` to show. Up in an empty
 editor recalls the conversation's earlier messages, from every session, as in pi. When
 the daemon restarts, the client reconnects and carries on where it left off. Queued
 messages stay above the editor until the run takes them in; the client's own lines
