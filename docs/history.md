@@ -35,7 +35,8 @@ In order, verbatim. Later ones that replace earlier ones say so.
     refine it later."* `SSH_AUTH_SOCK` included, despite the conflict with dotfiles'
     `todos/ssh-agent.md`.
   - *"Yes, those definitions are fine for quit, exit, detach."* `/quit` stops the run,
-    then leaves; `/exit` waits for it; `/detach` leaves it running.
+    then leaves; `/exit` waits for it; `/detach` leaves it running. Replaced on
+    2026-11-29 (below, "Stopping and leaving").
   - On the transport: *"I don't know enough to make a decision here - please describe
     out the option space for me."* Laid out in `todos/wire-format.md`.
 - **pier, or Earendil's Pi Roam?** Will asked on 2026-11-13 whether to wait a month
@@ -54,6 +55,12 @@ In order, verbatim. Later ones that replace earlier ones say so.
   'using pier daily', as any findings I have from that will go into future specs."*
   Then the proof of concept's spec was retired, its knowledge moved here and into
   `docs/upstream.md`.
+- **Stopping and leaving** (2026-11-29): *"Stopping a run should be one command
+  (currently ESC) and leaving the interface should be a different command."* Esc stops
+  a run; `/quit` (or Ctrl+C on an empty editor) leaves and never stops it. `/detach`
+  and `/exit` were removed, and `/quit` no longer stops the run. Then (2026-11-30):
+  *"For my own muscle-memory, can we make `/exit` and alias for `/quit`?"* `/exit`
+  leaves, as `/quit` does.
 
 ## The gate
 

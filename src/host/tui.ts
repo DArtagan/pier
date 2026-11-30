@@ -57,11 +57,11 @@ const yellow = sgr(33, 39);
 
 const HELP = [
 	"Enter sends; while Claude works, it steers. Alt+Enter queues a follow-up instead.",
-	"Esc stops the run. Alt+Up takes queued messages back into the editor. Ctrl+C clears the editor, or detaches when it's empty.",
+	"Esc stops the run. Alt+Up takes queued messages back into the editor. Ctrl+C clears the editor.",
 	"Ctrl+O expands tools' output and summaries; Ctrl+T shows or hides thinking.",
 	"/ lists the commands; /model, /thinking, /resume, /fork and /tree open a menu to pick from (↑↓, Enter).",
 	"/new  /earlier  /compact [instructions]",
-	"/detach (leave it running)  /quit (stop it, then leave)  /exit (wait for it, then leave)",
+	"/quit (or /exit), or Ctrl+C on an empty editor, leaves; a run goes on without you, and Esc is what stops it.",
 	"Fullscreen: PageUp/PageDown scroll, Ctrl+Home/Ctrl+End go to the top/bottom, Ctrl+Up/Ctrl+Down jump",
 	"between your messages, Ctrl+Shift+F searches, and a mouse selection is copied. `pier --tui-mode regular`",
 	"keeps the terminal's own scrollback instead.",
@@ -153,7 +153,6 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	});
 	let view: TranscriptView | undefined;
 	let leaving: ((code: number) => void) | undefined;
-	let exitWhenIdle = false;
 	// The client's own lines, in the transcript of the conversation shown (`Notice`).
 	const notices: Notice[] = [];
 	/** Whether the last notice is a status, which the next status replaces if nothing came between, as in pi. */
@@ -224,7 +223,6 @@ export async function runTui(options: TuiOptions): Promise<number> {
 		);
 		footer.update(footerState(view, windowOf(view)), statusText(conversation.number, client.connected));
 		tui.requestRender();
-		if (exitWhenIdle && !busy()) leaving?.(0);
 	};
 	// A gap opens when the daemon's window moved on without this client (a long outage, or a
 	// client too slow for it): load what's missing at once. A fill the connection cut short
@@ -467,17 +465,10 @@ export async function runTui(options: TuiOptions): Promise<number> {
 				}
 				return;
 			}
-			case "detach":
-				leaving?.(0);
-				return;
 			case "quit":
-				if (busy()) await client.request("abort", {});
-				leaving?.(0);
-				return;
 			case "exit":
-				exitWhenIdle = true;
-				if (busy()) status("leaving once the run ends; Ctrl+C leaves now");
-				else leaving?.(0);
+				// Leaving never stops a run: Esc does that (Will, 2026-11-29). /exit is /quit's alias.
+				leaving?.(0);
 				return;
 			default:
 				notify(red(`unknown command /${name}; /help lists them`));

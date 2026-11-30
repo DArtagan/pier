@@ -27,9 +27,8 @@ const COMMANDS: readonly SlashCommand[] = [
 	{ name: "new", description: "Start a new conversation here" },
 	{ name: "compact", description: "Summarize earlier messages", argumentHint: "[instructions]" },
 	{ name: "earlier", description: "Load earlier messages" },
-	{ name: "detach", description: "Leave, and let the run go on" },
-	{ name: "quit", description: "Stop the run, then leave" },
-	{ name: "exit", description: "Leave once the run ends" },
+	{ name: "quit", description: "Leave; a run goes on without you (Esc stops it)" },
+	{ name: "exit", description: "The same as /quit" },
 	{ name: "help", description: "Keys and commands" },
 ];
 
