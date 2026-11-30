@@ -12,16 +12,17 @@
 // configuration from $PIER_CONFIG, or $XDG_CONFIG_HOME/pier/config.yaml (config.ts), and
 // offers the skills it names, or $PIER_SKILLS (`:`-separated), beside each project's own.
 import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { ModelRuntime, SettingsManager } from "@earendil-works/pi-coding-agent";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { loadClaudeCodeProvider } from "../layer/claude-code.ts";
+import { Credentials } from "../layer/credentials.ts";
 import { BASE_VARIABLES, loginShell, probeLoginEnvironment } from "../layer/environment.ts";
 import { createPrompt } from "../layer/prompt.ts";
 import { createSkills } from "../layer/skills.ts";
 import { PierClient } from "./client.ts";
 import { listLines } from "./commands.ts";
-import { configPath, describeConfig, readConfig } from "./config.ts";
+import { configPath, credentialsOf, describeConfig, readConfig } from "./config.ts";
 import { daemonAnswers, startDaemon } from "./daemon.ts";
 import { defaultMaxTurns, defaultModel, defaultThinkingLevel } from "./defaults.ts";
 import { skillPaths, socketPath, stateDir } from "./paths.ts";
@@ -145,6 +146,12 @@ async function daemon(): Promise<number> {
 			...(config.tools?.variables === undefined ? {} : { settings: config.tools.variables }),
 			...(config.tools?.timeout === undefined ? {} : { timeoutSeconds: config.tools.timeout }),
 			...(config.tools?.projectWait === undefined ? {} : { projectWaitMs: config.tools.projectWait * 1000 }),
+			credentials: new Credentials({
+				credentials: credentialsOf(config),
+				// Beside the socket, in the daemon's private runtime directory.
+				runtimeDir: join(dirname(socketPath()), "credentials"),
+				log,
+			}),
 		},
 		log,
 	});

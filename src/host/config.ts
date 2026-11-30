@@ -10,14 +10,64 @@
 //     variables: { GIT_CONFIG_GLOBAL: /home/will/.config/git/config-agent, PAGER: cat }
 //     timeout: 600                       # seconds, a bash call's when the model sets none
 //     projectWait: 60                    # seconds a call waits for the project's direnv
+//   credentials:                         # by name; values stay in their files
+//     github:
+//       token: /run/secrets/pier/github_token
+//       variables: [GH_TOKEN]
+//       git: [github.com]
+//       grant: everywhere
+//     infrastructure:
+//       sshKey: /run/secrets/pier/ssh_key
+//       destinations: [root@vulcanus.forge.local]
+//       grant: [/home/will/repositories/vulcanus-proxmox]
 //
 // Nix writes it on Will's hosts (`pkgs.formats.yaml`); elsewhere it's written by hand.
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { ModelThinkingLevelSchema } from "@earendil-works/pi-ai/providers/model-schema";
-import { arr, compile, map, num, obj, opt, type Static, str, type ValidationError } from "@earendil-works/pi-schema";
+import {
+	arr,
+	compile,
+	lit,
+	map,
+	num,
+	obj,
+	opt,
+	type Static,
+	str,
+	union,
+	type ValidationError,
+} from "@earendil-works/pi-schema";
 import { parse } from "yaml";
+import type { Credential } from "../layer/credentials.ts";
+
+const absolute = str({ pattern: "^/" });
+const variableName = str({ pattern: "^[A-Za-z_][A-Za-z0-9_]*$" });
+/** Every directory, or these and everything under them. */
+const Grant = union([lit("everywhere"), arr(absolute, { minItems: 1 })]);
+
+/** A credential, by its kind: a token in a file, or an SSH key. Never a value. */
+const CredentialSchema = union([
+	obj({
+		/** The file holding the token, read at each call. */
+		token: absolute,
+		/** The variables a granted call gets it in; the first is git's. */
+		variables: arr(variableName, { minItems: 1 }),
+		/** Hosts git reaches over HTTPS with it. */
+		git: opt(arr(str({ pattern: "^[A-Za-z0-9.-]+$" }))),
+		grant: Grant,
+	}),
+	obj({
+		/** The private key, without a passphrase. */
+		sshKey: absolute,
+		/** `[user@]host`, as `ssh-add -h` takes them; each needs a known host key. */
+		destinations: arr(str({ pattern: "^[^\\s>]+$" }), { minItems: 1 }),
+		/** Known-hosts files for the destinations' host keys; default the user's and the system's. */
+		knownHosts: opt(arr(absolute)),
+		grant: Grant,
+	}),
+]);
 
 const ConfigSchema = obj({
 	/** The model new conversations run with, as `provider/model` (the model may have slashes of its own). */
@@ -40,6 +90,8 @@ const ConfigSchema = obj({
 			projectWait: opt(num({ minimum: 0 })),
 		}),
 	),
+	/** What tools may act as elsewhere, by name (`src/layer/credentials.ts`). */
+	credentials: opt(map(CredentialSchema)),
 });
 export type Config = Static<typeof ConfigSchema>;
 
@@ -90,6 +142,30 @@ function describe(errors: readonly ValidationError[]): string {
 	return errors.map((error) => `${error.path === "" ? "/" : error.path} ${error.message}`).join("; ");
 }
 
+/** The configuration's credentials, as the layer takes them. */
+export function credentialsOf(config: Config): Record<string, Credential> {
+	return Object.fromEntries(
+		Object.entries(config.credentials ?? {}).map(([name, credential]): [string, Credential] => [
+			name,
+			"token" in credential
+				? {
+						kind: "token",
+						file: credential.token,
+						variables: credential.variables as [string, ...string[]],
+						git: credential.git ?? [],
+						grant: credential.grant,
+					}
+				: {
+						kind: "ssh",
+						key: credential.sshKey,
+						destinations: credential.destinations,
+						knownHosts: credential.knownHosts ?? [],
+						grant: credential.grant,
+					},
+		]),
+	);
+}
+
 /** What the daemon read, for its log: the values, but only the names of the tools' variables. */
 export function describeConfig(config: Config): string {
 	const parts: string[] = [];
@@ -101,5 +177,13 @@ export function describeConfig(config: Config): string {
 	if (variables.length > 0) parts.push(`tools.variables ${variables.join(" ")}`);
 	if (config.tools?.timeout !== undefined) parts.push(`tools.timeout ${config.tools.timeout}s`);
 	if (config.tools?.projectWait !== undefined) parts.push(`tools.projectWait ${config.tools.projectWait}s`);
+	const credentials = Object.entries(config.credentials ?? {});
+	if (credentials.length > 0) {
+		const grants = credentials.map(
+			([name, credential]) =>
+				`${name} (${credential.grant === "everywhere" ? "everywhere" : credential.grant.join(" ")})`,
+		);
+		parts.push(`credentials ${grants.join(", ")}`);
+	}
 	return parts.length === 0 ? "(empty)" : parts.join(", ");
 }
