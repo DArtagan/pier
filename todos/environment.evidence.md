@@ -125,6 +125,53 @@ Two lessons run through all of these:
    environment is read there.
 2. **Filtering variables isn't isolation; a sandbox is.**
 
+### p3's environments, as built (read 2026-11-29)
+
+Read in `apps/p3/plugins/environments` at `ec4f8c0e3`. p3 has built what slice 8
+planned for one machine, and the shape is worth following; its variables aren't.
+
+- **A location is a machine and a folder**, per conversation. The environment comes
+  from the location, never from a client: lesson 1, as pier's contract has it.
+  - Each machine is a "thing" of one kind (`environments.machine`), whatever its type.
+    "This device" (`local`) is seeded at the first start; SSH is the next type
+    (ERNDL-731, not built).
+  - An agent's tools run on a machine only with its "Work here" grant.
+  - A location the agent can't work on gets no environment, and **nothing falls back**:
+    the prompt says "No machine is available here: commands cannot run." A remote
+    machine's location also gets none until its type exists ("Running a remote
+    machine's commands here would run them on the wrong machine").
+- **A prompt section says where tools run**: `Tools run on <machine>, in <folder>.`,
+  rendered at each request from the location. It's the same need as pier's `<cwd>`
+  section and `/cd`'s note (`environment.md`).
+- **The model can move itself**, with a `location_move({ machine, folder })` tool: the
+  next calls run there, a call under way stays where it started. The server checks
+  Work here and a full path. That's the tool Will chose not to give every conversation
+  (`environment.md`, "Changing directory"). p3 gates it by the machine's grant, not by
+  the conversation, so an agent moves freely among the machines it holds.
+- **Variables: none of the contract's care.** The agent's environment is
+  `new NodeExecutionEnv({ cwd: location.folder })`, with no `shellEnv` and no
+  `inheritEnv: false`, so every tool call inherits the worker's whole `process.env`.
+  So p3's tools run with the worker's environment: no allowlist, no login-shell base,
+  no direnv. pier's contract goes further than p3 here, and nothing in p3 replaces it.
+  When pier moves to p3, the contract would sit where p3 builds the env: a machine
+  type's `env`, or the bash `prepare` hook (step 2).
+- **Hiding a folder isn't hiding it from the agent.** This device's machine is
+  declared with Pi's data folder `hidden`, but only the Files plugin honours that
+  (`files/places.ts`). The agent's `NodeExecutionEnv` doesn't. p3 says so itself: "An
+  agent with a shell on a machine can do whatever that machine's user can, the Pi's
+  data and the command socket included" (`docs/decisions.md`, 2026-11-23). That's
+  lesson 2 again.
+- **Terminals for people** run in pi-env's daemon (`openTerminal(connection, { cwd,
+  env, cols, rows })`), on the same machine thing, a login shell with `TERM` and
+  `COLORTERM` added. They're apart from the agent's environment. When the shell exits
+  or the terminal is closed, 1.7.0's pi-env kills every process of its session, not
+  only the shell's process group, and ends its `exec` and `process` commands the same
+  way (its changelog). That's the gap of "Tools escape a process-group kill"
+  (`docs/history.md`), closed for whatever runs through pi-env's daemon, a remote
+  agent's commands included. It still misses a program that left the session
+  (`setsid`). Durable's `NodeExecutionEnv`, which pier's local tools use, still spawns
+  detached groups (`env/node.ts`, 1.7.0).
+
 ## Checked by running (2026-11-24, thenixbeast)
 
 Two scripts, `experiments/environment/contract-check.mjs` and `authority-check.mjs` (each

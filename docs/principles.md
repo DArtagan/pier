@@ -66,7 +66,7 @@ these rest on are in `AGENTS.md` and `docs/upstream.md`; the history behind them
   patched npm package complicates packaging, and a fork is one more thing to keep up.
 - **Pin exactly, bump deliberately.** Every `@earendil-works/*` package is pinned to
   one release, and pi-claude-code to one commit. Durable is experimental, and breaking
-  changes land in minor releases. To bump:
+  changes land in minor releases, and in patch releases too. To bump:
   1. Read the changelogs of durable, chord, ai, coding-agent and tui, and pi-claude-code's
      commits.
   2. Re-check what pier's docs and specs claim against them.

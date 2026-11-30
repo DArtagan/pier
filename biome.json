@@ -4,7 +4,7 @@
 		"lineWidth": 120
 	},
 	"files": {
-		"includes": ["**", "!**/node_modules", "!**/dist", "!**/.devenv", "!**/.direnv", "!**/.worktrees"]
+		"includes": ["**", "!**/node_modules", "!**/dist", "!**/.devenv", "!**/.direnv", "!**/.worktrees", "!captures"]
 	},
 	"linter": {
 		"domains": {

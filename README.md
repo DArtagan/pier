@@ -7,7 +7,7 @@ Like a pier: it stays put, and boats tie up and cast off.
 **Status:** a deliberately thin slice, in daily use: a daemon, a Unix socket, and a
 terminal client drawn with pi's own components. Claude runs on a Durable Harness
 through Claude Code, with your Claude subscription, and survives a crash mid-tool, Esc,
-compaction and forks (pi 1.6.0). See [`todos/`](todos/) for what's next.
+compaction and forks (pi 1.7.0). See [`todos/`](todos/) for what's next.
 
 ## Use
 
@@ -232,9 +232,9 @@ conversation can reach is the place to revisit this.
 
 ## Versions
 
-pi's packages are pinned exactly in `package.json`, all to one release (1.6.0). Pi
-Durable is experimental, and breaking changes land in minor releases, so bump them
-together and deliberately, as `docs/updating.md` says.
+pi's packages are pinned exactly in `package.json`, all to one release (1.7.0). Pi
+Durable is experimental, and breaking changes land in minor and even patch releases,
+so bump them together and deliberately, as `docs/updating.md` says.
 
 pier doesn't follow the pi that nixpkgs ships (1.5.0 on 2026-11-12). Its packages come
 from its own lockfile, so nothing ties the two together. What pier shares with classic

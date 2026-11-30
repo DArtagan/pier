@@ -177,6 +177,23 @@ setting until the GitHub token exists, or switch the remote to HTTPS with the to
 (`gh` already uses `https`). His call. And a `nix shell` or `export` in a pane no longer
 reaches tools; it belongs in `.envrc` or the config.
 
+## p3, as built since (read 2026-11-29)
+
+p3's environments plugin now builds slice 8 for one machine (`environment.evidence.md`,
+"p3's environments, as built"). It agrees with the contract on the place: a
+conversation's location (a machine and a folder) decides where tools run, a client
+contributes nothing, nothing falls back, and a prompt section says where tools run. It
+doesn't share the contract's variables. p3's tools inherit the worker's whole
+environment, so nothing there replaces steps 1 to 3, and they stay pier's. Two of its
+choices bear on step 4:
+
+- **`location_move`**, a tool the model calls to move its own conversation, allowed
+  wherever it holds the machine's "Work here" grant. Will's decision stands (no `cd`
+  tool for every conversation). If one is wanted later, p3's shape is a grant per place
+  rather than per conversation.
+- **Its prompt section is rendered at each request** (`Tools run on <machine>, in
+  <folder>.`), as pier's `<cwd>` section is. That's why `/cd` needs only a note.
+
 ## Why `/cd` needs a note
 
 Claude Code tells the model its working directory and today's date in an environment

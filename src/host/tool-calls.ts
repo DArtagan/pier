@@ -36,11 +36,14 @@ export const EXPAND_TOOLS = "app.tools.expand";
 export const TOGGLE_THINKING = "app.thinking.toggle";
 /** pi's binding for taking queued messages back into the editor. */
 export const DEQUEUE = "app.message.dequeue";
+/** pi's binding for queuing a follow-up, which pi's editor runs as an action. */
+export const FOLLOW_UP = "app.message.followUp";
 
 /**
- * pi-tui's keybindings, plus pi's three the client uses, with pi's keys: Ctrl+O, Ctrl+T
- * and Alt+Up. pi's own app keymap (`KEYBINDINGS`) isn't exported; without these,
- * pi's components' hints ("… more lines, ctrl+o to expand") name no key.
+ * pi-tui's keybindings, plus pi's four the client uses, with pi's keys: Ctrl+O, Ctrl+T,
+ * Alt+Up and Alt+Enter (and Ctrl+Shift+Enter, pier's own). pi's own app keymap
+ * (`KEYBINDINGS`) isn't exported; without these, pi's components' hints ("… more lines,
+ * ctrl+o to expand") name no key, and pi's editor runs no follow-up.
  */
 export function installKeybindings(): void {
 	setKeybindings(
@@ -49,6 +52,7 @@ export function installKeybindings(): void {
 			[EXPAND_TOOLS]: { defaultKeys: "ctrl+o", description: "Toggle tool output" },
 			[TOGGLE_THINKING]: { defaultKeys: "ctrl+t", description: "Toggle thinking blocks" },
 			[DEQUEUE]: { defaultKeys: "alt+up", description: "Restore queued messages" },
+			[FOLLOW_UP]: { defaultKeys: ["alt+enter", "ctrl+shift+enter"], description: "Queue follow-up message" },
 		}),
 	);
 }

@@ -77,6 +77,10 @@ existed.
   released the warm Claude Code on `harness.close()` itself, with the gate's own call
   removed: "every host exited by itself" passed. The prompt cache held as before: 95–98%
   on a second turn, 97% after 6 minutes idle.
+- **2026-11-29, pi 1.7.0 on Node 26.12.1: 38/38** (Claude Code 2.1.329), the same
+  checks. The prompt cache as on 1.6.0: 95–98% on a second turn, 96% on a first turn in
+  a new process, 97% after 6 minutes idle. The first update done by
+  `docs/updating.md`; what it taught is in that doc.
 
 **The prompt cache**, measured on 2026-11-13 with a 6-minute idle between two turns:
 
