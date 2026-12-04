@@ -1,6 +1,7 @@
 // The terminal client's parts that need no terminal: pi's `--tui-mode` flag, filling the
 // transcript, which long conversations depend on staying cheap, and tool calls as pi
 // draws them.
+import { EventEmitter } from "node:events";
 import { stripVTControlCharacters } from "node:util";
 import type { AssistantMessage, Message } from "@earendil-works/pi-ai";
 import {
@@ -21,8 +22,15 @@ import {
 } from "@earendil-works/pi-tui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startTheme } from "../src/host/theme.ts";
-import { installKeybindings, isExpandKey, isThinkingKey, ToolCalls } from "../src/host/tool-calls.ts";
-import { compactionSummary, fillTranscript, TranscriptStyle, takeTuiMode } from "../src/host/tui.ts";
+import { installKeybindings, isExpandKey, isSuspendKey, isThinkingKey, ToolCalls } from "../src/host/tool-calls.ts";
+import {
+	compactionSummary,
+	fillTranscript,
+	type SuspendingProcess,
+	suspendTui,
+	TranscriptStyle,
+	takeTuiMode,
+} from "../src/host/tui.ts";
 
 const ui = { requestRender() {} } as unknown as ConstructorParameters<typeof ToolCalls>[0];
 
@@ -40,6 +48,60 @@ describe("takeTuiMode", () => {
 	it("refuses a mode pi doesn't have, or none", () => {
 		expect(takeTuiMode(["--tui-mode", "alt"])).toEqual({ error: "--tui-mode requires regular or fullscreen" });
 		expect(takeTuiMode(["--tui-mode"])).toEqual({ error: "--tui-mode requires regular or fullscreen" });
+	});
+});
+
+describe("suspending", () => {
+	/** A process whose signals are an emitter's, and which records what it's sent. */
+	const fakeProcess = () => {
+		const signals = new EventEmitter();
+		const sent: [number, string][] = [];
+		const proc = Object.assign(signals, {
+			kill: (pid: number, signal: string) => {
+				sent.push([pid, signal]);
+				return true;
+			},
+		});
+		return { signals, sent, proc: proc as unknown as SuspendingProcess };
+	};
+	const fakeTui = (calls: string[]) => ({
+		start: () => calls.push("start"),
+		stop: () => calls.push("stop"),
+		requestRender: (force?: boolean) => calls.push(`render ${force}`),
+	});
+
+	it("is Ctrl+Z, as in pi, and leaves Ctrl+- to undo", () => {
+		installKeybindings();
+		expect(isSuspendKey("\x1a")).toBe(process.platform !== "win32");
+		expect(isSuspendKey("\x1f")).toBe(false);
+		expect(isSuspendKey("z")).toBe(false);
+	});
+
+	it("gives the terminal back before stopping the process group, and takes it again on fg", () => {
+		const calls: string[] = [];
+		const { signals, sent, proc } = fakeProcess();
+		const tui = fakeTui(calls);
+		suspendTui(tui, proc);
+		expect(calls).toEqual(["stop"]);
+		expect(sent).toEqual([[0, "SIGTSTP"]]);
+		// While stopped, a Ctrl+C at the shell is ignored rather than killing pier.
+		expect(signals.listenerCount("SIGINT")).toBe(1);
+
+		signals.emit("SIGCONT");
+		expect(calls).toEqual(["stop", "start", "render true"]);
+		expect(signals.listenerCount("SIGINT")).toBe(0);
+		expect(signals.listenerCount("SIGCONT")).toBe(0);
+	});
+
+	it("leaves nothing behind when the signal can't be sent", () => {
+		const calls: string[] = [];
+		const { signals, proc } = fakeProcess();
+		proc.kill = () => {
+			throw new Error("EPERM");
+		};
+		expect(() => suspendTui(fakeTui(calls), proc)).toThrow("EPERM");
+		expect(signals.listenerCount("SIGINT")).toBe(0);
+		expect(signals.listenerCount("SIGCONT")).toBe(0);
 	});
 });
 

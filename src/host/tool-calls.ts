@@ -39,9 +39,13 @@ export const DEQUEUE = "app.message.dequeue";
 /** pi's binding for queuing a follow-up, which pi's editor runs as an action. */
 export const FOLLOW_UP = "app.message.followUp";
 
+/** pi's binding for suspending to the shell, as job control does. */
+export const SUSPEND = "app.suspend";
+
 /**
- * pi-tui's keybindings, plus pi's four the client uses, with pi's keys: Ctrl+O, Ctrl+T,
- * Alt+Up and Alt+Enter (and Ctrl+Shift+Enter, pier's own). pi's own app keymap
+ * pi-tui's keybindings, plus pi's five the client uses, with pi's keys: Ctrl+O, Ctrl+T,
+ * Alt+Up, Alt+Enter (and Ctrl+Shift+Enter, pier's own) and Ctrl+Z (none on Windows,
+ * which has no job control). pi's own app keymap
  * (`KEYBINDINGS`) isn't exported; without these, pi's components' hints ("… more lines,
  * ctrl+o to expand") name no key, and pi's editor runs no follow-up.
  */
@@ -53,6 +57,10 @@ export function installKeybindings(): void {
 			[TOGGLE_THINKING]: { defaultKeys: "ctrl+t", description: "Toggle thinking blocks" },
 			[DEQUEUE]: { defaultKeys: "alt+up", description: "Restore queued messages" },
 			[FOLLOW_UP]: { defaultKeys: ["alt+enter", "ctrl+shift+enter"], description: "Queue follow-up message" },
+			[SUSPEND]: {
+				defaultKeys: process.platform === "win32" ? [] : "ctrl+z",
+				description: "Suspend to background",
+			},
 		}),
 	);
 }
@@ -65,6 +73,11 @@ export function isExpandKey(data: string): boolean {
 /** Whether `data` is the key that takes queued messages back into the editor. */
 export function isDequeueKey(data: string): boolean {
 	return getKeybindings().matches(data, DEQUEUE);
+}
+
+/** Whether `data` is the key that suspends the client to the shell. */
+export function isSuspendKey(data: string): boolean {
+	return getKeybindings().matches(data, SUSPEND);
 }
 
 /** Whether `data` is the key that shows and hides thinking. */

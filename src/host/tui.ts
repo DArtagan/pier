@@ -46,7 +46,15 @@ import { Footer, footerState } from "./footer.ts";
 import { type AttachTarget, type BlockedTask, DAEMON_CLOSING, type ModelSummary } from "./protocol.ts";
 import { type Run, runEndingAt, runLine } from "./run-line.ts";
 import { startTheme } from "./theme.ts";
-import { FOLLOW_UP, installKeybindings, isDequeueKey, isExpandKey, isThinkingKey, ToolCalls } from "./tool-calls.ts";
+import {
+	FOLLOW_UP,
+	installKeybindings,
+	isDequeueKey,
+	isExpandKey,
+	isSuspendKey,
+	isThinkingKey,
+	ToolCalls,
+} from "./tool-calls.ts";
 import { WorkingLine } from "./working.ts";
 
 const sgr = (open: number, close: number) => (text: string) => `\x1b[${open}m${text}\x1b[${close}m`;
@@ -62,6 +70,7 @@ const HELP = [
 	"/ lists the commands; /model, /thinking, /resume, /fork and /tree open a menu to pick from (↑↓, Enter).",
 	"/new  /earlier  /compact [instructions]",
 	"/quit (or /exit), or Ctrl+C on an empty editor, leaves; a run goes on without you, and Esc is what stops it.",
+	"Ctrl+Z suspends pier to the shell, as job control does; `fg` brings it back. A run goes on meanwhile.",
 	"Fullscreen: PageUp/PageDown scroll, Ctrl+Home/Ctrl+End go to the top/bottom, Ctrl+Up/Ctrl+Down jump",
 	"between your messages, Ctrl+Shift+F searches, and a mouse selection is copied. `pier --tui-mode regular`",
 	"keeps the terminal's own scrollback instead.",
@@ -522,6 +531,10 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			tui.requestRender();
 			return { consume: true };
 		}
+		if (isSuspendKey(data)) {
+			suspendTui(tui);
+			return { consume: true };
+		}
 		if (matchesKey(data, "escape") && (busy() || stuck())) {
 			void client.request("abort", {}).catch(() => {});
 			return { consume: true };
@@ -540,6 +553,8 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	const done = new Promise<number>((resolve) => {
 		leaving = resolve;
 	});
+	// A SIGTSTP from outside (`kill -TSTP`) restores the terminal as Ctrl+Z does, as in pi.
+	if (process.platform !== "win32") tui.setSuspendSignalHandler(() => suspendTui(tui));
 	tui.start();
 	// As pi does once its TUI has started: the terminal answers with its colors, which
 	// pi's system theme is made from, within 100 ms.
@@ -559,6 +574,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	style.clear();
 	working.update(false);
 	stopTheme();
+	tui.setSuspendSignalHandler(undefined);
 	if (tui instanceof TuiAltScreen) leaveFullscreen(tui, components);
 	else tui.stop();
 	client.close();
@@ -583,7 +599,47 @@ export function bindFollowUp(editor: CustomEditor, followUp: (text: string) => v
 	});
 }
 
-/** The alternate screen, set up as pi's `createInteractiveTui` sets it up (not exported). */
+/** What `suspendTui` needs of the process: its signals, and sending one. */
+export type SuspendingProcess = Pick<NodeJS.Process, "on" | "once" | "removeListener" | "kill">;
+
+/**
+ * Suspend the client to the shell, as pi's `handleCtrlZ` does: give the terminal back,
+ * stop the whole process group, and take the terminal again and redraw on `fg`
+ * (SIGCONT). The raw terminal sends Ctrl+Z as a key, so the TTY doesn't do this itself.
+ * The daemon, and a run in it, goes on meanwhile; the connection may drop, and comes back
+ * as after any outage.
+ */
+export function suspendTui(
+	tui: { start(): void; stop(): void; requestRender(force?: boolean): void },
+	proc: SuspendingProcess = process,
+): void {
+	// With the terminal stopped, nothing may hold the event loop open, and Node would
+	// exit on `fg` before SIGCONT is handled.
+	const keepAlive = setInterval(() => {}, 2 ** 30);
+	// A Ctrl+C typed at the shell meanwhile reaches the stopped group; it mustn't kill it.
+	const ignoreInterrupt = () => {};
+	proc.on("SIGINT", ignoreInterrupt);
+	const resumed = () => {
+		clearInterval(keepAlive);
+		proc.removeListener("SIGINT", ignoreInterrupt);
+	};
+	const resume = () => {
+		resumed();
+		tui.start();
+		tui.requestRender(true);
+	};
+	proc.once("SIGCONT", resume);
+	try {
+		tui.stop();
+		// 0: the whole process group, as the TTY's own Ctrl+Z would stop it.
+		proc.kill(0, "SIGTSTP");
+	} catch (error) {
+		proc.removeListener("SIGCONT", resume);
+		resumed();
+		throw error;
+	}
+}
+
 /**
  * Fill the editor's Up-arrow history with a conversation's messages, oldest first, as pi
  * does when it opens a session (`populateHistory`), replacing the last conversation's.
@@ -595,6 +651,7 @@ export function fillHistory(editor: CustomEditor, messages: readonly { text: str
 	for (const message of messages) editor.addToHistory(message.text);
 }
 
+/** The alternate screen, set up as pi's `createInteractiveTui` sets it up (not exported). */
 function fullscreen(terminal: Terminal, hardwareCursor: boolean): TuiAltScreen {
 	const bottom = getKeybindings().getKeys("tui.altScreen.bottom")[0];
 	const shortcut = bottom === undefined ? "" : ` · ${bottom.replace(/(^|\+)([a-z])/gu, (all) => all.toUpperCase())}`;
