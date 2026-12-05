@@ -37,9 +37,11 @@ and keeps the unit's `GIT_CONFIG_GLOBAL` and `PIER_SKILLS` until pier is bumped 
 The first two credentials are built too (2026-11-30, same branch), so that conversations
 can push to GitHub and SSH to vulcanus's hosts and mini-nas before PR #23 merges (Will,
 2026-11-29): `README.md`, "Credentials"; `src/layer/credentials.ts`. Dotfiles' side is
-on its `main`, uncommitted, by Will's choice: `modules/pi/pier-secrets.nix` (new, the
-sops-nix secrets, imported on thenixbeast only in `flake.nix`) and `modules/pi/pier.nix`
-(the `credentials` in `config.yaml`). thenixbeast won't build until
+in a worktree of its own, `~/dotfiles/.worktrees/pier-credentials` (branch
+`pier-credentials`, from `078da2e`), uncommitted: `modules/pi/pier-secrets.nix` (new,
+the sops-nix secrets, imported on thenixbeast only in `flake.nix`) and
+`modules/pi/pier.nix` (the `credentials` in `config.yaml`). Step 3 below (`sops
+modules/pi/secrets.yaml`) is run there. thenixbeast won't build until
 `modules/pi/secrets.yaml` exists. **Waiting on:** Will's steps below ("Setting up the
 agents' credentials"), a run with real credentials, and a day of daily use before step
 3.
@@ -247,7 +249,7 @@ on the host it's `/run/secrets/pier/ssh_key`, mode 0400, yours alone.
 `modules/*/secrets.yaml`:
 
 ```bash
-cd ~/dotfiles && sops modules/pi/secrets.yaml
+cd ~/dotfiles/.worktrees/pier-credentials && sops modules/pi/secrets.yaml
 ```
 
 ```yaml
