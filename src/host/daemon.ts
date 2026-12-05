@@ -328,6 +328,8 @@ class ConversationAccess {
 	readonly harness: Harness;
 	readonly blocked: BlockedTasks;
 	readonly #options: DaemonOptions;
+	/** How many clients hold each conversation: from `open` until they `let go` of it. */
+	readonly #held = new Map<ConversationId, number>();
 
 	constructor(harness: Harness, options: DaemonOptions, blocked: BlockedTasks) {
 		this.harness = harness;
@@ -339,10 +341,38 @@ class ConversationAccess {
 		return this.#options.models;
 	}
 
+	/**
+	 * Open `target` for a client, which holds it until it calls `letGo`. A new conversation
+	 * is an empty one in `cwd` that no other client holds, if there is one, rather than
+	 * another; `current` is the one the client holds now, which counts as not held.
+	 */
 	async open(
 		target: AttachTarget,
 		cwd: string,
+		current?: ConversationId,
 	): Promise<{ conversation: Conversation; number: number; created: boolean }> {
+		const opened = await this.#open(target, cwd, current);
+		// An empty conversation reused is held already, from before it was configured.
+		if (!opened.held) this.#hold(opened.conversation.id);
+		return { conversation: opened.conversation, number: opened.number, created: opened.created };
+	}
+
+	/** A client no longer holds `conversation`, which it opened. */
+	letGo(conversation: ConversationId): void {
+		const count = (this.#held.get(conversation) ?? 0) - 1;
+		if (count > 0) this.#held.set(conversation, count);
+		else this.#held.delete(conversation);
+	}
+
+	#hold(conversation: ConversationId): void {
+		this.#held.set(conversation, (this.#held.get(conversation) ?? 0) + 1);
+	}
+
+	async #open(
+		target: AttachTarget,
+		cwd: string,
+		current?: ConversationId,
+	): Promise<{ conversation: Conversation; number: number; created: boolean; held?: boolean }> {
 		if (target.kind === "id" || target.kind === "number") {
 			const numbers = await this.#numbers();
 			const id =
@@ -355,9 +385,12 @@ class ConversationAccess {
 			return { conversation, number, created: false };
 		}
 		if (target.kind === "continue") {
-			const newest = (await this.list({ cwd, limit: 1 }))[0];
-			if (newest !== undefined) return this.open({ kind: "id", id: newest.id }, cwd);
+			// An empty one too: left before the first message, it's where to pick up.
+			const newest = (await this.list({ cwd, limit: 1 }, { empty: true }))[0];
+			if (newest !== undefined) return this.#open({ kind: "id", id: newest.id }, cwd);
 		}
+		const empty = await this.#reuseEmpty(cwd, current);
+		if (empty !== undefined) return { ...empty, created: true, held: true };
 		let number = 0;
 		const conversation = await this.harness.createConversation(
 			{
@@ -374,6 +407,48 @@ class ConversationAccess {
 			context,
 		);
 		return { conversation, number, created: true };
+	}
+
+	/**
+	 * The newest conversation in `cwd` with nothing in it, which no client holds, made new
+	 * again with the model and thinking level a new one gets; held, for the client to open.
+	 * Opening pier and leaving before the first message then leaves one empty conversation
+	 * behind, not one each time. A fork from before the first message is empty too, but
+	 * isn't reused: its client attaches to it after `fork` returns.
+	 */
+	async #reuseEmpty(
+		cwd: string,
+		current: ConversationId | undefined,
+	): Promise<{ conversation: Conversation; number: number } | undefined> {
+		const heldByOthers = (id: ConversationId) => (this.#held.get(id) ?? 0) > (id === current ? 1 : 0);
+		const records = await this.harness.commit((tx) => tx.scanConversations({ order: "descending" }, 500), context);
+		const numbers = await this.#numbers();
+		for (const record of records.items) {
+			if (record.owner !== undefined || heldByOthers(record.id)) continue;
+			const number = this.#numberOf(numbers, record.id);
+			if (number === undefined) continue;
+			// One at a time, as in `list`; the newest empty one usually comes early.
+			// biome-ignore lint/performance/noAwaitInLoops: synchronous storage (see `list`)
+			const agent = await this.harness.snapshot(AgentDoc, record.id, context);
+			if (agent?.cwd !== cwd) continue;
+			const conversation = await this.harness.conversation(record.id, context);
+			if (conversation === undefined || !(await isEmpty(this.harness, conversation))) continue;
+			if ((await this.harness.snapshot(ForkDoc, record.id, context))?.from !== undefined) continue;
+			// Another client may have taken it while this looked; from here to holding it, nothing awaits.
+			if (heldByOthers(record.id)) continue;
+			this.#hold(record.id);
+			try {
+				await conversation.configure(
+					{ model: { ...this.#options.model }, thinkingLevel: this.#options.thinkingLevel ?? null },
+					context,
+				);
+			} catch (error) {
+				this.letGo(record.id);
+				throw error;
+			}
+			return { conversation, number };
+		}
+		return undefined;
 	}
 
 	/**
@@ -497,8 +572,11 @@ class ConversationAccess {
 		return found === undefined ? undefined : Number(found[0]);
 	}
 
-	/** Top-level conversations, most recently active first. */
-	async list(filter: { cwd?: string; limit?: number }): Promise<ConversationSummary[]> {
+	/** Top-level conversations with something in them (or `empty` too), most recently active first. */
+	async list(
+		filter: { cwd?: string; limit?: number },
+		include: { empty?: boolean } = {},
+	): Promise<ConversationSummary[]> {
 		const records = await this.harness.commit((tx) => tx.scanConversations({ order: "descending" }, 500), context);
 		const numbers = await this.#numbers();
 		const byId = new Map(Object.entries(numbers.conversations).map(([number, id]) => [id, Number(number)]));
@@ -514,6 +592,8 @@ class ConversationAccess {
 			if (filter.cwd !== undefined && agent?.cwd !== filter.cwd) continue;
 			const conversation = await this.harness.conversation(record.id, context);
 			if (conversation === undefined) continue;
+			// Opened and left before the first message: nothing to go back to.
+			if (include.empty !== true && (await isEmpty(this.harness, conversation))) continue;
 			const newest = (await conversation.entries({}, 1, undefined, context)).items[0];
 			const first = (await conversation.entries({ order: "ascending" }, 8, undefined, context)).items.find(
 				(entry) => entry.kind === "pi.user",
@@ -645,12 +725,22 @@ class Connection {
 
 	async #attach(params: Methods["attach"]["params"]): Promise<Methods["attach"]["result"]> {
 		// Opened before the old view is let go, so a target that isn't there leaves it attached.
-		const { conversation, number, created } = await this.#conversations.open(params.target, params.cwd);
-		await this.detach();
-		await conversation.commit(async (tx) => {
-			(await tx.doc(ClientEnvDoc, conversation.id)).vars = { ...params.env };
-		}, context);
-		const watch = await conversation.watch(context, params.window);
+		const { conversation, number, created } = await this.#conversations.open(
+			params.target,
+			params.cwd,
+			this.#attached?.conversation.id,
+		);
+		let watch: ConversationWatch;
+		try {
+			await this.detach();
+			await conversation.commit(async (tx) => {
+				(await tx.doc(ClientEnvDoc, conversation.id)).vars = { ...params.env };
+			}, context);
+			watch = await conversation.watch(context, params.window);
+		} catch (error) {
+			this.#conversations.letGo(conversation.id);
+			throw error;
+		}
 		const sendBlocked = () =>
 			this.#send({
 				event: "blocked",
@@ -685,6 +775,7 @@ class Connection {
 	async detach(): Promise<void> {
 		const attached = this.#attached;
 		this.#attached = undefined;
+		if (attached !== undefined) this.#conversations.letGo(attached.conversation.id);
 		attached?.unfollowBlocked();
 		await attached?.watch.stop();
 	}
@@ -722,6 +813,18 @@ async function ownMessages(conversation: Conversation, id: ConversationId): Prom
 		return message?.role === "user" ? [textOf(message.content)] : [];
 	});
 	return { ...(texts[0] === undefined ? {} : { first: texts[0] }), count: texts.length };
+}
+
+/**
+ * Whether nothing was ever sent or run in `conversation`. Durable writes no entry until
+ * the first message, which it stores as it accepts it, and changing the model writes none
+ * and starts no task. A task without an entry is unusual (a test makes one), but it's
+ * work, so its conversation isn't empty.
+ */
+async function isEmpty(harness: Harness, conversation: Conversation): Promise<boolean> {
+	if ((await conversation.entries({}, 1, undefined, context)).items.length > 0) return false;
+	const tasks = await harness.commit((tx) => tx.scanTasks({ conversationId: conversation.id }, 1), context);
+	return tasks.items.length === 0;
 }
 
 /** The newest user message, and when the newest message of any kind was sent. */

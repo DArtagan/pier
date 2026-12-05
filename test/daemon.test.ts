@@ -41,7 +41,7 @@ describe("daemon", () => {
 	let socketPath: string;
 	let daemon: Daemon | undefined;
 	const clients: PierClient[] = [];
-	const faux = fauxProvider();
+	const faux = fauxProvider({ models: [{ id: "faux-1" }, { id: "faux-2" }] });
 
 	beforeEach(async () => {
 		dir = await mkdtemp(join(tmpdir(), "pier-daemon-"));
@@ -217,7 +217,11 @@ describe("daemon", () => {
 	});
 
 	it("numbers conversations 1, 2, 3, whatever ran in between, and opens them by number", async () => {
-		await start([fauxAssistantMessage("first answer"), fauxAssistantMessage("second answer")]);
+		await start([
+			fauxAssistantMessage("first answer"),
+			fauxAssistantMessage("second answer"),
+			fauxAssistantMessage("third answer"),
+		]);
 		const { client: connected, conversation } = await client();
 		await conversation.attach({ kind: "new" }, dir, {});
 		expect(conversation.number).toBe(1);
@@ -231,6 +235,8 @@ describe("daemon", () => {
 		await until(conversation, answered("second answer"));
 		await conversation.attach({ kind: "new" }, dir, {});
 		expect(conversation.number).toBe(3);
+		await connected.request("submit", { text: "three" });
+		await until(conversation, answered("third answer"));
 
 		await conversation.attach({ kind: "number", number: 1 }, dir, {});
 		expect(conversation.id).toBe(first);
@@ -252,6 +258,9 @@ describe("daemon", () => {
 			{ ownership: { kind: "ownerless" }, agent: { cwd: dir } },
 			BACKGROUND_CONTEXT,
 		);
+		// A message each, without running them (the Harness isn't resumed), so they're listed.
+		await older.submit({ type: "input", content: "older" }, BACKGROUND_CONTEXT);
+		await newer.submit({ type: "input", content: "newer" }, BACKGROUND_CONTEXT);
 		await harness.close(BACKGROUND_CONTEXT);
 
 		await start([]);
@@ -568,20 +577,91 @@ describe("daemon", () => {
 	});
 
 	it("forks before the first message as a new conversation like it", async () => {
-		await start([fauxAssistantMessage("first answer")]);
+		await start([fauxAssistantMessage("first answer"), fauxAssistantMessage("fork answer")]);
 		const { client: connected, conversation } = await client();
 		await conversation.attach({ kind: "new" }, dir, {});
 		await converse2(connected, conversation, ["one", "first answer"]);
+		const parentNumber = conversation.number;
 		const first = (await connected.request("entries", { limit: 50 })).entries.find((entry) => entry.kind === "pi.user");
 		if (first === undefined) throw new Error("no message");
 		const { number } = await connected.request("fork", { before: first.id });
-		const parent = (await connected.request("list", {})).conversations.find(
-			(summary) => summary.number === number,
-		)?.parent;
-		expect(parent?.number).toBe(conversation.number);
 		await conversation.attach({ kind: "number", number }, dir, {});
 		expect((await connected.request("entries", { limit: 50 })).entries).toEqual([]);
 		await expect(connected.request("fork", { before: 1 as never })).rejects.toThrow(/your messages/u);
+		// Listed, under its parent, once it has a message.
+		await converse2(connected, conversation, ["another", "fork answer"]);
+		const parent = (await connected.request("list", {})).conversations.find(
+			(summary) => summary.number === number,
+		)?.parent;
+		expect(parent?.number).toBe(parentNumber);
+	});
+
+	it("leaves conversations nothing was sent in out of the list, but continues the newest", async () => {
+		await start([fauxAssistantMessage("answered")]);
+		const { client: connected, conversation } = await client();
+		await conversation.attach({ kind: "new" }, dir, {});
+		const used = conversation.id;
+		await connected.request("submit", { text: "something" });
+		await until(conversation, answered("answered"));
+		await conversation.attach({ kind: "new" }, dir, {});
+		const empty = conversation.id;
+		await conversation.attach({ kind: "new" }, join(dir, "elsewhere"), {});
+
+		const { conversations } = await connected.request("list", {});
+		expect(conversations.map((summary) => summary.id)).toEqual([used]);
+		const again = await client();
+		const { created } = await again.conversation.attach({ kind: "continue" }, dir, {});
+		expect(created).toBe(false);
+		expect(again.conversation.id).toBe(empty);
+		expect(again.conversation.id).not.toBe(used);
+	});
+
+	it("starts a new conversation in an empty one left in the same directory, as a new one", async () => {
+		await start([fauxAssistantMessage("answered")]);
+		const { client: connected, conversation } = await client();
+		await conversation.attach({ kind: "new" }, dir, {});
+		const left = { id: conversation.id, number: conversation.number };
+		// Changed before leaving, which a new conversation doesn't inherit.
+		await connected.request("configure", { model: { provider: "faux", modelId: "faux-2" } });
+		await until(
+			conversation,
+			(latest) => (latest.docs["pi.agent"] as { model?: { modelId: string } } | undefined)?.model?.modelId === "faux-2",
+		);
+		await connected.request("detach", {});
+
+		const { created } = await conversation.attach({ kind: "new" }, dir, {});
+		expect(created).toBe(true);
+		expect({ id: conversation.id, number: conversation.number }).toEqual(left);
+		const view = await until(conversation, (latest) => latest.docs["pi.agent"] !== undefined);
+		expect((view.docs["pi.agent"] as { model?: unknown }).model).toEqual({ provider: "faux", modelId: "faux-1" });
+		// Not one in another directory, nor one with a message in it.
+		await connected.request("submit", { text: "something" });
+		await until(conversation, answered("answered"));
+		await conversation.attach({ kind: "new" }, join(dir, "elsewhere"), {});
+		const elsewhere = conversation.id;
+		await conversation.attach({ kind: "new" }, dir, {});
+		expect([left.id, elsewhere]).not.toContain(conversation.id);
+	});
+
+	it("doesn't start a new conversation in an empty one a client is attached to", async () => {
+		await start([]);
+		const first = await client();
+		await first.conversation.attach({ kind: "new" }, dir, {});
+		const second = await client();
+		await second.conversation.attach({ kind: "new" }, dir, {});
+		expect(second.conversation.id).not.toBe(first.conversation.id);
+		// Once the first lets go, a third new one takes its conversation; the second's is still held.
+		first.client.close();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		const third = await client();
+		await third.conversation.attach({ kind: "new" }, dir, {});
+		expect(third.conversation.id).toBe(first.conversation.id);
+		// /new in an empty one stays in it, rather than leaving it behind for another.
+		const seconds = second.conversation.id;
+		const { created } = await second.conversation.attach({ kind: "new" }, dir, {});
+		expect(created).toBe(true);
+		expect(second.conversation.id).toBe(seconds);
+		expect((await third.client.request("list", {})).conversations).toEqual([]);
 	});
 
 	it("takes queued messages back, as pi's Alt+Up does", async () => {
