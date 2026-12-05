@@ -51,8 +51,9 @@ const modelRef = obj({ provider: str({ minLength: 1 }), modelId: str({ minLength
 
 /** Which conversation `attach` opens. */
 const AttachTarget = union([
+	// A new conversation, or an empty one in the client's directory that no client is attached to.
 	obj({ kind: lit("new") }),
-	// The newest conversation in the client's directory, or a new one if there's none.
+	// The newest conversation in the client's directory, even an empty one, or a new one if there's none.
 	obj({ kind: lit("continue") }),
 	// By the number pier gave it: #1, #2, … on this host.
 	obj({ kind: lit("number"), number: int({ minimum: 1 }) }),
@@ -126,7 +127,7 @@ export interface ConversationSummary {
 	/** pier's number for it, counting up from 1 on this host. Durable's ids share one counter with every entry and task, so they jump. */
 	readonly number: number;
 	readonly cwd?: string;
-	/** The first user message, cut short. */
+	/** The first user message, cut short. (An empty conversation isn't listed.) */
 	readonly title?: string;
 	readonly busy: boolean;
 	/** For a fork: the conversation it was forked from. */
