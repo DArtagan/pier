@@ -616,13 +616,16 @@ export function suspendTui(
 	// With the terminal stopped, nothing may hold the event loop open, and Node would
 	// exit on `fg` before SIGCONT is handled.
 	const keepAlive = setInterval(() => {}, 2 ** 30);
-	// A Ctrl+C typed at the shell meanwhile reaches the stopped group; it mustn't kill it.
+	// A SIGINT sent to the stopped job (`kill -INT %1`) waits, and lands on `fg`, where it
+	// would kill the client. A Ctrl+C at the shell meanwhile goes to the shell, not here.
 	const ignoreInterrupt = () => {};
 	proc.on("SIGINT", ignoreInterrupt);
 	const resumed = () => {
 		clearInterval(keepAlive);
 		proc.removeListener("SIGINT", ignoreInterrupt);
 	};
+	// Continued by `bg` instead, `tui.start()` touches the terminal from the background,
+	// and the TTY stops the process again (SIGTTOU) until `fg`, which carries on from there.
 	const resume = () => {
 		resumed();
 		tui.start();
