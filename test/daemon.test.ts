@@ -643,6 +643,31 @@ describe("daemon", () => {
 		expect([left.id, elsewhere]).not.toContain(conversation.id);
 	});
 
+	it("starts a new conversation in an empty one left behind, after another pane's conversation", async () => {
+		await start([fauxAssistantMessage("first answer"), fauxAssistantMessage("second answer")]);
+		const first = await client();
+		await first.conversation.attach({ kind: "new" }, dir, {});
+		const left = { id: first.conversation.id, number: first.conversation.number };
+		const second = await client();
+		await second.conversation.attach({ kind: "new" }, dir, {});
+		expect(second.conversation.id).not.toBe(left.id);
+		await converse2(second.client, second.conversation, ["one", "first answer"], ["two", "second answer"]);
+		// Every pane closed.
+		first.client.close();
+		second.client.close();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		// Plain `pier` continues the one with the newer messages, not the one left empty.
+		const again = await client();
+		await again.conversation.attach({ kind: "continue" }, dir, {});
+		expect(again.conversation.id).toBe(second.conversation.id);
+		const third = await client();
+		const { created } = await third.conversation.attach({ kind: "new" }, dir, {});
+		expect(created).toBe(true);
+		expect({ id: third.conversation.id, number: third.conversation.number }).toEqual(left);
+		expect((await third.client.request("entries", { limit: 50 })).entries).toEqual([]);
+	});
+
 	it("doesn't start a new conversation in an empty one a client is attached to", async () => {
 		await start([]);
 		const first = await client();
