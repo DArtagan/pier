@@ -199,15 +199,16 @@ In order, cheapest first; stop and fix at the first failure.
    store unreadable by the old pier, so check the new one opens it before it's let near
    the real one. The script:
    - copies the live store with SQLite's `VACUUM INTO`, which reads a live database
-     consistently (the system may have no `sqlite3`), and keeps a backup of the copy;
+     consistently (the system may have no `sqlite3`);
    - starts the new pier's daemon on the copy, lists every conversation, and counts the
      reports in its log (`store-new.log`): every conversation should list, with none;
    - reads `durable_schema` before and after. If the release raised it (1.8.0 took it
-     from 2 to 3), the update is one-way: it starts the old pier (`main`) on the
-     migrated copy, expecting the refusal, then restores the backup the way
-     section 5, "Report", says to go back, and has the old pier list the restored store. This
-     tests the way back before it's needed;
-   - deletes the copy and its backup, which hold every conversation.
+     from 2 to 3), the update is one-way: it checks the new daemon copied the store
+     before migrating it, starts the old pier (`main`) on the migrated store,
+     expecting the refusal, restores the copy as the old pier would (its `pier
+     restore`, or by hand before that command existed), and has the old pier list the
+     restored store. This tests the way back before it's needed;
+   - deletes the copy, which holds every conversation.
 
    The daemons run with `PI_CLAUDE_CODE_COMMAND=false`, which keeps the copy off real
    Claude: a daemon resumes every run the copy caught mid-way, and an update done in
@@ -273,23 +274,13 @@ description holds:
 - Every test that was changed or removed, and why.
 - What's waiting on Will, such as dotfiles' Node.
 - **Whether the update is one-way**: whether it raises `durable_schema` (step 3). If it
-  does, the description says so first, with the backup to take before the daemon
-  restarts on it, by `VACUUM INTO`, as step 3 copies the store:
-
-  ```bash
-  node -e 'const { DatabaseSync } = require("node:sqlite");
-    const db = new DatabaseSync(process.env.HOME + "/.local/state/pier/pier.sqlite", { readOnly: true });
-    db.prepare("VACUUM INTO ?").run(process.argv[1]);' \
-    ~/.local/state/pier/pier-before-<new>.sqlite
-  ```
-
-  Going back is then: stop the daemon, put that file in place of `pier.sqlite`, delete
-  `pier.sqlite-wal` and `pier.sqlite-shm` beside it (the store is in WAL mode, and the
-  newer log would otherwise be replayed into the old file), and run the release before.
-  What was written after the backup is lost. The update script's `store` step does
-  exactly this on a copy, every time an update is one-way (first done 2026-12-06: pier
-  1.8.0 migrated the copy to schema 3, and pier at 1.7.0 listed all 42 conversations
-  of the backup put back this way).
+  does, the description says so first. The daemon copies the store before its Durable
+  migrates it, on every host, when systemd starts it there, and `pier restore`, run by
+  the older pier, puts the copy back (README, "Going back to an older pier"). So nothing
+  needs doing before deploying; the description says how to go back. The update
+  script's `store` step checks both on a copy: that the new daemon made its copy, and
+  that the old pier opens the store once it's restored (by its `pier restore`, or by
+  hand for a pier from before the command).
 - **What pier could remove, if Will accepted upstream's behaviour where it differs.**
   For each part of pier that duplicates or works around upstream:
   - what it does;

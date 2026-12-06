@@ -302,6 +302,19 @@ processor (`@earendil-works/pi-durable/images/pi-images`).
     (planned, not built), and has no Claude Code provider (read 2026-12-06). Will,
     that day: *"If/when I get around to the web UI again, I'll have a fresh comparison
     done against what's upstream."*
+  - **p4's backup isn't pier's** (read at `bac24f052`, 2026-12-06). p4's `backup`
+    plugin (about 3,500 lines) is continuous off-site replication: each store's
+    outbox (Chord's record of every commit) streams to a target the owner chooses (a
+    folder, an account), within 5 seconds of a commit, with a catch-up that wakes idle
+    sessions, and `restorePi` rebuilds a whole Pi from it into an empty data directory,
+    on a new device. It answers a lost disk or a new machine, which isn't pier's
+    concern (Will, 2026-12-06). Nothing in p4 copies a store before an upgrade: p4
+    migrates in place, one version at a time (`docs/data.md`), and refuses a store
+    newer than its code, leaving a rollback to a restore from the target. Two
+    of its rules pier's upgrade copy shares: the store is never restored by the
+    process that has it open (p4's server never restores itself; `pier restore`
+    refuses while a daemon answers), and a restored store is a whole file put in
+    place before anything opens it.
   - **Not taken from p4:** the things layer, ticks, workspaces, people and groups, the
     inbox and vault, sign-in providers: the multi-user product principle 1 rules out.
     Two of p4's practices that weren't put to Will, noted for if they're needed: a

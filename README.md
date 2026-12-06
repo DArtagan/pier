@@ -17,6 +17,7 @@ pier                  # in a project: continue its newest conversation, or start
 pier new              # start a new one
 pier resume <n>       # attach to conversation #<n>
 pier list [--all]     # conversations here (or everywhere)
+pier restore          # after going back to an older pier: its store as before the upgrade
 pier --tui-mode regular …  # the client in the terminal's own scrollback, not fullscreen
 ```
 
@@ -247,6 +248,26 @@ conversation can reach is the place to revisit this.
 pi's packages are pinned exactly in `package.json`, all to one release (1.8.0). Pi
 Durable is experimental, and breaking changes land in minor and even patch releases,
 so bump them together and deliberately, as `docs/updating.md` says.
+
+**Going back to an older pier.** A Durable release can change how the store is laid
+out (its SQLite schema), and once a newer pier has opened the store, an older one can't.
+So before the daemon opens a store laid out for an older pier, it copies it, beside it,
+as `pier.sqlite.schema-<n>.bak`, and logs it; it keeps the two newest copies. A pier
+that finds a store laid out for a newer one stops, saying to run `pier restore`
+(releases before this one stop with Durable's own words: "SQLite schema version 3 is
+newer than supported version 2"). To go back:
+
+1. Install the older pier (for NixOS, switch to a generation before the update).
+2. `systemctl --user stop pier`, then `pier restore`, with the older pier. It puts back
+   the newest copy that pier can read, keeps the store it replaces as
+   `pier.sqlite.replaced.bak`, and refuses while a daemon is running.
+3. `systemctl --user start pier`.
+
+What was written after the upgrade is lost. The copies are for going back after an
+upgrade, not a backup of your conversations. Only pier releases with this command
+(after 0.7.0) can restore; going back to one older than that means putting the copy in
+place by hand (stop the daemon, copy it over `pier.sqlite`, and delete
+`pier.sqlite-wal` and `pier.sqlite-shm` beside it).
 
 pier doesn't follow the pi that nixpkgs ships (1.5.0 on 2026-11-12). Its packages come
 from its own lockfile, so nothing ties the two together. What pier shares with classic

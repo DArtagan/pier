@@ -5,6 +5,8 @@
 //   pier resume <n>      attach to conversation #<n>
 //   pier list [--all]    conversations here (or everywhere), newest first
 //   pier daemon          run the daemon in the foreground
+//   pier restore         with the daemon stopped, put back the store as it was before the
+//                        last upgrade this pier can read (after going back to an older pier)
 // The client runs fullscreen; `--tui-mode regular` keeps the terminal's scrollback, as in pi.
 // The socket is $PIER_SOCKET, or $XDG_RUNTIME_DIR/pier/pier.sock. The daemon offers the
 // skills under $PIER_SKILLS (`:`-separated) beside each project's own.
@@ -17,13 +19,14 @@ import { createPrompt } from "../layer/prompt.ts";
 import { createSkills } from "../layer/skills.ts";
 import { PierClient } from "./client.ts";
 import { activity } from "./commands.ts";
-import { startDaemon } from "./daemon.ts";
+import { daemonAnswers, startDaemon } from "./daemon.ts";
 import { defaultModel, defaultThinkingLevel } from "./defaults.ts";
 import { skillPaths, socketPath, stateDir } from "./paths.ts";
 import type { AttachTarget } from "./protocol.ts";
+import { backupBeforeUpgrade, CURRENT_SCHEMA, newerStoreHint, restore } from "./store-backup.ts";
 import { runTui, type TuiMode, takeTuiMode } from "./tui.ts";
 
-const USAGE = "usage: pier [--tui-mode fullscreen|regular] [new | resume <number> | list [--all] | daemon]";
+const USAGE = "usage: pier [--tui-mode fullscreen|regular] [new | resume <number> | list [--all] | daemon | restore]";
 
 async function main(argv: string[]): Promise<number> {
 	const taken = takeTuiMode(argv);
@@ -50,6 +53,8 @@ async function main(argv: string[]): Promise<number> {
 			return list(rest.includes("--all"));
 		case "daemon":
 			return daemon();
+		case "restore":
+			return restoreStore();
 		case "-h":
 		case "--help":
 			console.log(USAGE);
@@ -120,23 +125,48 @@ async function daemon(): Promise<number> {
 	// and in this process's otherwise, telling the model about it, git status included. The
 	// state directory says nothing about any project.
 	process.chdir(state);
+	const store = join(state, "pier.sqlite");
+	const newer = newerStoreHint(store);
+	if (newer !== undefined) throw new Error(newer);
+	// Before this pier's Durable migrates the store, which the pier before can't then read.
+	const backup = backupBeforeUpgrade(store);
+	if (backup !== undefined) {
+		log(`upgrading the store from schema ${backup.schema} to ${CURRENT_SCHEMA}; a copy from before: ${backup.path}`);
+	}
 	const models = await ModelRuntime.create({ allowModelNetwork: false, refreshOnCreate: false });
 	models.registerNativeProvider(await loadClaudeCodeProvider());
 	const running = await startDaemon({
 		socketPath: socketPath(),
-		storage: await openNodeSqliteStorage(join(state, "pier.sqlite")),
+		storage: await openNodeSqliteStorage(store),
 		models,
 		model,
 		thinkingLevel,
 		extensions: [createPrompt(), createSkills({ paths: skills })],
 		log,
 	});
-	log(`storage ${join(state, "pier.sqlite")}`);
+	log(`storage ${store}`);
 	log(`skills ${skills.length === 0 ? "(none beyond projects')" : skills.join(" ")}`);
 	const stop = () => void running.close();
 	process.once("SIGINT", stop);
 	process.once("SIGTERM", stop);
 	await running.closed;
+	return 0;
+}
+
+/**
+ * Put back the copy of the store made before the last upgrade this pier can read, after
+ * going back to an older pier. Refuses while a daemon answers: it holds the store open.
+ */
+async function restoreStore(): Promise<number> {
+	const socket = socketPath();
+	if (await daemonAnswers(socket)) {
+		throw new Error(`a pier daemon is running (${socket}): stop it first (systemctl --user stop pier)`);
+	}
+	const store = join(stateDir(), "pier.sqlite");
+	const { from, replaced } = restore(store);
+	console.log(`Restored ${store} from ${from.path} (schema ${from.schema}).`);
+	if (replaced !== undefined) console.log(`The store it replaced is kept at ${replaced}.`);
+	console.log("Start the daemon again (systemctl --user start pier).");
 	return 0;
 }
 

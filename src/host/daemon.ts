@@ -253,7 +253,14 @@ async function claimSocket(path: string): Promise<void> {
 	// /tmp). The socket itself is made 0600 once it exists.
 	await mkdir(dirname(path), { recursive: true, mode: 0o700 });
 	if (!existsSync(path)) return;
-	const live = await new Promise<boolean>((resolve) => {
+	if (await daemonAnswers(path)) throw new Error(`A pier daemon is already listening on ${path}`);
+	await rm(path, { force: true });
+}
+
+/** Whether a daemon answers on the socket at `path`. */
+export async function daemonAnswers(path: string): Promise<boolean> {
+	if (!existsSync(path)) return false;
+	return new Promise<boolean>((resolve) => {
 		const probe = connect(path);
 		probe.once("connect", () => {
 			probe.destroy();
@@ -261,8 +268,6 @@ async function claimSocket(path: string): Promise<void> {
 		});
 		probe.once("error", () => resolve(false));
 	});
-	if (live) throw new Error(`A pier daemon is already listening on ${path}`);
-	await rm(path, { force: true });
 }
 
 /** Each conversation's tasks that Durable can't run, from its task graph, for clients to show. */

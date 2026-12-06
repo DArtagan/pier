@@ -65,8 +65,13 @@ these rest on are in `AGENTS.md` and `docs/upstream.md`; the history behind them
   `docs/data.md`). A change to the shape of a document pier stores bumps its
   `version`, with a `migrate` and a test that opens a store written before it.
   Nothing stored is changed in place. And before pier first runs on a release that
-  raises Durable's own store version (`durable_schema`), the live store is backed up,
-  since the release before can't open it after (`docs/updating.md`).
+  raises Durable's own store version (`durable_schema`), the live store is copied,
+  since the release before can't open it after. The daemon does it itself, on every
+  host, because updates arrive by system updates with nobody there to do it by hand,
+  and `pier restore` puts it back (README, "Going back to an older pier"). It's for
+  going back after an upgrade only: backing up the data is the user's concern, not
+  pier's (Will, 2026-12-06: *"Managing the user's disk backups is not our concern.
+  This backup is only for the purpose of ensuring upgrades go smoothly."*).
 - **Providers are plain pi-ai providers.** Nothing leans on pi's old extension API,
   which p3 called "a catalogue of what users wanted, not a model". p4's model providers
   take a pi-ai `Provider` as their request code.

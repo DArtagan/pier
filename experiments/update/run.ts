@@ -11,7 +11,7 @@
 // <main>/captures/upstream/, and prints a summary for the pull request at the end,
 // also kept as summary.md.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -299,6 +299,40 @@ async function listWith(tree: string, state: string, socketDir: string): Promise
 	return { count, log };
 }
 
+/**
+ * Put the store in `state` back as it was before the upgrade, with the pier at `tree`:
+ * its `pier restore`, or, for a pier from before that command (0.7.0 and older), by
+ * hand, as the README says: the newest copy over the store, without its log.
+ */
+function restoreWith(tree: string, state: string, socketDir: string): { how: string; output: string } {
+	const env = {
+		...process.env,
+		PI_CLAUDE_CODE_COMMAND: "false",
+		PIER_SOCKET: join(socketDir, "pier.sock"),
+		PIER_STATE_DIR: state,
+	};
+	const source = readFileSync(join(tree, "src", "host", "cli.ts"), "utf8");
+	if (source.includes('case "restore"')) {
+		try {
+			const output = execFileSync("node", ["src/host/cli.ts", "restore"], { cwd: tree, env, encoding: "utf8" });
+			return { how: "by the old pier's `pier restore`", output };
+		} catch (error) {
+			const failed = error as { stdout?: string; stderr?: string };
+			return { how: "by `pier restore`, which FAILED", output: `${failed.stdout ?? ""}${failed.stderr ?? ""}` };
+		}
+	}
+	const copy = join(state, "pier.sqlite");
+	const backups = readdirSync(state)
+		.filter((name) => /^pier\.sqlite\.schema-\d+\.bak$/u.test(name))
+		.sort((a, b) => Number(/\d+/u.exec(b)?.[0]) - Number(/\d+/u.exec(a)?.[0]));
+	const migrated = schemaOf(copy);
+	const newest = backups.find((name) => Number(/schema-(\d+)/u.exec(name)?.[1]) < migrated);
+	if (newest === undefined) return { how: "not at all: no copy to restore", output: "" };
+	for (const name of ["pier.sqlite", "pier.sqlite-wal", "pier.sqlite-shm"]) rmSync(join(state, name), { force: true });
+	writeFileSync(copy, readFileSync(join(state, newest)));
+	return { how: "by hand (the old pier has no `pier restore`)", output: `copied ${newest} over pier.sqlite\n` };
+}
+
 async function storeStep(): Promise<void> {
 	console.log("== store");
 	const live = join(process.env.XDG_STATE_HOME ?? join(homedir(), ".local", "state"), "pier", "pier.sqlite");
@@ -311,9 +345,7 @@ async function storeStep(): Promise<void> {
 	rmSync(dir, { recursive: true, force: true });
 	mkdirSync(state, { recursive: true });
 	const copy = join(state, "pier.sqlite");
-	const backup = join(dir, "backup.sqlite");
 	vacuumInto(live, copy);
-	vacuumInto(copy, backup);
 	const schemaBefore = schemaOf(copy);
 
 	const opened = await listWith(here, state, join(dir, "run"));
@@ -327,17 +359,26 @@ async function storeStep(): Promise<void> {
 	if (schemaAfter === schemaBefore) {
 		say("- One-way: no; durable_schema is unchanged.");
 	} else {
-		// One-way: check the old pier refuses the migrated copy, and that the backup restores.
+		// One-way. The new daemon should have copied the store before migrating it
+		// (src/host/store-backup.ts); the old pier should refuse the migrated store; and
+		// the old pier's `pier restore` should bring the copy back, for the old pier to open.
+		const backup = `${copy}.schema-${schemaBefore}.bak`;
+		const copied = existsSync(backup) && schemaOf(backup) === schemaBefore;
 		const refused = await listWith(main, state, join(dir, "run"));
 		writeFileSync(join(run, "store-old-on-new.log"), refused.log);
-		for (const name of ["pier.sqlite", "pier.sqlite-wal", "pier.sqlite-shm"])
-			rmSync(join(state, name), { force: true });
-		writeFileSync(copy, readFileSync(backup));
+		const restoring = restoreWith(main, state, join(dir, "run"));
+		writeFileSync(join(run, "store-restore.log"), restoring.output);
 		const restored = await listWith(main, state, join(dir, "run"));
 		writeFileSync(join(run, "store-old-restored.log"), restored.log);
-		const refusal = refused.log.split("\n").find((line) => /newer than supported/u.test(line));
+		const refusal = refused.log.split("\n").find((line) => /newer than supported|upgraded by a newer pier/u.test(line));
 		say(
-			`- ONE-WAY UPDATE: it raises durable_schema. The old pier on the migrated copy: ${refusal === undefined ? `listed ${refused.count} (no refusal seen; read store-old-on-new.log)` : `refused ("${refusal.replace(/^.*?: /u, "")}")`}. The backup, restored: the old pier listed ${restored.count}. Say so first in the pull request, with the backup to take (docs/updating.md, "Report").`,
+			[
+				`- ONE-WAY UPDATE: it raises durable_schema ${schemaBefore} -> ${schemaAfter}.`,
+				`The new daemon's copy from before: ${copied ? "made" : "MISSING"}.`,
+				`The old pier on the migrated store: ${refusal === undefined ? `listed ${refused.count} (no refusal seen; read store-old-on-new.log)` : `refused ("${refusal.replace(/^.*?: /u, "")}")`}.`,
+				`Restored ${restoring.how} (store-restore.log): the old pier listed ${restored.count}.`,
+				'Say so first in the pull request (docs/updating.md, "Report").',
+			].join(" "),
 		);
 	}
 	// The copy and its backup hold every conversation: they go once checked.
