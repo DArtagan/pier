@@ -125,9 +125,12 @@ refuses to start with a model it can't run, or a thinking level that isn't pi's.
   serves it on the socket, `protocol.ts` is what goes over it (the daemon checks each
   request against its schemas), `client.ts` and `tui.ts` are the client (`commands.ts`
   its slash commands and their menus), and `cli.ts` is `pier` (`defaults.ts` the model
-  it runs).
+  it runs; `pi-dist.ts` the files of pi's it imports by path).
 - `experiments/gate/` holds the gate: real Claude Code turns against a Durable Harness,
   each step in its own process so it can be killed.
+- `experiments/update/` runs the mechanical steps of a pi update (`docs/updating.md`):
+  upstream's clones and changelogs, pier's copies of pi, the wire format, and the live
+  store on a copy, its way back included.
 - `experiments/wire/` measures what a conversation watch sends.
 - `experiments/transcript/` measures the terminal client with a long transcript.
 - `experiments/environment/` runs tool commands as the environment contract would

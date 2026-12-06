@@ -25,49 +25,42 @@ with three aims:
   ```bash
   KEEP=~/repositories/pier/captures  # kept between updates: upstream, gate checks
   RUN=$PWD/captures/update-<new>      # this update's, in the worktree: goes with it
-  mkdir -p "$KEEP/upstream" "$KEEP/gate" "$RUN"
   ```
 
-- **Clone upstream into `$KEEP/upstream`**, outside any package directory, then start
-  the gate's prerequisites: nothing below needs it, but the slow parts can overlap.
+- **Bump the packages and run the script** (`experiments/update/run.ts`), which does
+  the mechanical steps of this doc and writes what it finds to `$RUN`:
 
   ```bash
-  cd "$KEEP/upstream"
-  git clone -q --depth 1 --branch v<old> https://github.com/earendil-works/pi pi-<old>
-  git clone -q --depth 1 --branch v<new> https://github.com/earendil-works/pi pi-<new>
-  git clone -q https://github.com/earendil-works/pi pi-main            # for p4
-  git clone -q https://github.com/earendil-works/pi-claude-code pcc
+  npm install --save-exact $(npm ls --depth 0 --json | jq -r '.dependencies | keys[]' \
+    | grep '^@earendil-works/' | grep -v pi-claude-code | sed 's/$/@<new>/')
+  devenv shell -- node experiments/update/run.ts <old> <new>
   ```
 
-  Two tagged clones let you diff exactly what changed in the files pier leans on. The
-  clones stay between updates: `<old>`'s is the last update's `<new>`, and `git -C
-  pi-main pull` and `git -C pcc pull` bring those up to date. Delete tags older than
-  `<old>`.
-- **What `<old>` to `<new>` touched**, as a map before reading, in the packages pier
-  imports:
+  In order, each step a section below names:
+  - **upstream**: clones `v<old>`, `v<new>`, pi's `main` (for p4) and pi-claude-code into
+    `$KEEP/upstream`, or pulls them; maps what changed in the packages pier imports
+    (`touched.txt`); counts pi-claude-code's commits since its pin.
+  - **changelogs**: every package's entries from `<old>` to `<new>` in
+    `changelogs.md`, the releases between included, with a count of breaking ones.
+  - **workarounds**: finds each name pier's comments say it copies from pi ("as pi's
+    `name`", "`name`; not exported"), and whether its *definition* changed
+    (`workarounds.txt`); then the files pier loads by path (`test/pi-dist.test.ts`).
+  - **wire**: the wire sample here and on `main`, compared without ids, times and
+    durations.
+  - **store**: the live store, copied and checked (section 3, step 3).
 
-  ```bash
-  diff -rq pi-<old>/packages pi-<new>/packages -x CHANGELOG.md -x test -x '*.test.ts' \
-    | grep -E "packages/(durable|coding-agent|tui|ai|chord|schema)/src"
-  ```
+  It ends with a summary for the pull request (`summary.md`). `--only <step>,...` runs
+  some steps again. It reads nothing for you: what it lists is what to read. The clones
+  stay between updates: `<old>`'s is the last update's `<new>`. Delete tags older than
+  `<old>`. Start the gate (section 3) once the tests pass: the slow parts overlap.
 
 ## 1. Read
 
 Read everything before changing anything. Take notes as you go: they become the
 commit messages, `docs/upstream.md`, and the report at the end.
 
-- **The changelogs** of every package pier depends on, between the two versions:
-
-  ```bash
-  cd pi-<new>
-  for p in durable chord ai coding-agent tui schema env; do
-    echo "=== $p"
-    awk '/^## \[<new>\]/{f=1} /^## \[<old>\]/{f=0} f' packages/$p/CHANGELOG.md
-  done
-  ```
-
-  The awk range takes every release between the two, in one go. Breaking changes first;
-  they land in patch releases too (1.6.1 had seven in Durable). Then read "Added" asking
+- **The changelogs** of every package pier depends on (`$RUN/changelogs.md`). Breaking
+  changes first; they land in patch releases too (1.6.1 had seven in Durable). Then read "Added" asking
   whether it does something pier does for itself, and "Fixed" asking whether pier has
   the same bug in its own copy of upstream's behaviour (1.7.0 fixed Alt+Enter with a
   menu open in pi's editor; pier caught the key ahead of the editor, so it had the bug
@@ -94,24 +87,21 @@ commit messages, `docs/upstream.md`, and the report at the end.
   ```
 
   For each: is the gap still there? Has the code pier copies or reaches into changed?
-  Diff the upstream file between the two tags; a copy whose original changed needs
-  bringing up to date. The comments carry no version: a workaround in the code is a gap
-  that's still open. To find each original's file and see whether it changed, for the
-  names the comments give:
-
-  ```bash
-  for sym in formatTokens getModelSearchText WorkingStatusIndicator \
-      InteractiveThemeController createInteractiveTui createChatViewport \
-      KEYBINDINGS getAssistantUsage; do
-    for f in $(grep -rl "\(function\|class\|const\) $sym\b" pi-<new>/packages/*/src); do
-      cmp -s "${f/pi-<new>/pi-<old>}" "$f" && echo "same $sym" || echo "CHANGED $sym $f"
-    done
-  done
-  ```
+  The comments carry no version: a workaround in the code is a gap that's still open.
+  `$RUN/workarounds.txt` says, for each name the comments give, whether its definition
+  changed between the tags: diff each `CHANGED` one, and find each `GONE` one by hand.
+  A copy whose original changed needs bringing up to date. The script finds names only
+  in the comments' two forms ("as pi's `name`", "`name`; not exported"): a new copy
+  says so in one of them.
 
   Beyond the copies, list where pier catches a key or event ahead of a pi component
   (`tui.addInputListener` in `src/host/tui.ts`) and check the component's own handling
   of it didn't change: pier's listener runs first, so it hides any fix.
+- **The files pier loads by path**: pi-coding-agent's theme from its `dist/`, through
+  `src/host/pi-dist.ts`, and pi-claude-code's provider from its `src/`, through jiti.
+  The compiler checks none of them. `test/pi-dist.test.ts` loads each and checks the
+  names pier takes from it, and fails if anything else in `src/` reaches into a
+  package; the script runs it. A new by-path import goes in `pi-dist.ts`'s list.
 - **pi-claude-code's commits** since the pinned one (`git -C pcc log --oneline <pin>..`)
   and its `ARCHITECTURE.md`. It isn't released; it's a commit pinned as a tarball.
 - **Earendil's app**, on `main`: p4 since 2026-11-30 (p3 was removed on 2026-12-04).
@@ -145,8 +135,9 @@ commit messages, `docs/upstream.md`, and the report at the end.
 
 ## 2. Change
 
-- **Bump every `@earendil-works/*` package together**, to the same exact version, in
-  `package.json`, then `npm install`. Check that there's one copy of each:
+- **Bump every `@earendil-works/*` package together**, to the same exact version, with
+  the `npm install --save-exact` under "Before you start" (not by editing
+  `package.json`). Check that there's one copy of each:
 
   ```bash
   npm ls | grep earendil
@@ -197,55 +188,33 @@ commit messages, `docs/upstream.md`, and the report at the end.
 In order, cheapest first; stop and fix at the first failure.
 
 1. `npm run check`, `npm run lint`, `npm run build`, `npm test`, in the devenv shell.
-2. The experiments that run offline: `node experiments/wire/sample.ts` (the wire
-   format) and `node --expose-gc experiments/transcript/bench.ts` (the client with a
-   long transcript). Diff the sample's output with `main`'s, ignoring ids and times:
-
-   ```bash
-   node experiments/wire/sample.ts > "$RUN/wire-new.txt"
-   (cd ~/repositories/pier && node experiments/wire/sample.ts) > "$RUN/wire-main.txt"
-   strip() { sed -E 's/[0-9]{10,}//g; s/:[a-z0-9]{8,}"/"/g; s/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/<uuid>/g' "$1"; }
-   diff <(strip "$RUN/wire-main.txt") <(strip "$RUN/wire-new.txt")
-   ```
+2. The experiments that run offline: the wire sample (the update script's `wire` step,
+   against `main`'s) and `node --expose-gc experiments/transcript/bench.ts` (the client
+   with a long transcript). A wire difference the script reports is real, once ids,
+   times and durations are left out: read `wire-main.txt` against `wire-new.txt`.
 
    Compare the bench with `main`'s on the same Node, alternating the two trees and
    running each at least twice: a tree's first run after a build can be a third slower
    (972 against 673 ms on 2026-11-29, 662 against 664 on the third). Record a change
    that holds in `docs/history.md`.
-3. **The live store, copied**: an update that bumps a document's version can make the
-   store unreadable by the old pier, so check the new one opens it, before it's let
-   near the real one. Copy it with SQLite's `VACUUM INTO` (it reads a live database
-   consistently; the system may have no `sqlite3`):
+3. **The live store, copied** (the update script's `store` step): an update can make the
+   store unreadable by the old pier, so check the new one opens it before it's let near
+   the real one. The script:
+   - copies the live store with SQLite's `VACUUM INTO`, which reads a live database
+     consistently (the system may have no `sqlite3`), and keeps a backup of the copy;
+   - starts the new pier's daemon on the copy, lists every conversation, and counts the
+     reports in its log (`store-new.log`): every conversation should list, with none;
+   - reads `durable_schema` before and after. If the release raised it (1.8.0 took it
+     from 2 to 3), the update is one-way: it starts the old pier (`main`) on the
+     migrated copy, expecting the refusal, then restores the backup the way
+     section 5, "Report", says to go back, and has the old pier list the restored store. This
+     tests the way back before it's needed;
+   - deletes the copy and its backup, which hold every conversation.
 
-   ```bash
-   COPY="$RUN/store"; mkdir -p "$COPY/state" "$COPY/run" && chmod 700 "$COPY/run"
-   node -e 'const { DatabaseSync } = require("node:sqlite");
-     const db = new DatabaseSync(process.env.HOME + "/.local/state/pier/pier.sqlite", { readOnly: true });
-     db.prepare("VACUUM INTO ?").run(process.argv[1]);' "$COPY/state/pier.sqlite"
-   PI_CLAUDE_CODE_COMMAND=false PIER_SOCKET="$COPY/run/pier.sock" \
-     PIER_STATE_DIR="$COPY/state" node src/host/cli.ts daemon \
-     > "$COPY/daemon.log" 2>&1 &
-   PIER_SOCKET="$COPY/run/pier.sock" node src/host/cli.ts list --all
-   ```
-
-   Every conversation should list, and the daemon's log show no reports. Then stop it.
-   `PI_CLAUDE_CODE_COMMAND=false` keeps the copy off real Claude: the daemon resumes
-   every run the copy caught mid-way, and an update done in pier itself is one (tried
-   2026-11-29: the run's generation failed at once, "Claude Code status check failed",
-   and its bash call was interrupted, in the copy only).
-
-   Read the copy's `durable_schema` before the new pier opens it and after. A release
-   that raises it (1.8.0 took it from 2 to 3) leaves a store the old pier refuses: start
-   the old pier on the migrated copy too (`cd ~/repositories/pier`, the same daemon
-   command), expect the refusal, and say in the pull request that going back needs the
-   backup. Then delete the copy.
-
-   ```bash
-   schema() { node -e 'const { DatabaseSync } = require("node:sqlite");
-     console.log(new DatabaseSync(process.argv[1], { readOnly: true })
-       .prepare("select version from durable_schema").get().version)' "$1"; }
-   schema "$COPY/state/pier.sqlite"
-   ```
+   The daemons run with `PI_CLAUDE_CODE_COMMAND=false`, which keeps the copy off real
+   Claude: a daemon resumes every run the copy caught mid-way, and an update done in
+   pier itself is one (tried 2026-11-29: the run's generation failed at once, "Claude
+   Code status check failed", and its bash call was interrupted, in the copy only).
 4. **The gate**, `npm run gate`, in the devenv shell: required for a pi bump, a
    provider bump, or a Node bump (`docs/principles.md`, section 5). About fifteen
    minutes, on Will's subscription. It runs on its own state directory and agent dir,
@@ -301,7 +270,8 @@ In order, cheapest first; stop and fix at the first failure.
 Open a pull request for Will to review: always a branch, never `main`. The
 description holds:
 
-- What changed, by package, and what was checked (and what wasn't).
+- What changed, by package, and what was checked (and what wasn't). The update
+  script's `summary.md` is its start; it says what was run, not what was read.
 - Every test that was changed or removed, and why.
 - What's waiting on Will, such as dotfiles' Node.
 - **Whether the update is one-way**: whether it raises `durable_schema` (step 3). If it
@@ -318,9 +288,10 @@ description holds:
   Going back is then: stop the daemon, put that file in place of `pier.sqlite`, delete
   `pier.sqlite-wal` and `pier.sqlite-shm` beside it (the store is in WAL mode, and the
   newer log would otherwise be replayed into the old file), and run the release before.
-  What was written after the backup is lost. Tried 2026-12-06 on a copy: pier 1.8.0
-  migrated the copy to schema 3; with the backup put back this way, pier at 1.7.0
-  opened it and listed every conversation.
+  What was written after the backup is lost. The update script's `store` step does
+  exactly this on a copy, every time an update is one-way (first done 2026-12-06: pier
+  1.8.0 migrated the copy to schema 3, and pier at 1.7.0 listed all 42 conversations
+  of the backup put back this way).
 - **What pier could remove, if Will accepted upstream's behaviour where it differs.**
   For each part of pier that duplicates or works around upstream:
   - what it does;
