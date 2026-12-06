@@ -20,6 +20,11 @@ pier list [--all]     # conversations here (or everywhere)
 pier --tui-mode regular …  # the client in the terminal's own scrollback, not fullscreen
 ```
 
+A conversation nothing was sent in isn't listed, by `pier list` or `/resume`; plain
+`pier` still picks it up if it's the newest here. Starting a new one (`pier new`,
+`/new`) takes an empty one in this directory that no client is attached to, with its
+number, rather than leaving another behind.
+
 In this repo, `npm run pier -- <args>`, or `node src/host/cli.ts`; the package (dotfiles
 builds it with Nix) runs `dist/`, from `npm run build`. In the client,
 `/help` lists the keys and commands. Enter sends, and steers while Claude works;
