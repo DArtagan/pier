@@ -8,8 +8,9 @@ asked to have written down; anything he changes takes precedence.
 **p3 is now p4** (2026-12-06). Earendil replaced p3, "Pi Roam", with p4 on 2026-12-04:
 the same aim (one Pi per person, a server and a worker per session, everything a
 plugin) on a reworked plugin API (`docs/upstream.md`, "Earendil's direction"). Where
-this doc said p3, it now says p4; the plan below is otherwise as it was. What p4
-changes about it is proposed in `todos/p4.md`, for Will to decide.
+this doc said p3, it now says p4; the plan below is otherwise as it was. What Will
+decided about p4 that day is in `docs/principles.md`, sections 2 and 6, and how pier
+stays aligned with it in `docs/upstream.md`, "Staying aligned with p4".
 
 ## The ecosystem, by layer
 

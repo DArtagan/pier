@@ -27,12 +27,11 @@ with three aims:
   RUN=$PWD/captures/update-<new>      # this update's, in the worktree: goes with it
   ```
 
-- **Bump the packages and run the script** (`experiments/update/run.ts`), which does
-  the mechanical steps of this doc and writes what it finds to `$RUN`:
+- **Bump the packages** (section 2, the first step) **and run the script**
+  (`experiments/update/run.ts`), which does the mechanical steps of this doc and
+  writes what it finds to `$RUN`:
 
   ```bash
-  npm install --save-exact $(npm ls --depth 0 --json | jq -r '.dependencies | keys[]' \
-    | grep '^@earendil-works/' | grep -v pi-claude-code | sed 's/$/@<new>/')
   devenv shell -- node experiments/update/run.ts <old> <new>
   ```
 
@@ -135,9 +134,8 @@ commit messages, `docs/upstream.md`, and the report at the end.
 
 ## 2. Change
 
-- **Bump every `@earendil-works/*` package together**, to the same exact version, with
-  the `npm install --save-exact` under "Before you start" (not by editing
-  `package.json`). Check that there's one copy of each:
+- **Bump every `@earendil-works/*` package together**, to the same exact version, in
+  `package.json`, then `npm install`. Check that there's one copy of each:
 
   ```bash
   npm ls | grep earendil

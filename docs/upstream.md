@@ -274,9 +274,40 @@ processor (`@earendil-works/pi-durable/images/pi-images`).
   In p2, p3 and p4 it's also the relay for remote access, the planned home of backups,
   one of the sign-ins, and a one-click cloud machine. pier's equivalents are the tailnet
   and backing up a SQLite file.
-- **Next look:** at the next pi release, or when p4 publishes one. What pier should
-  take from p4, and the steps to stay aligned with it, are proposals in
-  `todos/p4.md`, for Will to decide.
+- **Staying aligned with p4** (Will's decisions of 2026-12-06 are in
+  `docs/principles.md`, sections 2 and 6, and `docs/history.md`):
+  - **Read it at every pi update** (`docs/updating.md`, "Earendil's app"), with which
+    apps exist, and check the triggers in `docs/vision.md` there: a p4 release; its
+    prompt (AGENTS.md) ported; an SSH machine kind; a terminal client.
+  - **Keep the layer in p4's shape** as Will's tools are added: each a Durable
+    `defineTool` in `src/layer/`, with a `replay` setting, nothing reaching
+    `src/host/`. Code mode is decided with the first tool: p4 installs Durable's code
+    mode first, puts every tool but read, write, edit, bash and subagent behind it
+    (found with `searchTools`, called from scripts), and gives each a structured output
+    schema. The pieces are in pier's dependencies already
+    (`@earendil-works/pi-durable/codemode`, `pi-codemode`). Untested: how well Claude,
+    through Claude Code, uses it; that needs the gate.
+  - **pi-claude-code as a p4 model provider**, when p4 publishes a release (not
+    before: `docs/principles.md`, section 2): a kind implementing `ModelProviderV1`
+    with request code (`ModelProviderCode`, `/v1/worker`) and model definitions
+    (`ModelDefinitions`, `/v1/server`), on the pattern of p4's faux provider
+    (`apps/p4/src/api/v1/faux-model-provider/`, 170 lines). Of pier's workarounds, the
+    per-request working directory would come with it: p4's workers are forked with
+    no `cwd`, so they run in the server's directory, and the session's folder reaches
+    the tools (`NodeExecutionEnv`), not the provider. The idle release of Claude Code
+    processes may not: p4's worker closes Durable after 5 minutes idle, which calls
+    `cleanupSessionResources`.
+  - **The web UI**: p4's page is built for phones (Elanor, drawers below 48rem, 48 px
+    touch targets), but listens on `127.0.0.1` only, reaches elsewhere through Radius
+    (planned, not built), and has no Claude Code provider (read 2026-12-06). Will,
+    that day: *"If/when I get around to the web UI again, I'll have a fresh comparison
+    done against what's upstream."*
+  - **Not taken from p4:** the things layer, ticks, workspaces, people and groups, the
+    inbox and vault, sign-in providers: the multi-user product principle 1 rules out.
+    Two of p4's practices that weren't put to Will, noted for if they're needed: a
+    "frozen layers" list of what a session may not reshape without asking, and a memory
+    budget (p4's is 55 MiB a session worker; pier's daemon, with every conversation in
+    one process, has never been measured).
 
 ## Prior art
 

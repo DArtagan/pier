@@ -22,12 +22,6 @@ loopback, tailnet, a tunnel), with Earendil's p2 as prior art. The local part wa
 settled for the thin slice on 2026-11-13. Its remote-access options feed the sign-in
 deep dive in `web.md`, and then it goes.
 
-**[p4.md](p4.md) — keeping pier aligned with p4, p3's replacement**
-Asked for by Will on 2026-12-06, who answered four of its six questions that day (now
-in `docs/principles.md`). Open: whether p4's page changes the web UI decision, and
-whether pier's stored names are frozen, each with its trade-offs. Then the steps to
-stay aligned. The sources are in `p4.evidence.md`.
-
 **[web.md](web.md) — a web UI on Elanor, for this machine, the tailnet and the phone**
 Decided by Will on 2026-11-16, as an exception in `docs/principles.md`; deprecated
 once p4's web UI covers the same ground (p3's, when it was decided). Findings on Elanor, p3 and p2, then a plan
