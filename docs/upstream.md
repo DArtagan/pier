@@ -308,10 +308,13 @@ processor (`@earendil-works/pi-durable/images/pi-images`).
     folder, an account), within 5 seconds of a commit, with a catch-up that wakes idle
     sessions, and `restorePi` rebuilds a whole Pi from it into an empty data directory,
     on a new device. It answers a lost disk or a new machine, which isn't pier's
-    concern (Will, 2026-12-06). Nothing in p4 copies a store before an upgrade: p4
-    migrates in place, one version at a time (`docs/data.md`), and refuses a store
-    newer than its code, leaving a rollback to a restore from the target. Two
-    of its rules pier's upgrade copy shares: the store is never restored by the
+    concern (Will, 2026-12-06). Nothing in p4 copies a store before an upgrade, and
+    its docs don't take up going back to older code: p4 migrates a store in place,
+    one version at a time, and refuses one newer than its code (`docs/data.md`).
+    It keeps every version's definition and never edits a shipped step, so a store
+    or backup of any older version replays them all; pier's documents follow the
+    same rule (`docs/principles.md`, section 2). Two of its rules pier's upgrade
+    copy shares: the store is never restored by the
     process that has it open (p4's server never restores itself; `pier restore`
     refuses while a daemon answers), and a restored store is a whole file put in
     place before anything opens it.

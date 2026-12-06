@@ -76,7 +76,9 @@ In order, verbatim. Later ones that replace earlier ones say so.
   - Target the shape of Earendil's app, never its API, and write no p4 plugin before
     a p4 release: *"Yes, at the moment that approach feels best."*
   - Version pier's stored data, with migrations, and back up before a Durable store
-    change: *"Yes please."*
+    change: *"Yes please."* Later that day, from p4's rule: every older version
+    stays readable, a shipped migration step is never edited, and a shipped version
+    is never redefined: *"yes please"*.
   - Every tool says whether it may rerun after a crash: *"Sounds great."*
   - Code mode: *"When our first tool lands."*
   - Whether p4's page changes the web UI decision: *"no need to make a further
