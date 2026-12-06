@@ -1,7 +1,7 @@
 # Updating pier
 
 How to move pier to a new pi release, and its other dependencies with it. Amend this
-doc when an update teaches something new.
+doc when an update teaches something new, and the update script with it (section 6).
 
 It carries out `docs/principles.md`, section 3 ("Pin exactly, bump deliberately"),
 with three aims:
@@ -199,15 +199,16 @@ In order, cheapest first; stop and fix at the first failure.
    store unreadable by the old pier, so check the new one opens it before it's let near
    the real one. The script:
    - copies the live store with SQLite's `VACUUM INTO`, which reads a live database
-     consistently (the system may have no `sqlite3`), and keeps a backup of the copy;
+     consistently (the system may have no `sqlite3`);
    - starts the new pier's daemon on the copy, lists every conversation, and counts the
      reports in its log (`store-new.log`): every conversation should list, with none;
    - reads `durable_schema` before and after. If the release raised it (1.8.0 took it
-     from 2 to 3), the update is one-way: it starts the old pier (`main`) on the
-     migrated copy, expecting the refusal, then restores the backup the way
-     section 5, "Report", says to go back, and has the old pier list the restored store. This
-     tests the way back before it's needed;
-   - deletes the copy and its backup, which hold every conversation.
+     from 2 to 3), the update is one-way: it checks the new daemon copied the store
+     before migrating it, starts the old pier (`main`) on the migrated store,
+     expecting the refusal, restores the copy as the old pier would (its `pier
+     restore`, or by hand before that command existed), and has the old pier list the
+     restored store. This tests the way back before it's needed;
+   - deletes the copy, which holds every conversation.
 
    The daemons run with `PI_CLAUDE_CODE_COMMAND=false`, which keeps the copy off real
    Claude: a daemon resumes every run the copy caught mid-way, and an update done in
@@ -273,23 +274,13 @@ description holds:
 - Every test that was changed or removed, and why.
 - What's waiting on Will, such as dotfiles' Node.
 - **Whether the update is one-way**: whether it raises `durable_schema` (step 3). If it
-  does, the description says so first, with the backup to take before the daemon
-  restarts on it, by `VACUUM INTO`, as step 3 copies the store:
-
-  ```bash
-  node -e 'const { DatabaseSync } = require("node:sqlite");
-    const db = new DatabaseSync(process.env.HOME + "/.local/state/pier/pier.sqlite", { readOnly: true });
-    db.prepare("VACUUM INTO ?").run(process.argv[1]);' \
-    ~/.local/state/pier/pier-before-<new>.sqlite
-  ```
-
-  Going back is then: stop the daemon, put that file in place of `pier.sqlite`, delete
-  `pier.sqlite-wal` and `pier.sqlite-shm` beside it (the store is in WAL mode, and the
-  newer log would otherwise be replayed into the old file), and run the release before.
-  What was written after the backup is lost. The update script's `store` step does
-  exactly this on a copy, every time an update is one-way (first done 2026-12-06: pier
-  1.8.0 migrated the copy to schema 3, and pier at 1.7.0 listed all 42 conversations
-  of the backup put back this way).
+  does, the description says so first. The daemon copies the store before its Durable
+  migrates it, on every host, when systemd starts it there, and `pier restore`, run by
+  the older pier, puts the copy back (README, "Going back to an older pier"). So nothing
+  needs doing before deploying; the description says how to go back. The update
+  script's `store` step checks both on a copy: that the new daemon made its copy, and
+  that the old pier opens the store once it's restored (by its `pier restore`, or by
+  hand for a pier from before the command).
 - **What pier could remove, if Will accepted upstream's behaviour where it differs.**
   For each part of pier that duplicates or works around upstream:
   - what it does;
@@ -298,3 +289,42 @@ description holds:
   - the risk.
 
   It's a proposal for Will to decide on, not a change.
+- **What the update script could do better**: added once section 6 is done.
+
+## 6. Improve the script
+
+Last, once the update's pull request is open: look back at what the update script
+(`experiments/update/run.ts`) did, and at what was done by hand around it. It's meant
+to grow with each update, as this doc does, and the place to see what it lacks is
+an update just finished. Ask:
+
+- **What was done by hand that the script could have done?** A command typed twice,
+  a check whose answer was mechanical, a step of this doc that's still a code block.
+  Each is a candidate for a step of its own, or a line in one.
+- **Where was the script wrong, or noisy?** A difference it reported that wasn't one
+  (1.8.0's wire sample: the session's UUID, then the tool's duration), a change it
+  flagged that hadn't happened (whole files compared, where a definition had to be),
+  a name it couldn't find. Fix the cause, not the reading: a report that's skimmed
+  stops being read.
+- **What did it miss?** Something found by reading that a check could have found:
+  a changelog entry that mattered, a file pier depends on that it doesn't look at.
+- **Is its summary what the pull request needed?** Anything copied in by hand from
+  elsewhere belongs in it.
+- **Does this doc still match it?** A step the script now takes over comes out of
+  the doc, which says what to read in its output instead.
+
+Each change keeps the script's rule: it does the mechanical work and reports, and
+reads nothing for you. A change that judges ("this changelog entry doesn't matter")
+doesn't belong in it. Check a new check can fail, as a test must
+(`docs/principles.md`, section 5): give it the case it should catch, and see it report
+it.
+
+What to do with what's found:
+
+- **Small and sure** (a pattern, a message, a false difference): fix it in the update's
+  branch, as its own `build:` commit, and add it to the pull request's description.
+- **Bigger** (a new step, a new kind of check): list it in the pull request's
+  description for Will to decide, with what it would have caught this time.
+- **Nothing**: say so in the description. Finding nothing is an answer too.
+
+This doc's own amendments, from the update's other steps, go in the same way.

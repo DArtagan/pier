@@ -1,6 +1,6 @@
-// pier's layer (src/layer/) is what carries over to p4: it may use pi's and Durable's
-// packages, but nothing of pier's host (src/host/), which is thrown away when p4 takes
-// over. See docs/vision.md.
+// pier's layer (src/layer/) is what carries over to Earendil's app: it may use pi's and
+// Durable's packages, but nothing of pier's host (src/host/), which is thrown away when
+// that app takes over. See docs/vision.md.
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";

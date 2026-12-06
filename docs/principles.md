@@ -64,9 +64,27 @@ these rest on are in `AGENTS.md` and `docs/upstream.md`; the history behind them
 - **pier's stored data is versioned** (Will, 2026-12-06: *"Yes please."*; p4's
   `docs/data.md`). A change to the shape of a document pier stores bumps its
   `version`, with a `migrate` and a test that opens a store written before it.
-  Nothing stored is changed in place. And before pier first runs on a release that
-  raises Durable's own store version (`durable_schema`), the live store is backed up,
-  since the release before can't open it after (`docs/updating.md`).
+  Nothing stored is changed in place:
+  - **A shipped version is fixed**, however small the change. Changing what version 1
+    means, rather than adding version 2, leaves every existing store at a version 1
+    the code no longer reads: p4 dropped a column at version 1 "in place", and every
+    store written before then refused to open.
+  - **Every older version stays readable, and a shipped step is never edited**
+    (Will, 2026-12-06: *"yes please"*). Durable calls one `migrate(value,
+    fromVersion)` from whatever version was stored, so it's written as steps (1 to 2,
+    then 2 to 3, …), each kept as it shipped, and a store at any older version takes
+    every step since. Editing a shipped step would leave stores that took the old
+    one and stores that take the new one differing, with nothing to say which is
+    which.
+  - **Before a Durable store change, a copy.** Before pier first runs on a release
+    that raises Durable's own store version (`durable_schema`), the store is copied,
+    since the release before can't open it after. The daemon does it itself, on
+    every host, because updates arrive by system updates with nobody there to do it
+    by hand, and `pier restore` puts it back (README, "Going back to an older
+    pier"). It's for going back after an upgrade only: backing up the data is the
+    user's concern, not pier's (Will, 2026-12-06: *"Managing the user's disk backups
+    is not our concern. This backup is only for the purpose of ensuring upgrades go
+    smoothly."*).
 - **Providers are plain pi-ai providers.** Nothing leans on pi's old extension API,
   which p3 called "a catalogue of what users wanted, not a model". p4's model providers
   take a pi-ai `Provider` as their request code.

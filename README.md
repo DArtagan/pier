@@ -17,6 +17,7 @@ pier                  # in a project: continue its newest conversation, or start
 pier new              # start a new one
 pier resume <n>       # attach to conversation #<n>
 pier list [--all]     # conversations here (or everywhere)
+pier restore          # after going back to an older pier: its store as before the upgrade
 pier --tui-mode regular …  # the client in the terminal's own scrollback, not fullscreen
 ```
 
@@ -105,15 +106,67 @@ Conversations are numbered #1, #2, … on each host. Any number of panes can att
 one conversation. Each conversation's tools run in its directory, with the environment
 of the last pane that attached to it.
 
-The socket is `$XDG_RUNTIME_DIR/pier/pier.sock` and the storage
-`$XDG_STATE_HOME/pier/pier.sqlite`; `PIER_SOCKET`, `PIER_STATE_DIR`, `PIER_MODEL`
-(`claude-code/claude-opus-5-5`) and `PIER_THINKING` (`high`) override them. The daemon
-refuses to start with a model it can't run, or a thinking level that isn't pi's.
-`PIER_SKILLS` lists the skills the daemon offers (below, "Skills").
+The socket and the storage are where "Where pier keeps its state" (below) says;
+`PIER_SOCKET` and `PIER_STATE_DIR` move them. `PIER_MODEL`
+(`claude-code/claude-opus-5-5`) and `PIER_THINKING` (`high`) set what a new
+conversation runs with. The daemon refuses to start with a model it can't run, or a
+thinking level that isn't pi's. `PIER_SKILLS` lists the skills the daemon offers
+(below, "Skills").
+
+## Where pier keeps its state
+
+Each host's daemon keeps its own, in two directories. The daemon makes either one
+private (0700) if it creates it, and leaves an existing one's mode as it is (the
+socket's may be `/tmp`):
+
+```
+$XDG_RUNTIME_DIR/pier/              the socket ($PIER_SOCKET moves it)
+└── pier.sock                       0600; removed when the daemon stops, cleared at start if stale
+
+$XDG_STATE_HOME/pier/               the state ($PIER_STATE_DIR; default ~/.local/state/pier)
+├── pier.sqlite                     every conversation on this host: Durable's store
+├── pier.sqlite-wal, -shm           SQLite's write-ahead log and its index, while it's open
+├── pier.sqlite.schema-<n>.bak      a copy from before an upgrade (below); at most two
+└── pier.sqlite.replaced.bak        the store `pier restore` replaced; at most one
+```
+
+The daemon also runs in the state directory, so Claude Code, started from it outside
+any conversation's directory, sees nothing of a project. pier writes nothing else:
+its configuration is pi's `~/.pi/agent` (settings and credentials, shared with classic
+pi), and its log is the daemon's standard error (the journal, under systemd).
+
+**The copies from before an upgrade.** A Durable release can change how the store is
+laid out (its SQLite schema), and once a newer pier has opened the store, an older one
+can't. So the daemon, as it starts and before it opens the store, reads the store's
+schema version, and if this pier's Durable will upgrade it:
+
+- it copies the store first, whole and consistent (SQLite's `VACUUM INTO`, which
+  takes the write-ahead log's contents too), to `pier.sqlite.schema-<n>.bak`, `<n>`
+  being the schema the copy holds. The copy is written as `….partial` and renamed
+  when complete, so a crash leaves no half copy under the real name;
+- it logs `upgrading the store from schema <n> to <m>; a copy from before: <path>`;
+- it deletes all but the two newest copies, so an upgrade that skips a release can
+  still go back two steps. Copies are only made, and so only pruned, when the schema
+  changes: the newest stays until the next schema change. Each is about the size of
+  the store (111 MB for Will's on 2026-12-06).
+
+A daemon started while another answers on the socket stops before it touches the
+store: it neither copies nor upgrades it, so the running daemon keeps a store it can
+read.
+
+A store at this pier's schema, or none yet, gets no copy. A store laid out for a
+*newer* pier isn't touched: the daemon stops, saying to run `pier restore` ("Going
+back to an older pier", below), or that no copy is left. `pier restore` keeps the store
+it replaces as `pier.sqlite.replaced.bak`, overwritten by the next restore, so a
+restore can be undone.
+
+The copies are for going back after an upgrade, on the host that made them, not a
+backup of the conversations: backing up the state directory is the user's concern.
+Anything may delete them once the new release is known to be good.
 
 ## Layout
 
-- `src/layer/` is what carries over to p4 (`docs/vision.md`), and never imports the
+- `src/layer/` is what carries over to Earendil's app (`docs/vision.md`), and never imports the
   host:
   - `claude-code.ts` loads Earendil's
     [pi-claude-code](https://github.com/earendil-works/pi-claude-code), the provider that
@@ -121,7 +174,7 @@ refuses to start with a model it can't run, or a thinking level that isn't pi's.
   - `prompt.ts` builds the system prompt from AGENTS.md files, found the way pi finds
     them;
   - `skills.ts` lists the skills the model is offered (below).
-- `src/host/` is what's thrown away when p4 takes over: `daemon.ts` runs the Harness and
+- `src/host/` is what's thrown away when Earendil's app takes over: `daemon.ts` runs the Harness and
   serves it on the socket, `protocol.ts` is what goes over it (the daemon checks each
   request against its schemas), `client.ts` and `tui.ts` are the client (`commands.ts`
   its slash commands and their menus), and `cli.ts` is `pier` (`defaults.ts` the model
@@ -145,7 +198,7 @@ refuses to start with a model it can't run, or a thinking level that isn't pi's.
 - `todos/` holds specs for work not yet done, each with the evidence it rests on beside
   it (`<name>.evidence.md`); `todos/README.md` says how they're written.
 - `docs/` describes pier as it is now; `docs/README.md` lists what's there:
-  - `docs/vision.md` says what pier is for, and how it changes as p4 does.
+  - `docs/vision.md` says what pier is for, and how it changes as Earendil's app does.
   - `docs/principles.md` holds the principles all work on pier keeps to.
   - `docs/releasing.md` says how release-please makes versions.
   - `docs/updating.md` says how to move pier to a new pi release, and its dependencies
@@ -247,6 +300,23 @@ conversation can reach is the place to revisit this.
 pi's packages are pinned exactly in `package.json`, all to one release (1.8.0). Pi
 Durable is experimental, and breaking changes land in minor and even patch releases,
 so bump them together and deliberately, as `docs/updating.md` says.
+
+**Going back to an older pier.** After a release that changed the store's layout, an
+older pier can't open it; the daemon copied it first ("Where pier keeps its state",
+above). A pier that finds a store laid out for a newer one stops, saying to run `pier
+restore` (a release without `pier restore` stops with Durable's own words: "SQLite
+schema version 3 is newer than supported version 2"). To go back:
+
+1. Install the older pier (for NixOS, switch to a generation before the update).
+2. `systemctl --user stop pier`, then `pier restore`, with the older pier. It puts back
+   the newest copy that pier can read, keeps the store it replaces as
+   `pier.sqlite.replaced.bak`, and refuses while a daemon is running.
+3. `systemctl --user start pier`.
+
+What was written after the upgrade is lost. Only pier releases with this command can
+restore; going back to one older than that means putting the copy in place by hand
+(stop the daemon, copy it over `pier.sqlite`, and delete `pier.sqlite-wal` and
+`pier.sqlite-shm` beside it).
 
 pier doesn't follow the pi that nixpkgs ships (1.5.0 on 2026-11-12). Its packages come
 from its own lockfile, so nothing ties the two together. What pier shares with classic

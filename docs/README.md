@@ -8,7 +8,7 @@ is permanently true comes here, or to [`README.md`](../README.md) or
 
 | Doc | Contents |
 |---|---|
-| [vision.md](vision.md) | What pier is for, and how it changes as p4 does |
+| [vision.md](vision.md) | What pier is for, and how it changes as Earendil's own app does |
 | [principles.md](principles.md) | The principles all work on pier keeps to |
 | [upstream.md](upstream.md) | What pier relies on from Earendil, for the versions it runs, and where Earendil is going |
 | [updating.md](updating.md) | How to move pier to a new pi release, and its dependencies with it |

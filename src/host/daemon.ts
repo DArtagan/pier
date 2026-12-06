@@ -132,7 +132,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	if (options.models.getModel(model.provider, model.modelId) === undefined) {
 		throw new Error(`No model ${model.provider}/${model.modelId}`);
 	}
-	// Before any storage, so a second daemon gives up before it touches it.
+	// Before the Harness opens, so a second daemon gives up before it runs anything. The
+	// storage it's given is open already, and opening a SQLite store migrates it: `pier
+	// daemon` checks the socket before it opens one.
 	await claimSocket(options.socketPath);
 	const registry = createRegistry();
 	registry.install(CodingTools);
@@ -253,7 +255,14 @@ async function claimSocket(path: string): Promise<void> {
 	// /tmp). The socket itself is made 0600 once it exists.
 	await mkdir(dirname(path), { recursive: true, mode: 0o700 });
 	if (!existsSync(path)) return;
-	const live = await new Promise<boolean>((resolve) => {
+	if (await daemonAnswers(path)) throw new Error(`A pier daemon is already listening on ${path}`);
+	await rm(path, { force: true });
+}
+
+/** Whether a daemon answers on the socket at `path`. */
+export async function daemonAnswers(path: string): Promise<boolean> {
+	if (!existsSync(path)) return false;
+	return new Promise<boolean>((resolve) => {
 		const probe = connect(path);
 		probe.once("connect", () => {
 			probe.destroy();
@@ -261,8 +270,6 @@ async function claimSocket(path: string): Promise<void> {
 		});
 		probe.once("error", () => resolve(false));
 	});
-	if (live) throw new Error(`A pier daemon is already listening on ${path}`);
-	await rm(path, { force: true });
 }
 
 /** Each conversation's tasks that Durable can't run, from its task graph, for clients to show. */
