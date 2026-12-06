@@ -91,6 +91,8 @@ hollow one when the terminal's window does):
   as pi-quotas shows them.
 - A long outage leaves no hole: the client loads what it missed. `/earlier` loads older
   messages.
+- **Ctrl+Z** suspends the client to the shell, as pi's does, and `fg` brings it back;
+  the daemon, and a run in it, carries on meanwhile.
 
 The terminal must answer pi's color query for tool blocks' backgrounds; a tmux pane no
 client is showing may not, and then they're blank.
