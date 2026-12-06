@@ -125,6 +125,10 @@ async function daemon(): Promise<number> {
 	// and in this process's otherwise, telling the model about it, git status included. The
 	// state directory says nothing about any project.
 	process.chdir(state);
+	// Before the store is touched: opening it migrates it, under a daemon that may not read
+	// the result. `startDaemon` claims the socket too, but after the storage it's given is open.
+	const socket = socketPath();
+	if (await daemonAnswers(socket)) throw new Error(`A pier daemon is already listening on ${socket}`);
 	const store = join(state, "pier.sqlite");
 	const newer = newerStoreHint(store);
 	if (newer !== undefined) throw new Error(newer);
@@ -136,7 +140,7 @@ async function daemon(): Promise<number> {
 	const models = await ModelRuntime.create({ allowModelNetwork: false, refreshOnCreate: false });
 	models.registerNativeProvider(await loadClaudeCodeProvider());
 	const running = await startDaemon({
-		socketPath: socketPath(),
+		socketPath: socket,
 		storage: await openNodeSqliteStorage(store),
 		models,
 		model,

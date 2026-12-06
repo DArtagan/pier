@@ -7,6 +7,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -144,6 +145,22 @@ describe("the copy before an upgrade", () => {
 		expect(output).toContain(`upgrading the store from schema ${CURRENT_SCHEMA - 1} to ${CURRENT_SCHEMA}`);
 		expect(schemaOf(store)).toBe(CURRENT_SCHEMA);
 		expect(schemaOf(`${store}.schema-${CURRENT_SCHEMA - 1}.bak`)).toBe(CURRENT_SCHEMA - 1);
+	});
+
+	it("isn't taken, nor the store upgraded, by a daemon that finds another running", async () => {
+		await storeAt(store, CURRENT_SCHEMA - 1);
+		// Another daemon, as far as the socket says: an older pier's, still running on the store.
+		const other = createServer();
+		await new Promise<void>((listening) => other.listen(join(dir, "pier.sock"), listening));
+		try {
+			const { code, output } = await pier(["daemon"]);
+			expect(output).toContain("already listening");
+			expect(code).toBe(1);
+		} finally {
+			await new Promise((closed) => other.close(closed));
+		}
+		expect(schemaOf(store)).toBe(CURRENT_SCHEMA - 1);
+		expect(backupsOf(store)).toEqual([]);
 	});
 
 	it("isn't taken again when the daemon next starts", async () => {

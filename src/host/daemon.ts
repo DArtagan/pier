@@ -132,7 +132,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	if (options.models.getModel(model.provider, model.modelId) === undefined) {
 		throw new Error(`No model ${model.provider}/${model.modelId}`);
 	}
-	// Before any storage, so a second daemon gives up before it touches it.
+	// Before the Harness opens, so a second daemon gives up before it runs anything. The
+	// storage it's given is open already, and opening a SQLite store migrates it: `pier
+	// daemon` checks the socket before it opens one.
 	await claimSocket(options.socketPath);
 	const registry = createRegistry();
 	registry.install(CodingTools);
