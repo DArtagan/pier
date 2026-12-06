@@ -145,7 +145,11 @@ Claude's ordering. Each step leaves pier working.
 2. **The contract's variables for every tool call**, as above. Remove `pier.client-env`
    and `attach`'s `env` (`src/host/protocol.ts`, the client's `environment()` in
    `src/host/cli.ts`), and bump `PROTOCOL_VERSION`; stored `pier.client-env` documents
-   are no longer read. Shape the contract, the probe and the direnv source for
+   are no longer read. This is the one replacement of a frozen document kind Will
+   allowed (`docs/principles.md`, section 6, 2026-12-06): nothing is carried across,
+   since the contract doesn't want the panes' environments, so the test is that a store
+   written before, with `pier.client-env` documents, opens and runs tools with the
+   contract's variables only. Don't reuse the kind's name for something else. Shape the contract, the probe and the direnv source for
    `src/layer/` (p3 needs the same); the daemon only wires them. Test over a real
    socket with the faux model: a variable set only in the daemon's process, and one a
    pane sends, don't reach a tool; a project's direnv variable does. Then disable the

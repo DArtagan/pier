@@ -3,14 +3,10 @@
 // them and follows the terminal's colors (`theme.ts`). pi's `theme` isn't exported,
 // so this reads it from pi's `dist/` by path, as `theme.ts` reads its controller; it's
 // the same instance, as `initTheme()` keeps it on `globalThis`.
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
+import { importPiDist } from "./pi-dist.ts";
 
-const dist = dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")));
-const { theme } = (await import(pathToFileURL(join(dist, "modes/interactive/theme/theme.js")).href)) as {
-	theme: Theme;
-};
+const { theme } = (await importPiDist("modes/interactive/theme/theme.js")) as { theme: Theme };
 
 /** `text` in pi's theme color `color`, as the theme is at the time of the call. */
 export function color(name: ThemeColor, text: string): string {

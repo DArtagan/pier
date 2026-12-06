@@ -7,7 +7,7 @@ Like a pier: it stays put, and boats tie up and cast off.
 **Status:** a deliberately thin slice, in daily use: a daemon, a Unix socket, and a
 terminal client drawn with pi's own components. Claude runs on a Durable Harness
 through Claude Code, with your Claude subscription, and survives a crash mid-tool, Esc,
-compaction and forks (pi 1.7.0). See [`todos/`](todos/) for what's next.
+compaction and forks (pi 1.8.0). See [`todos/`](todos/) for what's next.
 
 ## Use
 
@@ -113,7 +113,7 @@ refuses to start with a model it can't run, or a thinking level that isn't pi's.
 
 ## Layout
 
-- `src/layer/` is what carries over to p3 (`docs/vision.md`), and never imports the
+- `src/layer/` is what carries over to p4 (`docs/vision.md`), and never imports the
   host:
   - `claude-code.ts` loads Earendil's
     [pi-claude-code](https://github.com/earendil-works/pi-claude-code), the provider that
@@ -121,13 +121,16 @@ refuses to start with a model it can't run, or a thinking level that isn't pi's.
   - `prompt.ts` builds the system prompt from AGENTS.md files, found the way pi finds
     them;
   - `skills.ts` lists the skills the model is offered (below).
-- `src/host/` is what's thrown away when p3 takes over: `daemon.ts` runs the Harness and
+- `src/host/` is what's thrown away when p4 takes over: `daemon.ts` runs the Harness and
   serves it on the socket, `protocol.ts` is what goes over it (the daemon checks each
   request against its schemas), `client.ts` and `tui.ts` are the client (`commands.ts`
   its slash commands and their menus), and `cli.ts` is `pier` (`defaults.ts` the model
   it runs).
 - `experiments/gate/` holds the gate: real Claude Code turns against a Durable Harness,
   each step in its own process so it can be killed.
+- `experiments/update/` runs the mechanical steps of a pi update (`docs/updating.md`):
+  upstream's clones and changelogs, pier's copies of pi, the wire format, and the live
+  store on a copy, its way back included.
 - `experiments/wire/` measures what a conversation watch sends.
 - `experiments/transcript/` measures the terminal client with a long transcript.
 - `experiments/environment/` runs tool commands as the environment contract would
@@ -142,7 +145,7 @@ refuses to start with a model it can't run, or a thinking level that isn't pi's.
 - `todos/` holds specs for work not yet done, each with the evidence it rests on beside
   it (`<name>.evidence.md`); `todos/README.md` says how they're written.
 - `docs/` describes pier as it is now; `docs/README.md` lists what's there:
-  - `docs/vision.md` says what pier is for, and how it changes as p3 does.
+  - `docs/vision.md` says what pier is for, and how it changes as p4 does.
   - `docs/principles.md` holds the principles all work on pier keeps to.
   - `docs/releasing.md` says how release-please makes versions.
   - `docs/updating.md` says how to move pier to a new pi release, and its dependencies
@@ -241,7 +244,7 @@ conversation can reach is the place to revisit this.
 
 ## Versions
 
-pi's packages are pinned exactly in `package.json`, all to one release (1.7.0). Pi
+pi's packages are pinned exactly in `package.json`, all to one release (1.8.0). Pi
 Durable is experimental, and breaking changes land in minor and even patch releases,
 so bump them together and deliberately, as `docs/updating.md` says.
 

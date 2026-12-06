@@ -61,6 +61,28 @@ In order, verbatim. Later ones that replace earlier ones say so.
   and `/exit` were removed, and `/quit` no longer stops the run. Then (2026-11-30):
   *"For my own muscle-memory, can we make `/exit` and alias for `/quit`?"* `/exit`
   leaves, as `/quit` does.
+- **p3 is replaced by p4** (2026-12-06). Earendil removed p3 on 2026-12-04 and
+  carried its base into p4, with a new plugin API (`docs/upstream.md`). Will asked
+  what p3's end teaches and what to take from p4 (in a spec since deleted: `git log
+  --diff-filter=D -- todos/p4.md`), and answered Claude's proposals, each now in
+  `docs/principles.md`, section 2 or 6:
+  - Target the shape of Earendil's app, never its API, and write no p4 plugin before
+    a p4 release: *"Yes, at the moment that approach feels best."*
+  - Version pier's stored data, with migrations, and back up before a Durable store
+    change: *"Yes please."*
+  - Every tool says whether it may rerun after a crash: *"Sounds great."*
+  - Code mode: *"When our first tool lands."*
+  - Whether p4's page changes the web UI decision: *"no need to make a further
+    decision on this now. If/when I get around to the web UI again, I'll have a fresh
+    comparison done against what's upstream."*
+  - pier's stored document kinds: *"Let's take your suggested middle-way approach."*
+    Frozen, but `todos/environment.md` may replace `pier.client-env`
+    (`docs/principles.md`, section 6).
+  - Improvements to updating, of the five proposed: *"Let's do 1, 4, & 5"*: a script
+    for the mechanical steps (`experiments/update/`), a check of the files pier loads
+    by path (`test/pi-dist.test.ts`), and a restore of the backup tested on a copy
+    whenever an update is one-way. Not taken: setting the versions with an npm command,
+    and reading p4 as its own commit.
 
 ## The gate
 
@@ -88,6 +110,10 @@ existed.
   checks. The prompt cache as on 1.6.0: 95–98% on a second turn, 96% on a first turn in
   a new process, 97% after 6 minutes idle. The first update done by
   `docs/updating.md`; what it taught is in that doc.
+- **2026-12-06, pi 1.8.0 on Node 26.12.1: 38/38** (Claude Code 2.1.332), the same
+  checks. The cache 95–98% on a second turn, 97% on a first turn in a new process, 97%
+  after 6 minutes idle. 1.8.0 migrates the store to SQLite schema 3, which pier at 1.7.0
+  refuses, so it's the first update that can't be rolled back without a backup.
 
 **The prompt cache**, measured on 2026-11-13 with a 6-minute idle between two turns:
 

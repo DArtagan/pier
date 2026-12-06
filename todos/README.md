@@ -24,7 +24,7 @@ deep dive in `web.md`, and then it goes.
 
 **[web.md](web.md) — a web UI on Elanor, for this machine, the tailnet and the phone**
 Decided by Will on 2026-11-16, as an exception in `docs/principles.md`; deprecated
-once p3's web UI covers the same ground. Findings on Elanor, p3 and p2, then a plan
+once p4's web UI covers the same ground (p3's, when it was decided). Findings on Elanor, p3 and p2, then a plan
 that starts with a deep dive into sign-in.
 
 **[upstream.md](upstream.md) — changes to raise upstream, on hold**

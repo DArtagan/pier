@@ -8,10 +8,9 @@
 // so this imports it from pi's `dist/` by path. Its module shares the theme with pi's
 // public entry, as `initTheme()` keeps it on `globalThis`. An export of the controller
 // (or of `setTerminalColors`) from pi's entry would replace this; not raised yet.
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import type { SettingsManager } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
+import { importPiDist } from "./pi-dist.ts";
 
 interface ThemeController {
 	applyFromSettings(): void;
@@ -33,12 +32,13 @@ interface ThemeModules {
 
 /** pi's theme modules, from the files of the pi-coding-agent pier depends on. */
 async function themeModules(): Promise<ThemeModules> {
-	const dist = dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")));
-	const load = (file: string) => import(pathToFileURL(join(dist, "modes/interactive/theme", file)).href);
-	const [controller, theme] = await Promise.all([load("theme-controller.js"), load("theme.js")]);
+	const [controller, theme] = await Promise.all([
+		importPiDist("modes/interactive/theme/theme-controller.js"),
+		importPiDist("modes/interactive/theme/theme.js"),
+	]);
 	return {
-		InteractiveThemeController: controller.InteractiveThemeController,
-		stopThemeWatcher: theme.stopThemeWatcher,
+		InteractiveThemeController: controller.InteractiveThemeController as ThemeModules["InteractiveThemeController"],
+		stopThemeWatcher: theme.stopThemeWatcher as ThemeModules["stopThemeWatcher"],
 	};
 }
 
