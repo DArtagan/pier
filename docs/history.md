@@ -82,7 +82,9 @@ In order, verbatim. Later ones that replace earlier ones say so.
     for the mechanical steps (`experiments/update/`), a check of the files pier loads
     by path (`test/pi-dist.test.ts`), and a restore of the backup tested on a copy
     whenever an update is one-way. Not taken: setting the versions with an npm command,
-    and reading p4 as its own commit.
+    and reading p4 as its own commit. Then: *"I'd like to ensure that we continue to
+    consider and improve that script over time."* Each update ends by reviewing it
+    (`docs/updating.md`, section 6).
 
 ## The gate
 
