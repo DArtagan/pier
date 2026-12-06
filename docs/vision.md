@@ -105,7 +105,8 @@ The early-December check, made 2026-12-06: on 1 December p3 was frozen, and on
 4 December removed. p4 holds a conversation in its web page, with models (pi-ai's
 built-in providers), environments (this device only) and a transcript; the prompt
 (instructions and skills) isn't ported yet, there's no terminal client, and there's no
-release. None of the table's rows has fired.
+release. None of the table's rows has fired. From here the rows are checked at each pi
+update (`docs/updating.md`, "Earendil's app"), not on a date.
 
 ## The long-term vision
 

@@ -42,10 +42,31 @@ these rest on are in `AGENTS.md` and `docs/upstream.md`; the history behind them
 
 ## 2. Build so it carries over to p4
 
+- **Target the shape of Earendil's app, never its API** (Will, 2026-12-06: *"Yes, at
+  the moment that approach feels best."*). p3 lived three weeks and its plugin API was
+  replaced wholesale by p4's; pier, built on the layers below the app, didn't break.
+  So pier's layer is made of what every Earendil app has taken as it is (Durable
+  extensions, pi-ai providers, Durable documents), and pier builds no adapter for an
+  unreleased app's API: a p4 plugin is written when p4 publishes a release, not
+  before.
 - **Agent behaviour goes in Durable extensions** (prompt sections, tools, hooks), and
   pier's state in **Durable documents**, never in daemon code. p4 takes Durable's
-  tools, sections and hooks as they are, inside a plugin's harness part. They live in `src/layer/`, which never
-  imports `src/host/` (`test/layer.test.ts` checks).
+  tools, sections and hooks as they are, inside a plugin's harness part. They live in
+  `src/layer/`, which never imports `src/host/` (`test/layer.test.ts` checks).
+- **Every tool says whether it may rerun** (Will, 2026-12-06: *"Sounds great."*;
+  p4's rule). A tool that only reads declares `replay: "safe"`, so a crash mid-call
+  reruns it; one that changes anything keeps Durable's default, so a crash answers the
+  model `interrupted` instead of running it twice. Durable's own coding tools declare
+  none, so `read` is answered `interrupted` too; that's upstream's choice.
+- **Code mode is decided when the first of Will's tools lands** (Will, 2026-12-06:
+  *"When our first tool lands."*). p4 puts every tool but read, write, edit, bash and
+  subagent behind Durable's code mode (`todos/p4.md`, proposal C).
+- **pier's stored data is versioned** (Will, 2026-12-06: *"Yes please."*; p4's
+  `docs/data.md`). A change to the shape of a document pier stores bumps its
+  `version`, with a `migrate` and a test that opens a store written before it.
+  Nothing stored is changed in place. And before pier first runs on a release that
+  raises Durable's own store version (`durable_schema`), the live store is backed up,
+  since the release before can't open it after (`docs/updating.md`).
 - **Providers are plain pi-ai providers.** Nothing leans on pi's old extension API,
   which p3 called "a catalogue of what users wanted, not a model". p4's model providers
   take a pi-ai `Provider` as their request code.

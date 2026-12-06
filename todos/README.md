@@ -23,9 +23,10 @@ settled for the thin slice on 2026-11-13. Its remote-access options feed the sig
 deep dive in `web.md`, and then it goes.
 
 **[p4.md](p4.md) — keeping pier aligned with p4, p3's replacement**
-Asked for by Will on 2026-12-06. What p3's ending teaches, what pier could take from
-p4, and the steps to stay aligned: proposals, with six questions for Will. Nothing to
-build until he answers. The sources are in `p4.evidence.md`.
+Asked for by Will on 2026-12-06, who answered four of its six questions that day (now
+in `docs/principles.md`). Open: whether p4's page changes the web UI decision, and
+whether pier's stored names are frozen, each with its trade-offs. Then the steps to
+stay aligned. The sources are in `p4.evidence.md`.
 
 **[web.md](web.md) — a web UI on Elanor, for this machine, the tailnet and the phone**
 Decided by Will on 2026-11-16, as an exception in `docs/principles.md`; deprecated

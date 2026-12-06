@@ -281,7 +281,7 @@ In order, cheapest first; stop and fix at the first failure.
   `npm install --package-lock-only`, which rewrites the lock alone and leaves
   `node_modules` (and a running gate) as it is; commit; then put them back.
 - **`docs/upstream.md`**: brought up to date, so it says what's true of the versions
-  pier now runs, and the commit p3 was read at. Replace what changed rather than
+  pier now runs, and the commit p4 was read at. Replace what changed rather than
   adding a dated layer on top; keep history only where it makes a point (a store that
   can't go back to an older version).
 - **README, `AGENTS.md`, `docs/principles.md`**: the pinned version, and every claim
@@ -304,6 +304,23 @@ description holds:
 - What changed, by package, and what was checked (and what wasn't).
 - Every test that was changed or removed, and why.
 - What's waiting on Will, such as dotfiles' Node.
+- **Whether the update is one-way**: whether it raises `durable_schema` (step 3). If it
+  does, the description says so first, with the backup to take before the daemon
+  restarts on it, by `VACUUM INTO`, as step 3 copies the store:
+
+  ```bash
+  node -e 'const { DatabaseSync } = require("node:sqlite");
+    const db = new DatabaseSync(process.env.HOME + "/.local/state/pier/pier.sqlite", { readOnly: true });
+    db.prepare("VACUUM INTO ?").run(process.argv[1]);' \
+    ~/.local/state/pier/pier-before-<new>.sqlite
+  ```
+
+  Going back is then: stop the daemon, put that file in place of `pier.sqlite`, delete
+  `pier.sqlite-wal` and `pier.sqlite-shm` beside it (the store is in WAL mode, and the
+  newer log would otherwise be replayed into the old file), and run the release before.
+  What was written after the backup is lost. Tried 2026-12-06 on a copy: pier 1.8.0
+  migrated the copy to schema 3; with the backup put back this way, pier at 1.7.0
+  opened it and listed every conversation.
 - **What pier could remove, if Will accepted upstream's behaviour where it differs.**
   For each part of pier that duplicates or works around upstream:
   - what it does;

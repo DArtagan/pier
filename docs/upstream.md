@@ -198,6 +198,24 @@ processor (`@earendil-works/pi-durable/images/pi-images`).
   - **The dates didn't hold.** "Dec 1 Pi Roam, Dec 18 Org Devices, February hosted"
     (2026-11-13): on 1 December p3 was frozen and p4 a day old, and neither is
     published.
+  - **What it teaches pier** (the rules it led to are in `docs/principles.md`,
+    section 2):
+    - *Earendil's apps are disposable, and so are their APIs.* p3's was declared
+      changeable without notice (decision 71) and then replaced. pier, built on the
+      layers below the app, didn't break; so pier targets the app's shape, never its
+      API.
+    - *The process topology survived; the model above it didn't.* Server, worker per
+      session, runner and command went into p4 unchanged; settings, families and
+      generated stores didn't. pier's daemon and socket are its part most like
+      Earendil's; its conversations, numbers and forks are the least likely to carry
+      over.
+    - *A rename is a data loss unless it's a migration.* p3 and p4 renamed every
+      built-in name in place three times, each time starting from empty data, and p4
+      now counts a name as stored data.
+    - *Dates aren't plans.* Earendil's own rule was "no deadline planning from agents'
+      estimates" (2026-11-14), and its dates slipped anyway. pier's vision keys its
+      steps to events (a release, a web UI covering pier's), and checks them at each
+      pi update rather than on a date.
 - **p4**, p3's replacement (`apps/p4/` on `main`, read at `105d49e20`, 2026-12-06; 1,389
   commits since 2026-11-30, 1,334 of them Mario's; read through its docs):
   - **The same aim and shape as p3:** "One Pi per person: a server on your machine with

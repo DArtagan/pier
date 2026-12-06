@@ -61,6 +61,16 @@ In order, verbatim. Later ones that replace earlier ones say so.
   and `/exit` were removed, and `/quit` no longer stops the run. Then (2026-11-30):
   *"For my own muscle-memory, can we make `/exit` and alias for `/quit`?"* `/exit`
   leaves, as `/quit` does.
+- **p3 is replaced by p4** (2026-12-06). Earendil removed p3 on 2026-12-04 and
+  carried its base into p4, with a new plugin API (`docs/upstream.md`). Will asked
+  what p3's end teaches and what to take from p4 (`todos/p4.md`), and answered
+  Claude's proposals, each now in `docs/principles.md`, section 2:
+  - Target the shape of Earendil's app, never its API, and write no p4 plugin before
+    a p4 release: *"Yes, at the moment that approach feels best."*
+  - Version pier's stored data, with migrations, and back up before a Durable store
+    change: *"Yes please."*
+  - Every tool says whether it may rerun after a crash: *"Sounds great."*
+  - Code mode: *"When our first tool lands."*
 
 ## The gate
 
