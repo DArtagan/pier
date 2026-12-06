@@ -175,83 +175,90 @@ processor (`@earendil-works/pi-durable/images/pi-images`).
   store per session (170–290 MiB each), owner sign-in, remote access through a tunnel
   or Radius. Its README: "p2 is a prototype. It will be gone soon. … Do not build on
   it."
-- **p3, "Pi Roam"**, its successor (`apps/p3/` on `main`, read at `ae00a33b9`,
-  2026-11-29; 478 commits to `apps/p3` since `ff0e0ff17`, 2026-11-23, read through its
-  docs, not commit by commit):
-  - **Being reworked to a "target API"** (`docs/target-api.md`, `things-decisions.md`,
-    an 18-chapter `tutorial/`, all new since 2026-11-27): "things" (a notebook, a
-    login, a machine, a session's agent), each of a kind a plugin declares, with
-    owners, and "ticks" that grant people and agents rights on them. A session
-    "follows" one party and gets that party's things (the coding tools, a login)
-    without adding them by hand. Plugins are trusted; an agent with a shell can do
-    what the machine's user can (2026-11-23). The slice briefs pier tracks (3, 7, 8,
-    9, 27) are unchanged; where they and the target API differ, the target API wins
-    (p3's `docs/README.md`).
-  - **Node 26.3.1 or newer** (`engines` in `apps/p3/package.json`), on pi 1.7.0, with
-    `@earendil-works/pi-env` and `pi-telemetry` among its dependencies.
-  - "one Pi per person", built on Chord and Durable. One owner, who installs every
-    plugin; almost everything is a plugin (the harness, models, environments, coding
-    tools, the prompt, the transcript, people, apps, views, Radius). Plugins can
-    provide model providers, so pi-claude-code would fit as one. Its docs never
-    mention Claude Code. Data in `~/.pi/p3`, starting empty.
-  - Built: slice 1, sessions with a worker per session (29.5 MiB idle), and the
-    release's three parts (slice 26: the build, the `p3` command, a supervisor). The
-    base is a skeleton (2026-11-20), with only what must exist before plugins load.
-    It had four plugins on 2026-11-23 (`control`, `runner`, `sessions`, `sign-in`) and
-    has 19 on 2026-11-29, among them the harness (with subagents), providers (logins
-    and model catalogs), the prompt (instructions and skills, each a kind of thing),
-    the transcript, environments, the coding tools, and terminals (shells in pi-env's
-    daemon, drawn in the browser by libghostty-vt). Still no mention of Claude Code.
-    Nothing on npm (`@earendil-works/p3` is 0.0.1, unpublished).
-  - Still briefs: the terminal client scaffold (slice 27). Slice 8 settled one SSH
-    connection per worker for remote environments, reused for everything.
-  - **Node 26 or newer everywhere** (2026-11-18: "node 26+ all the way"), from a
-    checkout and in tests; p3 ships with a Node of its own, likely as a single
-    executable, as packaging work later. A Node 24 executable failed its worker memory
-    budget. pier runs on Node 26 too.
-  - Work is planned in Linear, one issue per package with one owner; the docs folder
-    holds guides (process, building on Chord, testing, performance), with the slice
-    briefs as reference. Chord, Durable and p3's base belong to Mario. No lazy loading
-    in plugins for now.
-  - Dates: "Colin's plan: Dec 1 Pi Roam, Dec 18 Org Devices (each member their own Pi
-    on an org machine), February hosted" (decision of 2026-11-13). Whether 1 December
-    means p3 or p2 under that name isn't said. "No deadline planning from agents'
-    estimates" (2026-11-14).
-  - Sign-in without Radius is first-class (2026-11-16): a registry of identity
-    providers (Radius, this device, pairing by short code), no owner password, and
-    remote requests accepted on any host name, with cookies bound to it.
-  - Chord's app kit moves into p3, cut to what p3 uses (2026-11-14). Windows is a
-    target.
-  - **Skills** (read at `6359527`, 2026-11-17). Slice 9, the prompt (AGENTS.md, skills,
-    prompt templates), is still a brief, with p2's `plugins/prompt` as its precedent.
-    The plan (`archive/status-2026-11-09.md`) takes skills from three scopes, each a
-    prompt section's contributor: the instance's own, the environment's (that machine's
-    home), and the project's (walking up from the working directory). On a name clash
-    the most specific wins. p2 does it so: one prompt plugin lists every skill, from
-    its data directory's `skills`, `<cwd>/.pi/skills`, and the directories other
-    plugins add to a `PluginSkills` registry (how `agent-plugins` ships
-    `writing-p2-plugins`). It reads through the conversation's environment, watches
-    the files, has no trust check, and reads none of classic pi's settings or packages.
-    pier's `skills.ts` takes that shape: one extension lists them all, and a tool's
-    extension would later add its directory, not a list of its own.
-  - **Skills as built** (`plugins/prompt`, read at `ae00a33b9`, 2026-11-29): not that
-    plan. A set of skills is a thing a person makes, whose setting is one folder under
-    the Pi's own `<data directory>/skills` (a folder outside it is refused); one prompt
-    section lists the skills of every set the session's agent may use, a name in two
-    sets the closer set's, and a `skills_read({ name })` tool reads one. No project or
-    machine scope yet, and SKILL.md is read with pi's front-matter reader and its name
-    and description rules. Instructions are things the same way, one prompt section
-    each, written in Configure rather than read from AGENTS.md. pier's skills and
-    AGENTS.md (read from the working directory) don't carry over as they are; they'd
-    become things. `skills_read` reads a skill on p3's own machine, wherever the
-    agent's tools run: what pier would need once tools run on another host
-    (`todos/remote.md`, component 8).
+- **p3, "Pi Roam"**, p2's successor, **removed on 2026-12-04** (`14a5a08fe`, Mario:
+  "p4 (apps/p4) replaces it; the team's p3 work is ported"). Its code and docs are in
+  git history; `203feefb9` is the last commit with `apps/p3`. It lived three weeks
+  (from 2026-11-14), never published a release, and froze on 2026-11-30, when p4
+  began. How it ended, read from its docs and p4's on 2026-12-06:
+  - **Why it went.** Not a failure of its base: p4 starts as "a verbatim copy of p3's
+    base, runner and control plugins, test harness, skeleton bench and release
+    scripts, so the next commits show every change against p3" (`614cf8d33`). What
+    changed is the API plugins are written to. From 2026-11-23 the team redesigned
+    the model around things, kinds, workspaces and ticks (decisions 1–143), then on
+    2026-11-27 Mario rewrote the plugin API to a "target API" (decisions 144–155: no
+    settings concept, no generated stores, per-kind agent tools behind code mode, a
+    kind as a Chord contract). Rather than migrate p3's 19 plugins in place, the new API
+    got a new app, and each plugin was ported to it as its own Linear item. Data was
+    never migrated: "until Monday 2026-11-30 stored data may be wiped" (decision 144),
+    and p3's renames each started from fresh data.
+  - **What p3 settled that p4 keeps:** one Pi per person; a server and a worker
+    process per session; a base with only what must exist before plugins load;
+    plugins trusted, an agent with a shell as strong as the machine's user; sign-in
+    without Radius; Node 26.3.1 or newer.
+  - **The dates didn't hold.** "Dec 1 Pi Roam, Dec 18 Org Devices, February hosted"
+    (2026-11-13): on 1 December p3 was frozen and p4 a day old, and neither is
+    published.
+- **p4**, p3's replacement (`apps/p4/` on `main`, read at `105d49e20`, 2026-12-06; 1,389
+  commits since 2026-11-30, 1,334 of them Mario's; read through its docs):
+  - **The same aim and shape as p3:** "One Pi per person: a server on your machine with
+    a worker per session, and the command `p4` that runs it, built on Chord and
+    Durable, to the target API". Data in `~/.pi/p4/<name>`, sessions without a folder
+    in `~/p4-work`, the server on port 8799, the `p4` command over a private socket
+    (the OS user is the trust boundary). Runs on POSIX only for now. Node 26.3.1 or
+    newer, on pi 1.8.0; `pi-codemode`, `pi-images` and `pi-telemetry` among its
+    dependencies. Nothing on npm. A macOS and a Windows app (`apps/p4-mac`,
+    `apps/p4-windows`) bundle it, with a Node of their own.
+  - **Everything is a thing.** A kind declares state, methods and ticks as one Chord
+    contract; workspaces (a Pi, the coding app, a project, a session) hold things and
+    people; a tick given to a party (a person, a group, the agents, one session's agent)
+    decides what they may do. The session's agent is itself a thing on the server; the
+    transcript stays on the worker.
+  - **Agent behaviour is a harness part per kind** (`thingHarness(self, Kind, part)`):
+    tools, prompt sections, Durable hooks and tasks, an `env` for machine kinds,
+    `providers` for model provider kinds. Behind it are Durable's own pieces
+    (`defineExtension`, `section`, `hook`, `defineTool`), so pier's layer extensions
+    are the right raw material, but each would need wrapping as a kind.
+  - **Code mode is the default.** The harness installs Durable's code mode first, with
+    every kind's tools deferred behind it (the model finds them with `searchTools` and
+    calls them from scripts); only read, write, edit, bash and subagent are `direct`.
+  - **Model providers are things implementing `ModelProviderV1`**, one kind per pi-ai
+    built-in provider. A plugin adds its own kind with request code
+    (`ModelProviderCode`, in `/v1/worker`), model definitions (`ModelDefinitions`) and,
+    if it signs in, a credential flow. The test faux provider
+    (`src/api/v1/faux-model-provider/`, 170 lines) is a complete example of the shape
+    pi-claude-code would take. Claude Code isn't mentioned anywhere.
+  - **Built (2026-12-06):** 19 built-in plugins: the runner, control, things, sign-in,
+    the harness, sessions, the transcript, notes, the coding tools, environments (This
+    device only), providers, secrets, backup, the layout, chrome, home, host-bridge,
+    admin, and the coding app. **Not yet ported from p3:** the prompt (instructions
+    and skills, now the kinds `InstructionsKind` and `SkillsKind`, still a skill folder,
+    not AGENTS.md), terminals, files, subagents, the canvas and checklist. **Still
+    open:** an SSH machine's worker part (`target-api.md` §25 item 4), export and
+    import, pluggable vaults. No terminal client: p4's hosts are the server, the
+    workers and the web page, and neither its docs nor its code mention one (p3's
+    slice 27 brief was never built). Its interfaces are the page and the desktop apps.
+  - **Its rules of work** (`docs/process.md`): "Complete and solid, never 'for later':
+    no stubs, no TODOs"; Chord's primitives, never hand-made ones; every stored change
+    a version bump with a migration and a test that opens the old store; each item
+    reviewed by two fresh agents (design, correctness) and then by people; the frozen
+    layers (the API, Chord, Durable, the base, the things layer) change only with
+    Mario's yes.
+  - **Its data cutover:** p4's tables changed in place until its first deploy ("p3-base
+    switching from p3 to p4"); since the plugin renames of 2026-12-05 and 12-06, every
+    change bumps a version. That is p4's first sign of stability: data it writes now
+    is meant to be kept.
+  - **Sign-in** is a registry of providers (`SignInProviders`) and an owner link;
+    home's "About Radius" card is copy only, with no action. Radius is still the
+    planned way to reach a Pi from elsewhere, and `pi-env agent` (1.8.0) makes a
+    machine a Radius relay host.
 - **Radius**, Earendil's hosted service: a paid model gateway, web search, shared
   artifacts and an MCP server, closed source (radius.earendil.com/docs, 2026-11-13).
-  In p2 and p3 it's also the relay for remote access, the planned home of backups, one
-  of the sign-ins, and a one-click cloud machine. pier's equivalents are the tailnet
+  In p2, p3 and p4 it's also the relay for remote access, the planned home of backups,
+  one of the sign-ins, and a one-click cloud machine. pier's equivalents are the tailnet
   and backing up a SQLite file.
-- **Next look:** early December, against the 1 December date (`docs/vision.md`).
+- **Next look:** at the next pi release, or when p4 publishes one. What pier should
+  take from p4, and the steps to stay aligned with it, are proposals in
+  `todos/p4.md`, for Will to decide.
 
 ## Prior art
 

@@ -35,7 +35,7 @@ with three aims:
   cd "$KEEP/upstream"
   git clone -q --depth 1 --branch v<old> https://github.com/earendil-works/pi pi-<old>
   git clone -q --depth 1 --branch v<new> https://github.com/earendil-works/pi pi-<new>
-  git clone -q https://github.com/earendil-works/pi pi-main            # for p3
+  git clone -q https://github.com/earendil-works/pi pi-main            # for p4
   git clone -q https://github.com/earendil-works/pi-claude-code pcc
   ```
 
@@ -114,22 +114,30 @@ commit messages, `docs/upstream.md`, and the report at the end.
   of it didn't change: pier's listener runs first, so it hides any fix.
 - **pi-claude-code's commits** since the pinned one (`git -C pcc log --oneline <pin>..`)
   and its `ARCHITECTURE.md`. It isn't released; it's a commit pinned as a tarball.
-- **p3**, on `main`. The last read's commit is in `docs/upstream.md`. p3 moves fast
-  (478 commits in the six days to 2026-11-29), so read its docs, not its log:
+- **Earendil's app**, on `main`: p4 since 2026-11-30 (p3 was removed on 2026-12-04).
+  The last read's commit is in `docs/upstream.md`. First check which apps exist: an
+  app can be replaced by another between two reads, as p3 was. p4 moves faster than p3
+  did (1,389 commits in its first six days), so read its docs, not its log:
 
   ```bash
   cd pi-main
-  git log --oneline <last read>..HEAD -- apps/p3 | wc -l
-  git diff --stat <last read>..HEAD -- apps/p3/docs
-  git diff <last read>..HEAD -- apps/p3/docs/decisions.md apps/p3/docs/README.md
-  git ls-tree --name-only <last read> apps/p3/plugins; ls apps/p3/plugins
-  grep -A2 '"engines"' apps/p3/package.json
+  ls apps; git log --format='%h %ci %s' --diff-filter=D <last read>..HEAD -- 'apps/*/package.json'
+  git log --oneline <last read>..HEAD -- apps/p4 | wc -l
+  git diff --stat <last read>..HEAD -- apps/p4/docs
+  git diff <last read>..HEAD -- apps/p4/docs/README.md apps/p4/docs/process.md
+  git ls-tree --name-only <last read> apps/p4/plugins; ls apps/p4/plugins
+  grep -A2 '"engines"' apps/p4/package.json
   ```
 
-  Then the slice briefs pier tracks (3 transcript, 7 models, 8 environments, 9 prompt,
-  27 terminal), if they changed, and the plugins that build what pier does: a brief can
-  stay unchanged while a plugin builds it otherwise (skills, 2026-11-29). Look for what
-  changes pier's course, and for what pier should follow now, such as p3's Node.
+  `things-decisions.md` is numbered, newest last: read the items added since the last
+  read. `target-api.md` is 119k tokens; read by section (§25, open points; §26, what
+  changed; §27, the order), never whole. Then the plugins that build what pier does:
+  the harness, providers, environments, the prompt (instructions and skills), the
+  transcript and the coding tools. A doc can stay unchanged while a plugin builds it
+  otherwise (p3's skills, 2026-11-29). Look for what changes pier's course, and for what
+  pier should follow now, such as p4's Node. Commit messages carry the reasons the docs
+  leave out; the removal of p3 said only "p4 replaces it", and its why was in the
+  decisions.
 - **The other dependencies**: `npm outdated`, then each one's release notes (`curl -s
   https://api.github.com/repos/<owner>/<repo>/releases?per_page=3`). And the toolchain:
   Node's release lines (`https://nodejs.org/dist/index.json`; note a security release
@@ -168,7 +176,7 @@ commit messages, `docs/upstream.md`, and the report at the end.
     absence by reading what it records.
 - **Update the dependencies with it**: Node, the dev dependencies, the other runtime
   ones. Read their release notes for breaking changes and security fixes. Node follows
-  p3's minimum. When Node's major changes, it changes in `devenv.nix`
+  p4's minimum. When Node's major changes, it changes in `devenv.nix`
   (`pkgs.nodejs_<n>`), `package.json`'s `engines`, `@types/node` and `AGENTS.md`.
 - **devenv**: try `devenv update`, then `devenv shell -- node --version`. If the
   shell fails to build, `git checkout devenv.lock` and update inputs one at a time

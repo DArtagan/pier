@@ -12,8 +12,8 @@ Claude is reached through Claude Code, with Earendil's pi-claude-code provider. 
 
 **Read `docs/vision.md` and `docs/principles.md` first.** The vision says what pier is
 for; all work happens within the principles: keep pier thin, build so it carries over
-to Earendil's p3, stay upstream-first and current, keep it local and minimal, back
-claims with evidence, and leave direction to Will. Code that carries over goes in
+to Earendil's p4 (p3 until 2026-12-04), stay upstream-first and current, keep it local
+and minimal, back claims with evidence, and leave direction to Will. Code that carries over goes in
 `src/layer/`, which must never import `src/host/` (`test/layer.test.ts`).
 
 **Change files with the edit tool**, not `sed`, `python` or other scripts: an edit
@@ -56,11 +56,12 @@ shows exactly what changed, and fails loudly when its text doesn't match.
   packages from its own lockfile (see README, "Versions"). Breaking changes land in
   minor releases (1.5.0 had about two dozen), and in patch releases too (1.6.1 had
   seven in Durable). Bump them together, by
-  `docs/updating.md`: changelogs, pier's workarounds, p3, then the tests and the gate.
+  `docs/updating.md`: changelogs, pier's workarounds, p4, then the tests and the gate.
 - **Read the source from a clone, not npm.** The npm packages ship `dist/` only.
   `git clone --depth 1 --branch v<version> https://github.com/earendil-works/pi` into
   a directory of its own has every package's `src/`, Durable's `docs/spec.md` and
-  runnable `test/examples/`, and Earendil's own apps (`apps/p2`, `apps/p3/docs`). Durable's
+  runnable `test/examples/`, and Earendil's own apps (`apps/p2`, `apps/p4/docs`; p3 was
+  removed on 2026-12-04, and is in git history at `203feefb9`). Durable's
   README is the best overview; `docs/spec.md` is normative.
 - **IDs are branded numbers**, not strings (`ConversationId`, `SubmissionId`, `EntryId`).
 - **An invocation's `AbortSignal` aborts when the invocation ends**, normally too
