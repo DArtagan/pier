@@ -114,7 +114,7 @@ refuses to start with a model it can't run, or a thinking level that isn't pi's.
 
 ## Layout
 
-- `src/layer/` is what carries over to p4 (`docs/vision.md`), and never imports the
+- `src/layer/` is what carries over to Earendil's app (`docs/vision.md`), and never imports the
   host:
   - `claude-code.ts` loads Earendil's
     [pi-claude-code](https://github.com/earendil-works/pi-claude-code), the provider that
@@ -122,7 +122,7 @@ refuses to start with a model it can't run, or a thinking level that isn't pi's.
   - `prompt.ts` builds the system prompt from AGENTS.md files, found the way pi finds
     them;
   - `skills.ts` lists the skills the model is offered (below).
-- `src/host/` is what's thrown away when p4 takes over: `daemon.ts` runs the Harness and
+- `src/host/` is what's thrown away when Earendil's app takes over: `daemon.ts` runs the Harness and
   serves it on the socket, `protocol.ts` is what goes over it (the daemon checks each
   request against its schemas), `client.ts` and `tui.ts` are the client (`commands.ts`
   its slash commands and their menus), and `cli.ts` is `pier` (`defaults.ts` the model
@@ -146,7 +146,7 @@ refuses to start with a model it can't run, or a thinking level that isn't pi's.
 - `todos/` holds specs for work not yet done, each with the evidence it rests on beside
   it (`<name>.evidence.md`); `todos/README.md` says how they're written.
 - `docs/` describes pier as it is now; `docs/README.md` lists what's there:
-  - `docs/vision.md` says what pier is for, and how it changes as p4 does.
+  - `docs/vision.md` says what pier is for, and how it changes as Earendil's app does.
   - `docs/principles.md` holds the principles all work on pier keeps to.
   - `docs/releasing.md` says how release-please makes versions.
   - `docs/updating.md` says how to move pier to a new pi release, and its dependencies

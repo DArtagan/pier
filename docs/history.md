@@ -62,7 +62,14 @@ In order, verbatim. Later ones that replace earlier ones say so.
   *"For my own muscle-memory, can we make `/exit` and alias for `/quit`?"* `/exit`
   leaves, as `/quit` does.
 - **p3 is replaced by p4** (2026-12-06). Earendil removed p3 on 2026-12-04 and
-  carried its base into p4, with a new plugin API (`docs/upstream.md`). Will asked
+  carried its base into p4, with a new plugin API (`docs/upstream.md`). That was also
+  the early-December check `docs/vision.md` had planned, against Earendil's "Dec 1 Pi
+  Roam, Dec 18 Org Devices …, February hosted" (2026-11-13): on 1 December p3 was
+  frozen, and p4 a day old; none of the vision's triggers had happened. Since then the
+  vision is written in the present tense, of "Earendil's app" rather than p3 or p4,
+  and its triggers are checked at each pi update, not on a date (Will: *"please
+  rewrite `vision.md` so that it stays present tense. We don't need to reference the
+  p3/p4 girations, unless the point is the gyrating."*). Will asked
   what p3's end teaches and what to take from p4 (in a spec since deleted: `git log
   --diff-filter=D -- todos/p4.md`), and answered Claude's proposals, each now in
   `docs/principles.md`, section 2 or 6:
