@@ -8,8 +8,12 @@ versions pier runs; an update replaces what changed (`docs/updating.md`).
 ## Pi Durable, as pier uses it
 
 Read from Durable 1.6.0's source and changelogs (a clone at `v1.6.0`), 2026-11-23, and
-again at `v1.7.0`, 2026-11-29. 1.6.1 tagged Durable's unions with `kind` and split the
-transaction form of `submit()` into `admit()`; 1.7.0's changes are internal.
+again at `v1.7.0`, 2026-11-29, and `v1.8.0`, 2026-12-06. 1.6.1 tagged Durable's unions
+with `kind` and split the transaction form of `submit()` into `admit()`; 1.7.0's changes
+are internal. 1.8.0 stores indexed strings as plain text (SQLite schema 3, below), adds a
+required `flushDir` to `FileSystem` (pier implements none), refuses task kinds,
+document kinds and keys with a lone surrogate or NUL, and adds a second image
+processor (`@earendil-works/pi-durable/images/pi-images`).
 
 - **A library, not an app.** A harness: storage, tasks, conversations, extensions,
   compaction. The coding agent (`pi`) doesn't use it, and pi 1.2.0 removed the
@@ -17,11 +21,14 @@ transaction form of `submit()` into `admit()`; 1.7.0's changes are internal.
   without notice between releases."
 - **Going back to an older Durable.** Three versions guard a store, each refusing
   what's newer than its code:
-  - SQLite's schema (`durable_schema`, 2 from 1.5.2 to 1.7.0): an older Durable won't
-    open the store at all.
+  - SQLite's schema (`durable_schema`, 2 from 1.5.2 to 1.7.0, 3 from 1.8.0): an older
+    Durable won't open the store at all. 1.8.0 migrates a store to 3 when it first opens
+    it, and pier at 1.7.0 then refuses it: "SQLite schema version 3 is newer than
+    supported version 2" (tried 2026-12-06, on a copy). Going back from 1.8.0 needs the
+    backup from before the update.
   - A document's version (`pi.live` 3, `pi.agent` 1, …; pier's own are 1): reading a
     newer one throws.
-  - A task's version (`pi.tool` 4 and `pi.generation` 3 from 1.6.0 to 1.7.0, 3 and 2 in
+  - A task's version (`pi.tool` 4 and `pi.generation` 3 from 1.6.0 to 1.8.0, 3 and 2 in
     1.5.2): an older Harness leaves a newer task `blocked`, `task_too_old`.
 
   Going from 1.6.0 back to 1.5.2 meets only the last (tried 2026-11-24, on a copy).

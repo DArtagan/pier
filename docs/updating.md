@@ -196,7 +196,7 @@ In order, cheapest first; stop and fix at the first failure.
    ```bash
    node experiments/wire/sample.ts > "$RUN/wire-new.txt"
    (cd ~/repositories/pier && node experiments/wire/sample.ts) > "$RUN/wire-main.txt"
-   strip() { sed -E 's/[0-9]{10,}//g; s/:[a-z0-9]{8,}"/"/g' "$1"; }
+   strip() { sed -E 's/[0-9]{10,}//g; s/:[a-z0-9]{8,}"/"/g; s/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/<uuid>/g' "$1"; }
    diff <(strip "$RUN/wire-main.txt") <(strip "$RUN/wire-new.txt")
    ```
 
@@ -220,11 +220,24 @@ In order, cheapest first; stop and fix at the first failure.
    PIER_SOCKET="$COPY/run/pier.sock" node src/host/cli.ts list --all
    ```
 
-   Every conversation should list, and the daemon's log show no reports. Then stop it,
-   and delete the copy. `PI_CLAUDE_CODE_COMMAND=false` keeps the copy off real Claude:
-   the daemon resumes every run the copy caught mid-way, and an update done in pier
-   itself is one (tried 2026-11-29: the run's generation failed at once, "Claude Code
-   status check failed", and its bash call was interrupted, in the copy only).
+   Every conversation should list, and the daemon's log show no reports. Then stop it.
+   `PI_CLAUDE_CODE_COMMAND=false` keeps the copy off real Claude: the daemon resumes
+   every run the copy caught mid-way, and an update done in pier itself is one (tried
+   2026-11-29: the run's generation failed at once, "Claude Code status check failed",
+   and its bash call was interrupted, in the copy only).
+
+   Read the copy's `durable_schema` before the new pier opens it and after. A release
+   that raises it (1.8.0 took it from 2 to 3) leaves a store the old pier refuses: start
+   the old pier on the migrated copy too (`cd ~/repositories/pier`, the same daemon
+   command), expect the refusal, and say in the pull request that going back needs the
+   backup. Then delete the copy.
+
+   ```bash
+   schema() { node -e 'const { DatabaseSync } = require("node:sqlite");
+     console.log(new DatabaseSync(process.argv[1], { readOnly: true })
+       .prepare("select version from durable_schema").get().version)' "$1"; }
+   schema "$COPY/state/pier.sqlite"
+   ```
 4. **The gate**, `npm run gate`, in the devenv shell: required for a pi bump, a
    provider bump, or a Node bump (`docs/principles.md`, section 5). About fifteen
    minutes, on Will's subscription. It runs on its own state directory and agent dir,

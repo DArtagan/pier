@@ -88,6 +88,10 @@ existed.
   checks. The prompt cache as on 1.6.0: 95–98% on a second turn, 96% on a first turn in
   a new process, 97% after 6 minutes idle. The first update done by
   `docs/updating.md`; what it taught is in that doc.
+- **2026-12-06, pi 1.8.0 on Node 26.12.1: 38/38** (Claude Code 2.1.332), the same
+  checks. The cache 95–98% on a second turn, 97% on a first turn in a new process, 97%
+  after 6 minutes idle. 1.8.0 migrates the store to SQLite schema 3, which pier at 1.7.0
+  refuses, so it's the first update that can't be rolled back without a backup.
 
 **The prompt cache**, measured on 2026-11-13 with a 6-minute idle between two turns:
 
