@@ -42,10 +42,13 @@ export const FOLLOW_UP = "app.message.followUp";
 /** pi's binding for suspending to the shell, as job control does. */
 export const SUSPEND = "app.suspend";
 
+/** pi's binding for opening its sessions; pier's resume dialogue (`ResumeKeys`). */
+export const RESUME = "app.session.resume";
+
 /**
- * pi-tui's keybindings, plus pi's five the client uses, with pi's keys: Ctrl+O, Ctrl+T,
+ * pi-tui's keybindings, plus pi's six the client uses, with pi's keys: Ctrl+O, Ctrl+T,
  * Alt+Up, Alt+Enter (and Ctrl+Shift+Enter, pier's own) and Ctrl+Z (none on Windows,
- * which has no job control). pi's own app keymap
+ * which has no job control), and Ctrl+R for pi's resume, which has none in pi. pi's own app keymap
  * (`KEYBINDINGS`) isn't exported; without these, pi's components' hints ("… more lines,
  * ctrl+o to expand") name no key, and pi's editor runs no follow-up.
  */
@@ -61,6 +64,8 @@ export function installKeybindings(): void {
 				defaultKeys: process.platform === "win32" ? [] : "ctrl+z",
 				description: "Suspend to background",
 			},
+			// pi's id for opening its sessions, which has no key in pi; pier's resume dialogue.
+			[RESUME]: { defaultKeys: "ctrl+r", description: "Resume another conversation" },
 		}),
 	);
 }

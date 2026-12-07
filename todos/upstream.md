@@ -93,12 +93,18 @@ is made, and kept"; `captures/cwd/`).
 
 ### pi-tui: the editor's history and menu, without private members
 
-- **The gap.** pier reaches two private members of pi-tui's `Editor`: it clears
+- **The gap.** pier reaches three private members of pi-tui's `Editor`: it clears
   `history` when the client switches conversations (the editor can only add to it),
-  and calls `tryTriggerAutocomplete()` to open a command's argument menu.
-- **pier's workaround.** `fillHistory` in `src/host/tui.ts`, and `openArguments` in
-  `src/host/commands.ts`, both kept by Will's decision (`docs/history.md`). A pi-tui
-  release that renames either member would break them without a type error; a test in
-  `test/commands.test.ts` fails if it does (checked by renaming each).
+  calls `tryTriggerAutocomplete()` to open a command's argument menu, and sets the
+  highlighted row of `autocompleteList` so the resume dialogue opens on the previous
+  conversation (the menu picks a row only for a typed prefix,
+  `getBestAutocompleteMatchIndex`).
+- **pier's workaround.** `fillHistory` in `src/host/tui.ts`, and `openArguments` and
+  `highlightRow` in `src/host/commands.ts`, the first two kept by Will's decision
+  (`docs/history.md`), the third by `todos/navigation.md`. A pi-tui release that renames
+  any of them would break it without a type error; a test in `test/commands.test.ts`
+  fails if it does (checked by renaming each).
 - **The change.** A public `setHistory(entries)` (or `clearHistory()`) on the editor,
-  and a public way to open the menu, as typing does.
+  a public way to open the menu, as typing does, and a way to say which row it opens on
+  (an initial index with the provider's suggestions, or `setSelectedIndex` on the
+  editor).

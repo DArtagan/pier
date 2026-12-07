@@ -6,7 +6,19 @@ import { CustomEditor, getSelectListTheme, initTheme } from "@earendil-works/pi-
 import type { EntryId } from "@earendil-works/pi-durable";
 import { getKeybindings, type TUI } from "@earendil-works/pi-tui";
 import { describe, expect, it } from "vitest";
-import { asPicker, type CommandSource, commandCompletions, family } from "../src/host/commands.ts";
+import {
+	arrange,
+	asPicker,
+	type CommandSource,
+	commandCompletions,
+	type DialogueRow,
+	displayName,
+	family,
+	highlightRow,
+	highlightWhenOpen,
+	listLines,
+	ResumeKeys,
+} from "../src/host/commands.ts";
 import type { ConversationSummary, ModelSummary } from "../src/host/protocol.ts";
 import { installKeybindings } from "../src/host/tool-calls.ts";
 import { bindFollowUp, fillHistory } from "../src/host/tui.ts";
@@ -40,7 +52,7 @@ const CONVERSATIONS: ConversationSummary[] = [
 		ownMessages: 2,
 		latest: "and a third",
 	},
-	{ id: 8 as never, number: 2, cwd: "/elsewhere", title: "somewhere else", busy: true },
+	{ id: 8 as never, number: 2, cwd: "/elsewhere", title: "somewhere else", busy: true, state: "working" },
 	{ id: 7 as never, number: 1, cwd: "/work", title: "the first", busy: false },
 ];
 
@@ -55,10 +67,20 @@ const source: CommandSource = {
 	cwd: "/work",
 };
 
-const KEYS = { up: "\x1b[A", down: "\x1b[B", enter: "\r", tab: "\t", altEnter: "\x1b\r", ctrlShiftEnter: "\x1b[13;6u" };
+const KEYS = {
+	up: "\x1b[A",
+	down: "\x1b[B",
+	left: "\x1b[D",
+	enter: "\r",
+	tab: "\t",
+	escape: "\x1b",
+	ctrlR: "\x12",
+	altEnter: "\x1b\r",
+	ctrlShiftEnter: "\x1b[13;6u",
+};
 
 /** pi's editor, with pier's commands, as the client sets it up; and what it sends. */
-function editor() {
+function editor(from: CommandSource = source) {
 	initTheme();
 	installKeybindings();
 	const tui = { requestRender() {}, terminal: { rows: 40, columns: 100 } } as unknown as TUI;
@@ -68,7 +90,7 @@ function editor() {
 		getKeybindings() as ConstructorParameters<typeof CustomEditor>[2],
 		{ autocompleteMaxVisible: 10 },
 	);
-	made.setAutocompleteProvider(commandCompletions(source));
+	made.setAutocompleteProvider(commandCompletions({ ...from, highlight: highlightWhenOpen(made, () => {}) }));
 	asPicker(made);
 	const sent: string[] = [];
 	made.onSubmit = (text) => {
@@ -135,14 +157,16 @@ describe("the commands' menu", () => {
 		expect(sent).toEqual(["/model claude-code/claude-sonnet-5"]);
 	});
 
-	it("lists conversations for /resume, those here first", async () => {
+	it("lists conversations for /resume, forks in their family's row, and filters as letters follow", async () => {
 		const { editor: target, sent } = editor();
 		await type(target, "/resume ");
 		const shown = menu(target);
-		expect(shown.indexOf("#5")).toBeLessThan(shown.indexOf("#3"));
-		expect(shown.indexOf("#3")).toBeLessThan(shown.indexOf("#1"));
-		expect(shown.indexOf("#1")).toBeLessThan(shown.indexOf("#2"));
-		expect(shown).toContain("/elsewhere");
+		// #2 is working; #1, #3 and #5 are one family, led by its newest, #5.
+		expect(shown).toMatch(/● #2\s+somewhere else · \/elsewhere/u);
+		expect(shown).toMatch(/#5\s+a fresh start · current · \+2 forks/u);
+		expect(shown).not.toMatch(/#3\b/u);
+		expect(shown).not.toMatch(/#1\b/u);
+		expect(shown.indexOf("#2")).toBeLessThan(shown.indexOf("#5"));
 		await type(target, "else");
 		target.handleInput(KEYS.enter);
 		await settle();
@@ -200,6 +224,137 @@ describe("Alt+Enter", () => {
 		await settle();
 		expect(followUps).toEqual([]);
 		expect(sent).toEqual(["/new"]);
+	});
+});
+
+describe("the resume dialogue", () => {
+	const at = (number: number, more: Partial<ConversationSummary> = {}): ConversationSummary => ({
+		id: number as never,
+		number,
+		cwd: "/work",
+		title: `message of #${number}`,
+		busy: false,
+		...more,
+	});
+	// Newest first, as the daemon lists them.
+	const LISTED: ConversationSummary[] = [
+		at(9, { state: "done", name: "Filed away", done: { by: "model", reason: "PR merged" } }),
+		at(8),
+		at(7, { state: "waiting", name: "Needs an answer" }),
+		at(6, { state: "working", busy: true, parent: { number: 4 } }),
+		at(5, { state: "blocked", cwd: "/elsewhere" }),
+		at(4, { name: "Its family's name" }),
+		at(3, { state: "waiting" }),
+		at(2, { state: "done" }),
+	];
+
+	it("groups by state, waiting first and done last, each newest first, with forks in their family's row", () => {
+		const rows = arrange(LISTED);
+		expect(rows.map((row) => row.lead.number)).toEqual([7, 3, 6, 5, 8, 9, 2]);
+		// #6 leads its family, as the one working; its name is the family's.
+		expect(rows[2]?.members.map((each) => each.number)).toEqual([4, 6]);
+		expect(displayName(rows[2] as DialogueRow)).toBe("Its family's name");
+		expect(listLines(LISTED, true)).toEqual([
+			"◆ #7  Needs an answer  /work",
+			"◆ #3  message of #3  /work",
+			"● #6  Its family's name  +1 fork  /work",
+			"⚠ #5  message of #5  /elsewhere",
+			"  #8  message of #8  /work",
+			"✓ #9  Filed away  /work",
+			"✓ #2  message of #2  /work",
+		]);
+	});
+
+	function dialogue(previous?: number) {
+		const made = editor({
+			...source,
+			current: () => ({ number: 8, ...(previous === undefined ? {} : { previous }) }),
+			conversations: async () => LISTED,
+		});
+		return { ...made, keys: new ResumeKeys(made.editor) };
+	}
+
+	it("opens on the conversation shown before, so Enter goes back to it", async () => {
+		const { editor: target, sent } = dialogue(6);
+		await type(target, "/resume ");
+		expect(menu(target)).toMatch(/→ ● #6/u);
+		target.handleInput(KEYS.enter);
+		await settle();
+		expect(sent).toEqual(["/resume 6"]);
+	});
+
+	it("reaches pi-tui's private menu to highlight a row (a workaround: todos/upstream.md, pi-tui)", async () => {
+		const { editor: target } = dialogue();
+		expect(highlightRow(target, 1)).toBe(false);
+		await type(target, "/resume ");
+		// A pi-tui release that renames `autocompleteList` fails here.
+		expect(highlightRow(target, 1)).toBe(true);
+		expect(menu(target)).toMatch(/→ ◆ #3/u);
+	});
+
+	it("opens on the first row when there was none before", async () => {
+		const { editor: target } = dialogue();
+		await type(target, "/resume ");
+		expect(menu(target)).toMatch(/→ ◆ #7/u);
+	});
+
+	it("filters as you type, every word required", async () => {
+		const { editor: target, sent } = dialogue(6);
+		await type(target, "/resume filed pr");
+		const shown = menu(target);
+		expect(shown).toContain("#9");
+		expect(shown).not.toContain("#7");
+		target.handleInput(KEYS.enter);
+		await settle();
+		expect(sent).toEqual(["/resume 9"]);
+	});
+
+	it("opens with Ctrl+R over a draft, and gives the draft back on Esc, or Ctrl+R again", async () => {
+		const { editor: target, keys } = dialogue(6);
+		await type(target, "half a thought");
+		for (const close of [KEYS.escape, KEYS.ctrlR]) {
+			target.handleInput(KEYS.ctrlR);
+			// biome-ignore lint/performance/noAwaitInLoops: keys are pressed one after another
+			await settle();
+			expect(keys.open).toBe(true);
+			expect(menu(target)).toMatch(/→ ● #6/u);
+			target.handleInput(close);
+			await settle();
+			expect(keys.open).toBe(false);
+			expect(target.getText()).toBe("half a thought");
+			expect(target.isShowingAutocomplete()).toBe(false);
+		}
+	});
+
+	it("keeps the draft with the pane on a pick", async () => {
+		const { editor: target, sent, keys } = dialogue(6);
+		await type(target, "half a thought");
+		target.handleInput(KEYS.ctrlR);
+		await settle();
+		target.handleInput(KEYS.enter);
+		await settle();
+		expect(sent).toEqual(["/resume 6"]);
+		expect(keys.open).toBe(false);
+		expect(target.getText()).toBe("half a thought");
+	});
+
+	it("opens with ← on an empty editor, and ← moves the cursor in a draft", async () => {
+		const { editor: target, sent, keys } = dialogue(6);
+		await type(target, "ab");
+		target.handleInput(KEYS.left);
+		await settle();
+		expect(keys.open).toBe(false);
+		await type(target, "X");
+		expect(target.getText()).toBe("aXb");
+
+		target.setText("");
+		target.handleInput(KEYS.left);
+		await settle();
+		expect(keys.open).toBe(true);
+		target.handleInput(KEYS.enter);
+		await settle();
+		expect(sent).toEqual(["/resume 6"]);
+		expect(target.getText()).toBe("");
 	});
 });
 

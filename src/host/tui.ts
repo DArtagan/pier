@@ -39,9 +39,11 @@ import {
 	TuiMainScreen,
 	VStack,
 } from "@earendil-works/pi-tui";
+import { ConversationDone, ConversationName, type ConversationState } from "../layer/conversation.ts";
+import { BELL, Focus, followFocus, paneTitle, readToSend, ringsFor, shownState, tellTmux } from "./attention.ts";
 import { AttachedConversation, connectWhenUp, DaemonError, PierClient } from "./client.ts";
 import { color, editorBorder } from "./colors.ts";
-import { asPicker, commandCompletions, openArguments } from "./commands.ts";
+import { asPicker, commandCompletions, highlightWhenOpen, openArguments, ResumeKeys } from "./commands.ts";
 import { Footer, footerState } from "./footer.ts";
 import { type AttachTarget, type BlockedTask, DAEMON_CLOSING, type ModelSummary } from "./protocol.ts";
 import { type Run, runEndingAt, runLine } from "./run-line.ts";
@@ -68,6 +70,9 @@ const HELP = [
 	"Esc stops the run. Alt+Up takes queued messages back into the editor. Ctrl+C clears the editor.",
 	"Ctrl+O expands tools' output and summaries; Ctrl+T shows or hides thinking.",
 	"/ lists the commands; /model, /thinking, /resume, /fork and /tree open a menu to pick from (↑↓, Enter).",
+	"Ctrl+R, or ← on an empty editor, opens /resume on the conversation shown before: Enter goes back, typing filters.",
+	"  Esc (or Ctrl+R again) closes it, and gives back what was typed. ◆ waiting for you, ● working, ⚠ blocked, ✓ done.",
+	"/done files the conversation away until a message is sent in it; /name <name> names it (/name alone lets Claude).",
 	"/new  /earlier  /compact [instructions]",
 	"/quit (or /exit), or Ctrl+C on an empty editor, leaves; a run goes on without you, and Esc is what stops it.",
 	"Ctrl+Z suspends pier to the shell, as job control does; `fg` brings it back. A run goes on meanwhile.",
@@ -126,6 +131,9 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	const markdownTheme = getMarkdownTheme();
 
 	const terminal = new ProcessTerminal();
+	// Whether the pane has focus: what's shown there is read only while it does.
+	const focus = new Focus();
+	followFocus(terminal, focus, { askForThem: options.mode !== "fullscreen" });
 	// pi's `showHardwareCursor` (or `PI_HARDWARE_CURSOR=1`): the terminal's own cursor in the
 	// editor rather than a drawn one, so the terminal shows it hollow, or not at all, when
 	// it isn't focused, as it does in pi. Will's is on.
@@ -150,6 +158,8 @@ export async function runTui(options: TuiOptions): Promise<number> {
 		},
 	);
 	asPicker(editor);
+	// After `asPicker`, so a pick is made before the draft comes back.
+	const resumeKeys = new ResumeKeys(editor);
 	const working = new WorkingLine(tui, editor);
 	const components = [transcript, gap, editor, footer];
 	for (const component of components) tui.addChild(component);
@@ -190,7 +200,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	// told in the transcript, not the border.
 	const stuck = () => conversation.blocked.some((task) => !task.background);
 	/** The blocked tasks the transcript has already said, so each is said once. */
-	const told = new Set<number>();
+	const toldBlocked = new Set<number>();
 	const errorText = (error: unknown) => String(error instanceof Error ? error.message : error);
 
 	/** The model's context window, asked of the daemon once per model; undefined until it answers. */
@@ -230,9 +240,60 @@ export async function runTui(options: TuiOptions): Promise<number> {
 					: { kind: busy() ? "working" : "idle" }
 				: { kind: "idle" },
 		);
-		footer.update(footerState(view, windowOf(view)), statusText(conversation.number, client.connected));
+		const state = shownState({ view, marks: conversation.marks, busy: busy(), blocked: stuck() });
+		footer.update(
+			footerState(view, windowOf(view)),
+			statusText(conversation.number, shownName(), state, client.connected),
+		);
+		tell(state);
+		markRead();
 		tui.requestRender();
 	};
+
+	/** What the conversation is called: its name, else its first message, as far as the client knows it. */
+	const shownName = (): string | undefined => {
+		const named = conversation.marks.name ?? conversation.title;
+		if (named !== undefined) return named;
+		// A new conversation's first message, once sent: its view reaches back to the start.
+		if (view === undefined || view.items.some((item) => item.kind === "earlier")) return undefined;
+		const first = userMessages()[0]?.text;
+		return first === undefined ? undefined : first.replace(/\s+/gu, " ").trim().slice(0, 80);
+	};
+	/** The state the pane's title and the bell last told, and the title. */
+	let told: { conversation: number | undefined; state: ConversationState | undefined; title: string } | undefined;
+	/** Tell the pane's title, and ring when a run ends or blocks while the pane has no focus. */
+	const tell = (state: ConversationState | undefined) => {
+		const shownTitle = paneTitle(conversation.number, shownName(), state);
+		const same = told?.conversation === conversation.number;
+		if (same && focus.focused === false && ringsFor(told?.state, state)) terminal.write(BELL);
+		if (told?.title !== shownTitle) terminal.setTitle(shownTitle);
+		told = { conversation: conversation.number, state, title: shownTitle };
+	};
+	/** The read mark last sent, so each is sent once. */
+	let sentRead: { conversation: number | undefined; answeredAt: number } | undefined;
+	/**
+	 * Mark what's shown read, as p4's transcript does: its newest answer, while the pane has
+	 * focus (or the terminal doesn't say) and, fullscreen, the transcript is at its end.
+	 */
+	const markRead = () => {
+		if (view === undefined || !client.connected || conversation.number === undefined) return;
+		const shown = readToSend({
+			view,
+			focused: focus.focused,
+			atEnd: !(tui instanceof TuiAltScreen) || tui.isFollowingOutput,
+			readAt: conversation.marks.readAt,
+			sent: sentRead?.conversation === conversation.number ? sentRead.answeredAt : undefined,
+		});
+		if (shown === undefined) return;
+		sentRead = { conversation: conversation.number, answeredAt: shown };
+		void client.request("read", { answeredAt: shown }).catch(() => {
+			// Sent again with the next view.
+			sentRead = undefined;
+		});
+	};
+	focus.onChange((focused) => {
+		if (focused) markRead();
+	});
 	// A gap opens when the daemon's window moved on without this client (a long outage, or a
 	// client too slow for it): load what's missing at once. A fill the connection cut short
 	// starts again with the view reconnecting brings.
@@ -251,8 +312,8 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	};
 	/** Say newly blocked tasks once in the transcript, with why and what to do; the border says it while it lasts. */
 	const tellBlocked = () => {
-		const fresh = conversation.blocked.filter((task) => !told.has(task.id));
-		for (const task of fresh) told.add(task.id);
+		const fresh = conversation.blocked.filter((task) => !toldBlocked.has(task.id));
+		for (const task of fresh) toldBlocked.add(task.id);
 		if (fresh.length > 0) notify(yellow(blockedNotice(fresh)));
 	};
 	conversation.subscribe((next) => {
@@ -264,13 +325,17 @@ export async function runTui(options: TuiOptions): Promise<number> {
 
 	const attach = async (target: AttachTarget) => {
 		const before = conversation.id;
+		const beforeNumber = conversation.number;
 		// Cleared only once it worked, so a failed /resume leaves the transcript as it was.
 		const { created } = await conversation.attach(target, options.cwd, options.env);
 		// Entry ids are unique across conversations, so this only frees the old one's.
 		if (conversation.id !== before) {
+			// The dialogue opens on it next, so the key then Enter goes back.
+			if (beforeNumber !== undefined) previous = beforeNumber;
+			void tellTmux(conversation.number);
 			rendered.clear();
 			style.clear();
-			told.clear();
+			toldBlocked.clear();
 			// Each conversation's transcript has its own notices; the last one's go with it.
 			notices.length = 0;
 			lastIsStatus = false;
@@ -294,6 +359,8 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	};
 	/** The conversation the next attach was forked from, for its first line. */
 	let forkedFrom: number | undefined;
+	/** The conversation this pane showed before the one it shows: the dialogue opens on it. */
+	let previous: number | undefined;
 
 	const submit = async (text: string, whenBusy: "steer" | "followUp") => {
 		if (!client.connected) {
@@ -381,6 +448,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			...(agent?.model === undefined ? {} : { model: agent.model }),
 			...(agent?.thinkingLevel === undefined ? {} : { thinkingLevel: agent.thinkingLevel }),
 			...(conversation.number === undefined ? {} : { number: conversation.number }),
+			...(previous === undefined ? {} : { previous }),
 		};
 	};
 	/** The user messages loaded, oldest first, for /fork. */
@@ -399,6 +467,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			conversations: async () => (await client.request("list", { limit: 200 })).conversations,
 			userMessages,
 			cwd: options.cwd,
+			highlight: highlightWhenOpen(editor, () => tui.requestRender()),
 		}),
 	);
 
@@ -412,6 +481,22 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			case "new":
 				await attach({ kind: "new" });
 				return;
+			case "done": {
+				const { marked } = await client.request("done", {});
+				status(
+					marked ? "done: filed away until a message is sent in it" : "nothing to mark done: nothing was sent yet",
+				);
+				return;
+			}
+			case "name": {
+				const named = await client.request("name", argument === "" ? {} : { name: argument });
+				status(
+					named.name === undefined
+						? "your name for it is cleared: Claude may name it"
+						: `named “${named.name}”; Claude won't rename it`,
+				);
+				return;
+			}
 			case "resume":
 			case "tree": {
 				if (argument === "") return pick(name);
@@ -535,12 +620,14 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			suspendTui(tui);
 			return { consume: true };
 		}
-		if (matchesKey(data, "escape") && (busy() || stuck())) {
+		// In the dialogue Ctrl+R or ← opened, Esc closes it and gives the draft back, rather than stopping the run.
+		if (matchesKey(data, "escape") && (busy() || stuck()) && !resumeKeys.open) {
 			void client.request("abort", {}).catch(() => {});
 			return { consume: true };
 		}
 		if (matchesKey(data, "ctrl+c") || matchesKey(data, "ctrl+d")) {
-			if (editor.getText() === "") leaving?.(0);
+			if (resumeKeys.open) resumeKeys.close();
+			else if (editor.getText() === "") leaving?.(0);
 			else {
 				editor.setText("");
 				tui.requestRender();
@@ -570,6 +657,8 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	}
 	const code = await done;
 	left.abort();
+	// The window goes back to tmux's own name once the shell's prompt redraws it.
+	await tellTmux(undefined);
 	// Stops the clocks of calls still running, and the spinner, which would keep the process alive.
 	style.clear();
 	working.update(false);
@@ -895,6 +984,8 @@ function renderEntry(entry: EntryRecord, style: TranscriptStyle, context: number
 		return withSpace(new UserMessageComponent(text, style.markdown));
 	}
 	if (message.role === "assistant") return renderResponse(message, style, true);
+	// Its call drew it already, as one line.
+	if (MARKING_TOOLS.has(message.toolName)) return new Container();
 	// A tool result settles its call's component, which draws it. One whose call isn't
 	// loaded (`/earlier` brought the result's page, not the response's) draws itself until it is.
 	if (tools.result(message)) return new Container();
@@ -941,6 +1032,10 @@ function renderResponse(message: AssistantMessage, style: TranscriptStyle, store
 	container.addChild(stored ? style.response(message) : style.streaming(message));
 	for (const part of message.content) {
 		if (part.type !== "toolCall") continue;
+		if (MARKING_TOOLS.has(part.name)) {
+			if (stored) container.addChild(new Text(color("dim", markingLine(part.name, part.arguments)), 1, 1));
+			continue;
+		}
 		const component = tools.call(part, stored);
 		if (component !== undefined) container.addChild(component);
 		if (stored && (message.stopReason === "error" || message.stopReason === "aborted")) {
@@ -949,6 +1044,17 @@ function renderResponse(message: AssistantMessage, style: TranscriptStyle, store
 	}
 	return container;
 }
+
+/** The model's tools that mark the conversation: one dim line each, not a tool's block. */
+const MARKING_TOOLS = new Set([ConversationDone.name, ConversationName.name]);
+
+/** A marking tool's line: `✓ done: PR #23 merged`, `✎ named: Environment contract for pier`. */
+export function markingLine(tool: string, args: Record<string, unknown>): string {
+	if (tool === ConversationDone.name) return `✓ done: ${oneLineOf(args.reason)}`;
+	return `✎ named: ${oneLineOf(args.name)}`;
+}
+
+const oneLineOf = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/gu, " ").trim() : "");
 
 /** `component`, then its run's line, dim, as cachemire draws its own: `◍ run: 3 turns · 3s · …`. */
 function withRunLine(component: Component, run: Run): Component {
@@ -986,7 +1092,7 @@ function renderLive(live: LiveState, inbox: InboxState | undefined, style: Trans
 	}
 	for (const slot of live.tools ?? []) {
 		// Its call's component shows it, under the response that made the call.
-		if (slot.status === "done" || tools.has(slot.callId)) continue;
+		if (slot.status === "done" || tools.has(slot.callId) || MARKING_TOOLS.has(slot.name)) continue;
 		const tail = (slot.output ?? "").trimEnd().split("\n").slice(-6).join("\n");
 		components.push(
 			new Text(
@@ -1058,12 +1164,23 @@ export function blockedNotice(tasks: readonly BlockedTask[]): string {
 	return `${lines.join("\n")}\n${out}`;
 }
 
-/** The footer's first words: what the client is doing, and which conversation. */
-function statusText(number: number | undefined, connected: boolean): string {
-	// A run going shows as pi's working line in the editor's border, not here.
-	const conversation = `#${number ?? "?"}`;
+/** The footer's first words: which conversation, its name and state, and whether the daemon is there. */
+export function statusText(
+	number: number | undefined,
+	name: string | undefined,
+	state: ConversationState | undefined,
+	connected: boolean,
+): string {
+	// A run going shows as pi's working line in the editor's border too; working isn't marked twice.
+	const conversation = paneTitle(
+		number,
+		name === undefined ? undefined : truncateName(name),
+		state === "working" ? undefined : state,
+	);
 	return connected ? conversation : `${yellow("reconnecting…")} · ${conversation}`;
 }
+
+const truncateName = (name: string) => (name.length > 50 ? `${name.slice(0, 49)}…` : name);
 
 function textParts(content: readonly { type: string; text?: string }[] | string): string {
 	if (typeof content === "string") return content;

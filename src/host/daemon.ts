@@ -21,6 +21,7 @@ import {
 	type ConversationId,
 	type ConversationInit,
 	type ConversationWatch,
+	type Cursor,
 	createRegistry,
 	defineDoc,
 	type EntryId,
@@ -37,6 +38,16 @@ import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { CodingTools } from "@earendil-works/pi-durable/tools";
 import { type RawData, type WebSocket, WebSocketServer } from "ws";
 import { ConversationDirectories } from "../layer/claude-code.ts";
+import {
+	answeredAt,
+	type ConversationMarks,
+	ConversationMarksDoc,
+	ConversationTools,
+	cleanName,
+	markDone,
+	standingDone,
+	stateOf,
+} from "../layer/conversation.ts";
 import { createPrompt } from "../layer/prompt.ts";
 import { createSkills } from "../layer/skills.ts";
 import {
@@ -140,6 +151,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	registry.install(CodingTools);
 	// pi-claude-code runs Claude Code in the directory this records for each conversation.
 	registry.install(ConversationDirectories);
+	// A conversation's name and done mark, which the model sets too, and its read mark.
+	registry.install(ConversationTools);
 	for (const extension of options.extensions ?? [createPrompt(), createSkills()]) registry.install(extension);
 
 	const harness = await Harness.open(
@@ -173,12 +186,18 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		log(`releasing provider resources of conversation ${conversationId}`);
 		cleanupSessionResources(provider.sessionId);
 	};
+	const marks = new MarksFeed();
 	const runs = harness.observeCommits({
 		advance: (publication) => {
 			for (const change of publication.changes) {
-				if (change.type !== "document" || change.record.kind !== LiveDoc.definition.kind) continue;
+				if (change.type !== "document") continue;
 				const conversationId = change.conversationId;
 				if (conversationId === undefined) continue;
+				if (change.record.kind === ConversationMarksDoc.definition.kind && change.kind === "change") {
+					marks.changed(conversationId, change.value as ConversationMarks);
+					continue;
+				}
+				if (change.record.kind !== LiveDoc.definition.kind) continue;
 				const running = change.kind === "change" && (change.value as LiveState).run !== undefined;
 				clearTimeout(releases.get(conversationId));
 				releases.delete(conversationId);
@@ -201,7 +220,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	});
 	harness.resume();
 
-	const conversations = new ConversationAccess(harness, options, blocked);
+	const conversations = new ConversationAccess(harness, options, blocked, marks);
 	await conversations.numberAll();
 	const connections = new Set<Connection>();
 	const server = createServer((_request, response) => {
@@ -330,18 +349,89 @@ class BlockedTasks {
 	}
 }
 
+/** Each change to a conversation's marks (`ConversationMarksDoc`), for the clients attached to it. */
+class MarksFeed {
+	readonly #listeners = new Set<(conversation: ConversationId, marks: ConversationMarks) => void>();
+
+	subscribe(listener: (conversation: ConversationId, marks: ConversationMarks) => void): () => void {
+		this.#listeners.add(listener);
+		return () => this.#listeners.delete(listener);
+	}
+
+	changed(conversation: ConversationId, marks: ConversationMarks): void {
+		for (const listener of this.#listeners) listener(conversation, marks);
+	}
+}
+
 /** Finding, opening and listing conversations. */
 class ConversationAccess {
 	readonly harness: Harness;
 	readonly blocked: BlockedTasks;
+	readonly marks: MarksFeed;
 	readonly #options: DaemonOptions;
 	/** How many clients hold each conversation: from `open` until they `let go` of it. */
 	readonly #held = new Map<ConversationId, number>();
 
-	constructor(harness: Harness, options: DaemonOptions, blocked: BlockedTasks) {
+	constructor(harness: Harness, options: DaemonOptions, blocked: BlockedTasks, marks: MarksFeed) {
 		this.harness = harness;
 		this.blocked = blocked;
+		this.marks = marks;
 		this.#options = options;
+	}
+
+	/** `conversation`'s marks: its name, done mark and read mark. */
+	async marksOf(conversation: ConversationId): Promise<ConversationMarks> {
+		return (await this.harness.snapshot(ConversationMarksDoc, conversation, context)) ?? {};
+	}
+
+	/**
+	 * `marks` as a client is told them: without a done mark a message sent since undid.
+	 * The client undoes it too when it sees one sent, but its window may not reach back.
+	 */
+	async resolved(conversation: Conversation, marks: ConversationMarks): Promise<ConversationMarks> {
+		if (marks.done === undefined) return marks;
+		if (standingDone(marks, await newestUserAfter(conversation, marks.done.at)) !== undefined) return marks;
+		const { done: _done, ...rest } = marks;
+		return rest;
+	}
+
+	/** Raise `conversation`'s read mark to `answeredAt`, the newest answer a client showed; it never falls. */
+	async read(conversation: Conversation, shown: number): Promise<void> {
+		if (((await this.marksOf(conversation.id)).readAt ?? -1) >= shown) return;
+		await conversation.commit(async (tx) => {
+			const marks = await tx.doc(ConversationMarksDoc, conversation.id);
+			if ((marks.readAt ?? -1) < shown) marks.readAt = shown;
+		}, context);
+	}
+
+	/** Will marks `conversation` done, at its newest entry; false if nothing was ever sent in it. */
+	async done(conversation: Conversation): Promise<boolean> {
+		return conversation.commit((tx) => markDone(tx, conversation.id, "will"), context);
+	}
+
+	/** Will names `conversation`; with no name, he clears his, and the model may name it again. */
+	async name(conversation: Conversation, name: string | undefined): Promise<string | undefined> {
+		const cleaned = name === undefined ? "" : cleanName(name);
+		await conversation.commit(async (tx) => {
+			const marks = await tx.doc(ConversationMarksDoc, conversation.id);
+			if (cleaned !== "") {
+				marks.name = cleaned;
+				marks.nameBy = "will";
+			} else if (marks.nameBy === "will") {
+				delete marks.name;
+				delete marks.nameBy;
+			}
+		}, context);
+		return cleaned === "" ? undefined : cleaned;
+	}
+
+	/** The first user message of `conversation`, cut short: what it's called until it's named. */
+	async titleOf(conversation: Conversation): Promise<string | undefined> {
+		const first = (await conversation.entries({ order: "ascending" }, 8, undefined, context)).items.find(
+			(entry) => entry.kind === "pi.user",
+		);
+		const message = first?.model?.[0];
+		return message?.role === "user" ? oneLine(textOf(message.content)) : undefined;
 	}
 
 	get models(): Models {
@@ -601,13 +691,23 @@ class ConversationAccess {
 			if (conversation === undefined) continue;
 			// Opened and left before the first message: nothing to go back to.
 			if (include.empty !== true && (await isEmpty(this.harness, conversation))) continue;
-			const newest = (await conversation.entries({}, 1, undefined, context)).items[0];
-			const first = (await conversation.entries({ order: "ascending" }, 8, undefined, context)).items.find(
-				(entry) => entry.kind === "pi.user",
-			);
-			const message = first?.model?.[0];
-			const text = message?.role === "user" ? textOf(message.content) : undefined;
+			const recent = (await conversation.entries({}, 50, undefined, context)).items;
+			const newest = recent[0];
+			const text = await this.titleOf(conversation);
 			const live = await this.harness.snapshot(LiveDoc, record.id, context);
+			const marks = await this.marksOf(record.id);
+			const done =
+				marks.done === undefined ? undefined : standingDone(marks, await newestUserAfter(conversation, marks.done.at));
+			const busy = live?.run !== undefined;
+			// A blocked background task doesn't hold the conversation, so it isn't stuck.
+			const blocked = this.blocked.of(record.id).some((task) => !task.background);
+			const state = stateOf({
+				blocked,
+				working: busy,
+				answeredAt: answeredAt(recent),
+				readAt: marks.readAt,
+				done: done !== undefined,
+			});
 			// pier's record of the fork first: Durable has none for a fork from before the first message.
 			const fork = await this.harness.snapshot(ForkDoc, record.id, context);
 			const from = fork?.from ?? record.parent?.conversationId;
@@ -626,10 +726,14 @@ class ConversationAccess {
 				...(newestText === undefined ? {} : { latest: oneLine(newestText.text), active: newestText.timestamp }),
 				...(own === undefined ? {} : { ownMessages: own.count }),
 				...(agent?.cwd === undefined ? {} : { cwd: agent.cwd }),
-				...(text === undefined ? {} : { title: text.replace(/\s+/gu, " ").slice(0, 80) }),
-				busy: live?.run !== undefined,
-				// A blocked background task doesn't hold the conversation, so it isn't stuck.
-				...(this.blocked.of(record.id).some((task) => !task.background) ? { blocked: true } : {}),
+				...(text === undefined ? {} : { title: text }),
+				...(marks.name === undefined ? {} : { name: marks.name }),
+				busy,
+				...(blocked ? { blocked: true } : {}),
+				...(state === undefined ? {} : { state }),
+				...(done === undefined
+					? {}
+					: { done: { by: done.by, ...(done.reason === undefined ? {} : { reason: done.reason }) } }),
 				activity: Number(newest?.id ?? record.id),
 			});
 		}
@@ -647,7 +751,7 @@ function assign(numbers: { last: number; conversations: Record<string, number> }
 
 /** One client connection, attached to at most one conversation at a time. */
 class Connection {
-	#attached: { conversation: Conversation; watch: ConversationWatch; unfollowBlocked: () => void } | undefined;
+	#attached: { conversation: Conversation; watch: ConversationWatch; unfollow: () => void } | undefined;
 	readonly #socket: WebSocket;
 	readonly #conversations: ConversationAccess;
 	readonly #log: (message: string) => void;
@@ -722,6 +826,15 @@ class Connection {
 				return { models: await this.#conversations.availableModels() };
 			case "fork":
 				return { number: await this.#conversations.fork(this.#conversation(), request.params.before) };
+			case "read":
+				await this.#conversations.read(this.#conversation(), request.params.answeredAt);
+				return {};
+			case "done":
+				return { marked: await this.#conversations.done(this.#conversation()) };
+			case "name": {
+				const name = await this.#conversations.name(this.#conversation(), request.params.name);
+				return name === undefined ? {} : { name };
+			}
 			case "entries": {
 				const { limit, ...query } = request.params;
 				const page = await this.#conversation().entries(query, Math.min(limit, 500), undefined, context);
@@ -757,10 +870,24 @@ class Connection {
 		const unfollowBlocked = this.#conversations.blocked.subscribe((changed) => {
 			if (changed === conversation.id && this.#attached?.watch === watch) sendBlocked();
 		});
-		this.#attached = { conversation, watch, unfollowBlocked };
+		// Durable's view holds only its own documents, so pier's marks come beside it.
+		const sendMarks = async (marks: ConversationMarks) => {
+			const resolved = await this.#conversations.resolved(conversation, marks);
+			if (this.#attached?.watch === watch)
+				this.#send({ event: "marks", conversation: conversation.id, marks: resolved });
+		};
+		const unfollowMarks = this.#conversations.marks.subscribe((changed, marks) => {
+			if (changed === conversation.id) void sendMarks(marks).catch(() => {});
+		});
+		const unfollow = () => {
+			unfollowBlocked();
+			unfollowMarks();
+		};
+		this.#attached = { conversation, watch, unfollow };
 		this.#send({ event: "view", conversation: conversation.id, view: watch.value });
 		// After the view: the client follows a conversation from its view on.
 		sendBlocked();
+		await sendMarks(await this.#conversations.marksOf(conversation.id));
 		watch.start(async (call) => {
 			if (call.kind === "value" && call.ops.length > 0) {
 				this.#send({ event: "ops", conversation: conversation.id, ops: call.ops });
@@ -771,7 +898,8 @@ class Connection {
 			this.#log(`watch of conversation ${conversation.id} ended: ${end.kind}`);
 			this.#send({ event: "ended", conversation: conversation.id, reason: end.kind });
 		});
-		return { conversation: conversation.id, number, created };
+		const title = await this.#conversations.titleOf(conversation);
+		return { conversation: conversation.id, number, created, ...(title === undefined ? {} : { title }) };
 	}
 
 	#conversation(): Conversation {
@@ -783,7 +911,7 @@ class Connection {
 		const attached = this.#attached;
 		this.#attached = undefined;
 		if (attached !== undefined) this.#conversations.letGo(attached.conversation.id);
-		attached?.unfollowBlocked();
+		attached?.unfollow();
 		await attached?.watch.stop();
 	}
 
@@ -832,6 +960,19 @@ async function isEmpty(harness: Harness, conversation: Conversation): Promise<bo
 	if ((await conversation.entries({}, 1, undefined, context)).items.length > 0) return false;
 	const tasks = await harness.commit((tx) => tx.scanTasks({ conversationId: conversation.id }, 1), context);
 	return tasks.items.length === 0;
+}
+
+/** The newest user message after entry `after`, if one was sent since. */
+async function newestUserAfter(conversation: Conversation, after: EntryId): Promise<EntryId | undefined> {
+	let cursor: Cursor | undefined;
+	for (;;) {
+		// biome-ignore lint/performance/noAwaitInLoops: page after page, newest first, until a user message
+		const page = await conversation.entries({ minEntryId: (after + 1) as EntryId }, 100, cursor, context);
+		const found = page.items.find((entry) => entry.kind === "pi.user");
+		if (found !== undefined) return found.id;
+		if (page.next === undefined) return undefined;
+		cursor = page.next;
+	}
 }
 
 /** The newest user message, and when the newest message of any kind was sent. */
