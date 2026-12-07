@@ -290,7 +290,7 @@ So a `nix shell`, an `export` or an `ssh-agent` in a pane doesn't reach tools: p
 the project's `.envrc`, or in `tools.variables`. **Variables aren't a boundary.** A tool
 runs as you: it can still read `~/.ssh`, reach an SSH agent, the tmux server or the
 session bus (and the keyring on it) by its socket's path, and read other processes'
-environments in `/proc` (`experiments/environment/` checks both kinds). Leaving variables out
+environments in `/proc` (`scripts/environment/` checks both kinds). Leaving variables out
 stops accidental use, not a deliberate one; only isolation would. Claude Code's own
 environment is the daemon's, which pi-claude-code passes on: it's the provider's, not a
 tool's.

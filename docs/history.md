@@ -381,7 +381,7 @@ configuration with a schema in place of more `PIER_*` variables (*"Ideally we bu
 something that is portable to non-Nix systems"*). On 2026-11-25: wait for a project's
 direnv up to a configurable limit, and name a conversation `host#number`.
 
-What the checks found (`experiments/environment/`, 2026-11-24, thenixbeast, outside any
+What the checks found (`scripts/environment/`, 2026-11-24, thenixbeast, outside any
 terminal):
 
 - **A pane carried far more than its project:** 155 variables, among them the keyring's
