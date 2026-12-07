@@ -52,6 +52,16 @@ Asked for by Will on 2026-11-24: a system that a project's secrets can move into
 `.env`, for stronger control, with its principles settled before its design. Thirteen
 proposed principles, the tiers he chose, and the design questions that follow.
 
+**[navigation.md](navigation.md) — navigating conversations: states, the resume dialogue, flipping**
+Asked for by Will on 2026-12-02. Decided by 2026-12-07: `/done` and a tool for the
+model to mark a conversation done (undone by sending a message), `waiting` from read
+marks as p4's, `/name` and a tool for the model to name the conversation after its work,
+the resume dialogue grouped by state with forks under their parent, and titles, state
+and the bell for tmux; no jumping between panes. The dialogue opens on the previous
+conversation and filters as you type, opened by Ctrl+R and by ← on an empty editor
+until Will keeps one. The dotfiles tmux change is made. Ready to build. The research,
+the store's endings and the measurements are in `navigation.evidence.md`.
+
 ## Writing a spec
 
 Every spec's work happens within `docs/principles.md`; a spec that needs to step
