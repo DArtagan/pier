@@ -174,7 +174,7 @@ planned for one machine, and the shape is worth following; its variables aren't.
 
 ## Checked by running (2026-11-24, thenixbeast)
 
-Two scripts, `experiments/environment/contract-check.mjs` and `authority-check.mjs` (each
+Two scripts, `scripts/environment/contract-check.mjs` and `authority-check.mjs` (each
 says how to run it), ran each command the way a tool call would: through Durable 1.6.0's own `NodeExecutionEnv`, with
 `inheritEnv: false` and only the contract's variables. They ran in a transient systemd
 user unit, outside any terminal, as the daemon is. Three projects: pier's worktree,
@@ -357,7 +357,7 @@ and written to the cache again. What a directory change touches, from the code
     messages, the whole conversation, would be a cache miss once: a full re-read at full
     price, as after an hour idle.
 
-**Measured with real Claude (2026-11-24, `experiments/cwd/run.ts`).** Four Opus turns
+**Measured with real Claude (2026-11-24, `captures/cwd/run.ts`).** Four Opus turns
 at low thinking, Claude Code 2.1.329: two in directory `alpha`, then
 `configure({ cwd: bravo })`, then two in `bravo`. Each turn asked the model to quote
 both the directory in its environment information and the one in pier's `<cwd>`
@@ -401,7 +401,7 @@ made and whether anything can be overridden. That's the next three sections.
 Read from Claude Code 2.1.329's bundled JavaScript (`strings` of its binary; the
 functions are minified, so the names below say what they do, not what they're called)
 and pi-claude-code at `d5b5e04` (still its newest commit on 2026-11-24). Checked with
-`experiments/cwd/env-block.ts`, which runs Claude Code against a stub API on loopback
+`captures/cwd/env-block.ts`, which runs Claude Code against a stub API on loopback
 and keeps the request bodies (no tokens spent).
 
 - **Claude Code builds it from its own process**, on each run: the working directory is
@@ -427,7 +427,7 @@ and keeps the request bodies (no tokens spent).
 - **It drops the recording when the model changes, and only then.** Its `prepareMessages`
   strips replay diagnostics from answers by another model; with none left, the block
   Claude Code just made goes through, and is recorded afresh. Checked with real Claude
-  (`experiments/cwd/model.ts`): after `/model` from Opus to Sonnet, the request carried
+  (`captures/cwd/model.ts`): after `/model` from Opus to Sonnet, the request carried
   "You are powered by the model named Sonnet 5.5". A change of directory has no such
   rule, so the old directory stays.
 - **Claude Code is already restarted on a change of directory.** pi-claude-code's warm
@@ -450,7 +450,7 @@ and keeps the request bodies (no tokens spent).
 
 ### What /cd does to the model (tested 2026-11-24)
 
-`experiments/cwd/act.ts`, with real Claude Code (Opus 5.5, low thinking): in each trial
+`captures/cwd/act.ts`, with real Claude Code (Opus 5.5, low thinking): in each trial
 the model writes `marker.txt` "in the current project directory" in `alpha`, the
 directory changes to `bravo`, it writes another "in the current project directory", then
 says where it is. Three ways of handling the change:
@@ -513,7 +513,7 @@ Decided (Will, 2026-11-24): *"Let's go with a for now, upstream fixes noted in t
 spec, and the option of workaround b if in the future we find it necessary to correct
 the block."* So `/cd` adds the note, and so does a conversation's first request of a new
 day. c and d are in `todos/upstream.md` ("pi-claude-code: a recorded environment block
-that goes stale"). b is kept as a tested fallback (`experiments/cwd/act.ts`, `refresh`),
+that goes stale"). b is kept as a tested fallback (`captures/cwd/act.ts`, `refresh`),
 to use only if daily use shows the stale block misleading the model.
 
 ### b. Can a conversation change working directories?

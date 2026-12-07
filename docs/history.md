@@ -88,7 +88,7 @@ In order, verbatim. Later ones that replace earlier ones say so.
     Frozen, but `todos/environment.md` may replace `pier.client-env`
     (`docs/principles.md`, section 6).
   - Improvements to updating, of the five proposed: *"Let's do 1, 4, & 5"*: a script
-    for the mechanical steps (`experiments/update/`), a check of the files pier loads
+    for the mechanical steps (`scripts/update/`), a check of the files pier loads
     by path (`test/pi-dist.test.ts`), and a restore of the backup tested on a copy
     whenever an update is one-way. Not taken: setting the versions with an npm command,
     and reading p4 as its own commit. Then: *"I'd like to ensure that we continue to
@@ -209,7 +209,7 @@ followed (#14, below). What it took, and what it found:
   support in alacritty … set-clipboard for the tmux config"*): Shift+click opens a link
   through Alacritty; OSC 52 copies reach Wayland's clipboard only from a pane a client
   is showing, to a focused Alacritty window. Not yet tried over a real SSH session.
-- **Long transcripts** (`experiments/transcript/bench.ts`). Will's classic pi sessions
+- **Long transcripts** (`bench/transcript.ts`). Will's classic pi sessions
   since October had a median of 79 messages and at most 1,687. Fullscreen frames stayed
   well under a frame's budget: 1.2 ms (p50) at 10,000 entries on pier's own renderers,
   9.4 ms once on pi's components, under 1 ms at 1,700. Regular mode is pi-tui's

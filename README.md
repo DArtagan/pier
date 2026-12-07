@@ -179,20 +179,20 @@ Anything may delete them once the new release is known to be good.
   request against its schemas), `client.ts` and `tui.ts` are the client (`commands.ts`
   its slash commands and their menus), and `cli.ts` is `pier` (`defaults.ts` the model
   it runs).
-- `experiments/gate/` holds the gate: real Claude Code turns against a Durable Harness,
-  each step in its own process so it can be killed.
-- `experiments/update/` runs the mechanical steps of a pi update (`docs/updating.md`):
-  upstream's clones and changelogs, pier's copies of pi, the wire format, and the live
-  store on a copy, its way back included.
-- `experiments/wire/` measures what a conversation watch sends.
-- `experiments/transcript/` measures the terminal client with a long transcript.
-- `experiments/environment/` runs tool commands as the environment contract would
-  (`todos/environment.md`), outside any terminal: what works, what's kept out
-  (`contract-check.mjs`), and what a tool can still reach as you (`authority-check.mjs`).
-- `experiments/cwd/` studies Claude Code's environment block: what it says under
-  different directories and flags, against a stub API (`env-block.ts`); and, with real
-  Claude, what a change of directory or model does to it, to the prompt cache, and to
-  where the model works (`run.ts`, `act.ts`, `model.ts`).
+- `scripts/` holds the tools pier's upkeep runs:
+  - `gate/`, the gate: real Claude Code turns against a Durable Harness, each step in
+    its own process so it can be killed;
+  - `update/`, the mechanical steps of a pi update (`docs/updating.md`): upstream's
+    clones and changelogs, pier's copies of pi, the wire format, and the live store on
+    a copy, its way back included;
+  - `environment/`, tool commands run as the environment contract would
+    (`todos/environment.md`), outside any terminal: what works, what's kept out
+    (`contract-check.mjs`), and what a tool can still reach as you
+    (`authority-check.mjs`).
+- `bench/` holds measurements rerun at each pi update: `wire.ts`, what a conversation
+  watch sends, and `transcript.ts`, the terminal client with a long transcript.
+- One-off measurements, a spec's research, go in `captures/` (AGENTS.md, "Captures"),
+  and the spec's evidence quotes what they showed.
 - `test/` holds offline tests, with a faux model in place of Claude: the daemon and its
   clients over a real socket, the prompt, and the provider's loading.
 - `todos/` holds specs for work not yet done, each with the evidence it rests on beside

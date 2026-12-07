@@ -134,7 +134,7 @@ Properties:
 
 ## Measured: what a watch sends
 
-`experiments/wire/sample.ts` runs one faux turn (a bash tool call that prints three
+`bench/wire.ts` runs one faux turn (a bash tool call that prints three
 lines 0.2 s apart, then an answer) and prints what `Conversation.watch()` sends, as
 JSON lines.
 

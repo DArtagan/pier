@@ -72,7 +72,7 @@ upstream, pier drops the workaround and the entry here goes.
 ### pi-claude-code: a recorded environment block that goes stale
 
 Found 2026-11-24 (`todos/environment.evidence.md`, "How Claude Code's environment block
-is made, and kept"; `experiments/cwd/`).
+is made, and kept"; `captures/cwd/`).
 
 - **The gap.** pi-claude-code records Claude Code's environment and date messages on a
   conversation's first request and replays them for the rest of the conversation, to
@@ -84,7 +84,7 @@ is made, and kept"; `experiments/cwd/`).
   Code's own `# Environment update` wording as a note when the directory or the day
   changes (about 30 to 100 tokens, cache kept). The block itself stays stale. A tested
   alternative, kept in reserve, strips the recording when the directory differs, at the
-  cost of one full cache write (`experiments/cwd/act.ts`, `refresh`); it depends on
+  cost of one full cache write (`captures/cwd/act.ts`, `refresh`); it depends on
   pi-claude-code's private replay format.
 - **The change.** Either drop the recording when the `cwd` differs, as already done when
   the model differs; or, cheaper, insert Claude Code's own `# Environment update`

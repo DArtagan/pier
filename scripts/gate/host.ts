@@ -1,6 +1,6 @@
 // Steps of the gate, in their own process so the driver can kill it, and in one
 // process so the provider's in-memory session state carries from step to step.
-//   node experiments/gate/host.ts <state-dir> '<steps as a JSON array>'
+//   node scripts/gate/host.ts <state-dir> '<steps as a JSON array>'
 // Prints JSON lines: each conversation's agent events, and a `result` per step.
 import { existsSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
