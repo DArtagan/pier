@@ -8,7 +8,8 @@
 > 2026-11-24 (below). Where a step needs a choice this doesn't settle, ask him rather
 > than guess, and record his answer here, verbatim and dated. Open
 > `environment.evidence.md` only to re-examine a conclusion; re-run its checks before
-> relying on a number (`experiments/environment/`, `experiments/cwd/`). When steps 1 to
+> relying on a number (`scripts/environment/`, and `captures/cwd/` in Will's main
+> checkout). When steps 1 to
 > 4 are built, refresh `todos/remote.md` from them, then delete this spec and its
 > evidence.
 
@@ -153,7 +154,7 @@ Claude's ordering. Each step leaves pier working.
    `src/layer/` (p3 needs the same); the daemon only wires them. Test over a real
    socket with the faux model: a variable set only in the daemon's process, and one a
    pane sends, don't reach a tool; a project's direnv variable does. Then disable the
-   change and watch the test fail. Re-run `experiments/environment/contract-check.mjs`
+   change and watch the test fail. Re-run `scripts/environment/contract-check.mjs`
    and use it for a day before step 3.
 3. **Telling the model about secrets.** A prompt section, present when a project's
    variables include its `.env`'s, naming them (never values) and pointing to a skill;
@@ -169,7 +170,7 @@ Claude's ordering. Each step leaves pier working.
    <new> (was <old>)`. On a conversation's first request of a day, when the date
    pi-claude-code recorded is earlier, add `# Environment update` / `The date has
    changed. Today's date is now <date>.` Offline tests for both; a check with
-   `experiments/cwd/act.ts` costs Opus turns, so ask Will first. No `cd` tool for the
+   `captures/cwd/act.ts` costs Opus turns, so ask Will first. No `cd` tool for the
    model (Will: not for every conversation).
 5. **Credentials** carry on in `todos/credentials.md`, starting with the agents' GitHub
    token. Until then tools get no credential but what their reach gives them.
@@ -213,7 +214,7 @@ new directory every time, with or without a note, because pier's `<cwd>` section
 after the history. A note costs about 100 tokens and keeps the cache. Workaround b
 (strip the recording when the directory differs, so a fresh block is recorded) gives a
 correct block for one full cache write of the history; it's kept in reserve
-(`experiments/cwd/act.ts`, `refresh`), for if daily use shows the stale block misleading
+(`captures/cwd/act.ts`, `refresh`), for if daily use shows the stale block misleading
 the model. The proper fix is pi-claude-code's (`todos/upstream.md`, "a recorded
 environment block that goes stale").
 

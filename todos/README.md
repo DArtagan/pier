@@ -94,6 +94,8 @@ What makes these useful when opened cold, months later (after vulcanus-proxmox's
 - **Point at `docs/` rather than restate it.** Once a step has written its permanent
   facts into `docs/` or `README.md`, the spec names the place. Two copies drift, and
   the spec's is the one that rots.
-- **Experiments that a spec's checks run live in `experiments/`**, not in `/tmp`, so a
-  later session can run them again. Each says at its top what it checks and how to run
-  it.
+- **A spec's measurements go in `captures/<topic>/`** (AGENTS.md, "Captures"), not in
+  `/tmp`, and its evidence quotes what they showed: a later session needs the
+  conclusion, not the script. Only a check something runs again, a step of
+  `docs/updating.md` or of a spec's plan, goes in `scripts/` or `bench/`, saying at its
+  top what it checks and how to run it.

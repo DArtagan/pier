@@ -2,7 +2,7 @@
 // byte counts, for the wire format report (todos/wire-format.md): the view, then the
 // folded operations of each delivery. (Durable 1.5 removed the agent event stream this
 // used to compare against.)
-//   node experiments/wire/sample.ts [--late]
+//   node bench/wire.ts [--late]
 // --late attaches mid-run, while the tool runs, as a client joining late would.
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";

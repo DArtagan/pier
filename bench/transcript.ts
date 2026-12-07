@@ -2,7 +2,7 @@
 // from the daemon (`fillTranscript`), and pi-tui's frame after it, fullscreen and
 // regular, while an answer streams at the end of N stored entries. Also the first frame
 // after N new entries arrive at once (as `/earlier` brings them), and the heap.
-//   node --expose-gc experiments/transcript/bench.ts [entries…]
+//   node --expose-gc bench/transcript.ts [entries…]
 // Modelled on pi-tui's own test/alt-screen-large-transcript-bench.ts, but on pier's code.
 import { performance } from "node:perf_hooks";
 import type { AssistantMessage, Message } from "@earendil-works/pi-ai";
@@ -17,8 +17,8 @@ import {
 	TuiAltScreen,
 	TuiMainScreen,
 } from "@earendil-works/pi-tui";
-import { ToolCalls } from "../../src/host/tool-calls.ts";
-import { chatLayout, fillTranscript, TranscriptStyle } from "../../src/host/tui.ts";
+import { ToolCalls } from "../src/host/tool-calls.ts";
+import { chatLayout, fillTranscript, TranscriptStyle } from "../src/host/tui.ts";
 
 const COLUMNS = 120;
 const ROWS = 50;

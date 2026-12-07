@@ -127,7 +127,7 @@ describe("fillTranscript", () => {
 	const text = (container: Container) => container.render(80).join("\n");
 
 	// Each update from the daemon refills the transcript; only the live state is drawn anew
-	// (experiments/transcript/bench.ts measures what that's worth).
+	// (bench/transcript.ts measures what that's worth).
 	it("reuses stored entries' components on each update, and draws the streaming response anew", () => {
 		const transcript = new Container();
 		const rendered = new Map<EntryId, Component>();

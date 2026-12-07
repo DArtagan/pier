@@ -3,7 +3,7 @@
 // it: Durable's own NodeExecutionEnv, `inheritEnv: false`, and only the contract's
 // variables. Run outside any terminal, so nothing comes from a pane:
 //   systemd-run --user --wait --pipe --quiet --collect -p WorkingDirectory=$HOME \
-//     "$(command -v node)" "$PWD/experiments/environment/contract-check.mjs" "$PWD" <project dir> ...
+//     "$(command -v node)" "$PWD/scripts/environment/contract-check.mjs" "$PWD" <project dir> ...
 // PIER_CHECK_TODAY=1 (with --setenv) runs it as pier is today, inheriting the daemon's
 // environment: the keep-out checks must then fail. Plain JavaScript, so it runs without
 // pier's devenv; written 2026-11-24, before the contract was built.

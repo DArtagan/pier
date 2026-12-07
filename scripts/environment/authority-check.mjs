@@ -2,7 +2,7 @@
 // Will's authority, outside any terminal. Nothing here changes anything: an SSH
 // authentication to GitHub (no command runs), and sudo and run0 asked never to prompt.
 //   systemd-run --user --wait --pipe --quiet --collect -p WorkingDirectory=$HOME \
-//     "$(command -v node)" "$PWD/experiments/environment/authority-check.mjs" "$PWD"
+//     "$(command -v node)" "$PWD/scripts/environment/authority-check.mjs" "$PWD"
 // Plain JavaScript, so it runs without pier's devenv; written 2026-11-24.
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";

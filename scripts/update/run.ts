@@ -2,7 +2,7 @@
 // upstream, pull out the changelogs, check pier's workarounds and the files it loads by
 // path, compare the wire format with main's, and check the live store on a copy,
 // backed up and restored. Reading, changing code and the gate stay the doc's.
-//   node experiments/update/run.ts <old> <new> [--only <step>,...] [--main <path>]
+//   node scripts/update/run.ts <old> <new> [--only <step>,...] [--main <path>]
 // Run from the update's worktree, in the devenv shell, once <new> is installed
 // (docs/updating.md, "Before you start"): the workarounds step runs a test against it.
 // Steps: upstream, changelogs, workarounds, wire, store. --main is the checkout to
@@ -26,7 +26,7 @@ const only = option("--only")?.split(",");
 const main = resolve(option("--main") ?? join(homedir(), "repositories", "pier"));
 const [from, to] = args;
 if (from === undefined || to === undefined || !/^\d+\.\d+\.\d+$/u.test(from) || !/^\d+\.\d+\.\d+$/u.test(to)) {
-	console.error("usage: node experiments/update/run.ts <old> <new> [--only <step>,...] [--main <path>]");
+	console.error("usage: node scripts/update/run.ts <old> <new> [--only <step>,...] [--main <path>]");
 	process.exit(2);
 }
 
@@ -227,7 +227,9 @@ function workaroundsStep(): void {
 
 function wireStep(): void {
 	console.log("== wire");
-	const sample = (cwd: string) => sh("node", ["experiments/wire/sample.ts"], cwd);
+	// A tree from before 2026-12-07 has the sample at its old path.
+	const sample = (cwd: string) =>
+		sh("node", [existsSync(join(cwd, "bench/wire.ts")) ? "bench/wire.ts" : "experiments/wire/sample.ts"], cwd);
 	const strip = (output: string) =>
 		output
 			.replace(/[0-9]{10,}/gu, "")

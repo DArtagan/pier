@@ -25,7 +25,7 @@ shows exactly what changed, and fails loudly when its text doesn't match.
 - `npm test`: offline unit tests (vitest). `npm run check`: `tsc --noEmit`. Both run as
   pre-commit hooks, alongside biome, nixfmt, deadnix, statix, shellcheck and the
   whitespace fixers. `devenv test` runs both, and the build.
-- `npm run lint`: biome on `src/`, `test/` and `experiments/`; `npm run lint -- --write`
+- `npm run lint`: biome on `src/`, `test/`, `scripts/` and `bench/`; `npm run lint -- --write`
   fixes what it can. biome comes from devenv's Nix packages, not npm, so **never run
   `npx biome`**: npx finds no biome in `node_modules` and fetches `biome` from npm, an
   unrelated environment-variable tool (it leaves a `~/.biome`). Not `biome check .`

@@ -28,11 +28,11 @@ with three aims:
   ```
 
 - **Bump the packages** (section 2, the first step) **and run the script**
-  (`experiments/update/run.ts`), which does the mechanical steps of this doc and
+  (`scripts/update/run.ts`), which does the mechanical steps of this doc and
   writes what it finds to `$RUN`:
 
   ```bash
-  devenv shell -- node experiments/update/run.ts <old> <new>
+  devenv shell -- node scripts/update/run.ts <old> <new>
   ```
 
   In order, each step a section below names:
@@ -72,7 +72,7 @@ commit messages, `docs/upstream.md`, and the report at the end.
 - **What pier imports**, to know which changes touch it:
 
   ```bash
-  grep -rhn "from \"@earendil-works\|earendil-works/[a-z-]*/dist" src test experiments | sort | uniq
+  grep -rhn "from \"@earendil-works\|earendil-works/[a-z-]*/dist" src test scripts bench | sort | uniq
   ```
 
 - **The public entries**, diffed: `packages/coding-agent/src/index.ts`,
@@ -186,8 +186,8 @@ commit messages, `docs/upstream.md`, and the report at the end.
 In order, cheapest first; stop and fix at the first failure.
 
 1. `npm run check`, `npm run lint`, `npm run build`, `npm test`, in the devenv shell.
-2. The experiments that run offline: the wire sample (the update script's `wire` step,
-   against `main`'s) and `node --expose-gc experiments/transcript/bench.ts` (the client
+2. The benches, offline: the wire sample (the update script's `wire` step, running
+   `bench/wire.ts` against `main`'s) and `node --expose-gc bench/transcript.ts` (the client
    with a long transcript). A wire difference the script reports is real, once ids,
    times and durations are left out: read `wire-main.txt` against `wire-new.txt`.
 
@@ -294,7 +294,7 @@ description holds:
 ## 6. Improve the script
 
 Last, once the update's pull request is open: look back at what the update script
-(`experiments/update/run.ts`) did, and at what was done by hand around it. It's meant
+(`scripts/update/run.ts`) did, and at what was done by hand around it. It's meant
 to grow with each update, as this doc does, and the place to see what it lacks is
 an update just finished. Ask:
 
