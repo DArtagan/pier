@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.8.0](https://github.com/DArtagan/pier/compare/v0.7.0...v0.8.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tui:** /quit no longer stops the run before leaving, /exit no longer waits for it, and /detach is gone.
+
+### Features
+
+* copy the store before an upgrade, and `pier restore` to go back ([89d7741](https://github.com/DArtagan/pier/commit/89d7741e4514ff4869be80911a18812d5e7fc76d))
+* leave empty conversations out of lists, and start new ones in them ([#28](https://github.com/DArtagan/pier/issues/28)) ([1fb1958](https://github.com/DArtagan/pier/commit/1fb195873993d0877cbd221506a3d117f0b57461))
+* run on pi 1.7.0 ([37d3b9c](https://github.com/DArtagan/pier/commit/37d3b9c4507846aef6c1c2a11c8fe71c9f944879))
+* run on pi 1.8.0, whose Durable store can't be opened by pier at 1.7.0 after ([1cb862d](https://github.com/DArtagan/pier/commit/1cb862d732d9167ff7c740fe60602ad8cef5b728))
+* **tui:** Ctrl+Z suspends the client to the shell, as pi's does ([#27](https://github.com/DArtagan/pier/issues/27)) ([567406e](https://github.com/DArtagan/pier/commit/567406eaae6e5851d20eaa96650789f7cde3afdd))
+* **tui:** Esc stops a run, /quit and /exit leave; /detach removed ([#26](https://github.com/DArtagan/pier/issues/26)) ([ef250a4](https://github.com/DArtagan/pier/commit/ef250a417511fde1aeebdfa20ae3d6bf8de53e82))
+
+
+### Bug Fixes
+
+* **daemon:** a daemon that finds another running leaves the store unmigrated ([89d7741](https://github.com/DArtagan/pier/commit/89d7741e4514ff4869be80911a18812d5e7fc76d))
+* **tui:** Alt+Enter takes the menu's pick, and runs a command, as Enter does, instead of queuing the text ([37d3b9c](https://github.com/DArtagan/pier/commit/37d3b9c4507846aef6c1c2a11c8fe71c9f944879))
+
 ## [0.7.0](https://github.com/DArtagan/pier/compare/v0.6.0...v0.7.0) (2026-11-24)
 
 
