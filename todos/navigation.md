@@ -19,7 +19,30 @@ conversations"*.
 
 ## Where things stand
 
-Nothing in pier is built. pier 0.8.0 (`main` at `784f887`, pi 1.8.0):
+**Built on the branch `navigation`** (worktree `.worktrees/navigation`, 2026-12-07),
+steps 1 to 6, not yet merged. The document is `ConversationMarksDoc` in
+`src/layer/conversation.ts`, with the two tools and `stateOf`; the client's side is in
+`src/host/attention.ts` (focus, title, bell, tmux) and `src/host/commands.ts`
+(`arrange`, `ResumeKeys`, `highlightRow`). Protocol 7: requests `read`, `done`, `name`,
+an event `marks` (Durable's view holds only its own documents), and `attach` returns the
+title. What stays true is in the README ("What's ongoing", "Names", "In tmux",
+`/resume`). Two choices made in building, not in the plan: a done mark isn't cleared
+when a message comes; it's read as undone (`standingDone`), so no crash can leave it
+standing; and the client's `←` is the arrow itself, not pi-tui's other cursor-left key,
+Ctrl+B.
+
+Checked by hand on 2026-12-07, with real Claude, in a tmux server of its own with the
+dotfiles format and a daemon of its own (`captures/navigation/hand.sh`): Claude named
+its conversation and marked it done when told "that's all, thanks"; the window read
+`#1 Re-encode the Robin Hood discs ✓`, then `●` while running and `◆` after, with
+tmux's bell flag set while another window had focus, and selecting it cleared `◆`;
+`/name`, `/done`, and a message undoing it, showed in the window's name; Ctrl+R over a
+draft opened on the previous conversation, Esc gave the draft back; ← on an empty
+editor opened it, Enter went back; on `/quit` the window fell back to `fish`. `list` of
+a copy of the store's 30 conversations: 25 ms (was 20 to 38). **Not yet checked:** in
+Will's own tmux, and his choice of key.
+
+Before, pier 0.8.0 (`main` at `784f887`, pi 1.8.0):
 
 - A conversation's state is `working`, `blocked` or nothing (`activity()`,
   `src/host/commands.ts`). Idle looks the same whether it's finished, waiting on Will,
@@ -258,6 +281,13 @@ set -g automatic-rename-format '#{?#{@pier-conversation},#{pane_title},#{?pane_i
    | Leaving it | Esc, or Ctrl+R again | Esc; → could close it too |
 
    Keeping only ← would also remove the code that puts a draft aside.
+
+2. **Code mode, for these two tools** (raised 2026-12-07, building; not decided). They
+   are pier's first tools of its own, and `docs/principles.md` (section 2) says code
+   mode "is decided when the first of Will's tools lands". They're built as direct
+   tools, offered to the model in every request, as the spec described them; behind
+   code mode the model would have to find them with `searchTools` before naming a
+   conversation in its first turn. Will to decide.
 
 ## Held off (Will, 2026-12-07)
 
