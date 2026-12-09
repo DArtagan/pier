@@ -43,7 +43,15 @@ import { ConversationDone, ConversationName, type ConversationState } from "../l
 import { BELL, Focus, followFocus, paneTitle, readToSend, ringsFor, shownState, tellTmux } from "./attention.ts";
 import { AttachedConversation, connectWhenUp, DaemonError, PierClient } from "./client.ts";
 import { color, editorBorder } from "./colors.ts";
-import { asPicker, commandCompletions, highlightWhenOpen, openArguments, ResumeKeys } from "./commands.ts";
+import {
+	asPicker,
+	commandCompletions,
+	DialogueCounter,
+	dialogueTheme,
+	highlightWhenOpen,
+	openArguments,
+	ResumeKeys,
+} from "./commands.ts";
 import { Footer, footerState } from "./footer.ts";
 import { type AttachTarget, type BlockedTask, DAEMON_CLOSING, type ModelSummary } from "./protocol.ts";
 import { type Run, runEndingAt, runLine } from "./run-line.ts";
@@ -70,7 +78,7 @@ const HELP = [
 	"Esc stops the run. Alt+Up takes queued messages back into the editor. Ctrl+C clears the editor.",
 	"Ctrl+O expands tools' output and summaries; Ctrl+T shows or hides thinking.",
 	"/ lists the commands; /model, /thinking, /resume, /fork and /tree open a menu to pick from (↑↓, Enter).",
-	"Ctrl+R, or ← on an empty editor, opens /resume on the conversation shown before: Enter goes back, typing filters.",
+	"Ctrl+R, or ← on an empty editor, opens /resume on the last conversation shown here that isn't done: Enter goes back, typing filters.",
 	"  Esc (or Ctrl+R again) closes it, and gives back what was typed. ◆ waiting for you, ● working, ⚠ blocked, ✓ done.",
 	"/done files the conversation away until a message is sent in it; /name <name> names it (/name alone lets the model).",
 	"/new  /earlier  /compact [instructions]",
@@ -144,11 +152,13 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	// A blank line between the transcript and what's under it, as pi leaves one.
 	const gap = new Spacer(1);
 	const footer = new Footer(process.env.HOME);
+	// The resume dialogue's counter, which counts the conversations not done by themselves.
+	const counter = new DialogueCounter();
 	// The context window of the conversation's model, from the daemon, for the footer's gauge.
 	let contextWindow: { model: string; tokens: number | undefined } | undefined;
 	const editor = new CustomEditor(
 		tui,
-		{ borderColor: editorBorder(undefined), selectList: getSelectListTheme() },
+		{ borderColor: editorBorder(undefined), selectList: dialogueTheme(getSelectListTheme(), counter, () => editor) },
 		// pi's app keymap class isn't exported; pi-tui's (with pier's additions,
 		// `installKeybindings`) answers the same `matches` the editor asks.
 		getKeybindings() as ConstructorParameters<typeof CustomEditor>[2],
@@ -330,8 +340,9 @@ export async function runTui(options: TuiOptions): Promise<number> {
 		const { created } = await conversation.attach(target, options.cwd, options.env);
 		// Entry ids are unique across conversations, so this only frees the old one's.
 		if (conversation.id !== before) {
-			// The dialogue opens on it next, so the key then Enter goes back.
-			if (beforeNumber !== undefined) previous = beforeNumber;
+			// The dialogue opens on the latest of these that isn't done, so the key then Enter goes back.
+			if (beforeNumber !== undefined)
+				paneHistory = [beforeNumber, ...paneHistory.filter((each) => each !== beforeNumber)].slice(0, 20);
 			void tellTmux(conversation.number);
 			rendered.clear();
 			style.clear();
@@ -359,8 +370,8 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	};
 	/** The conversation the next attach was forked from, for its first line. */
 	let forkedFrom: number | undefined;
-	/** The conversation this pane showed before the one it shows: the dialogue opens on it. */
-	let previous: number | undefined;
+	/** The conversations this pane showed before the one it shows, the latest first: the dialogue opens on one (`backTo`). */
+	let paneHistory: number[] = [];
 
 	const submit = async (text: string, whenBusy: "steer" | "followUp") => {
 		if (!client.connected) {
@@ -448,7 +459,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			...(agent?.model === undefined ? {} : { model: agent.model }),
 			...(agent?.thinkingLevel === undefined ? {} : { thinkingLevel: agent.thinkingLevel }),
 			...(conversation.number === undefined ? {} : { number: conversation.number }),
-			...(previous === undefined ? {} : { previous }),
+			shown: paneHistory,
 		};
 	};
 	/** The user messages loaded, oldest first, for /fork. */
@@ -468,6 +479,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			userMessages,
 			cwd: options.cwd,
 			highlight: highlightWhenOpen(editor, () => tui.requestRender()),
+			counted: (notDone, total) => counter.counted(notDone, total),
 		}),
 	);
 

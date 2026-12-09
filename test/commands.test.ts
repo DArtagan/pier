@@ -9,9 +9,12 @@ import { describe, expect, it } from "vitest";
 import {
 	arrange,
 	asPicker,
+	backTo,
 	type CommandSource,
 	commandCompletions,
+	DialogueCounter,
 	type DialogueRow,
+	dialogueTheme,
 	displayName,
 	family,
 	highlightRow,
@@ -80,17 +83,24 @@ const KEYS = {
 };
 
 /** pi's editor, with pier's commands, as the client sets it up; and what it sends. */
-function editor(from: CommandSource = source) {
+function editor(from: CommandSource = source, rows = 10) {
 	initTheme();
 	installKeybindings();
 	const tui = { requestRender() {}, terminal: { rows: 40, columns: 100 } } as unknown as TUI;
+	const counter = new DialogueCounter();
 	const made = new CustomEditor(
 		tui,
-		{ borderColor: (text: string) => text, selectList: getSelectListTheme() },
+		{ borderColor: (text: string) => text, selectList: dialogueTheme(getSelectListTheme(), counter, () => made) },
 		getKeybindings() as ConstructorParameters<typeof CustomEditor>[2],
-		{ autocompleteMaxVisible: 10 },
+		{ autocompleteMaxVisible: rows },
 	);
-	made.setAutocompleteProvider(commandCompletions({ ...from, highlight: highlightWhenOpen(made, () => {}) }));
+	made.setAutocompleteProvider(
+		commandCompletions({
+			...from,
+			highlight: highlightWhenOpen(made, () => {}),
+			counted: (notDone, total) => counter.counted(notDone, total),
+		}),
+	);
 	asPicker(made);
 	const sent: string[] = [];
 	made.onSubmit = (text) => {
@@ -162,8 +172,8 @@ describe("the commands' menu", () => {
 		await type(target, "/resume ");
 		const shown = menu(target);
 		// #2 is working; #1, #3 and #5 are one family, led by its newest, #5.
-		expect(shown).toMatch(/● #2\s+somewhere else · \/elsewhere/u);
-		expect(shown).toMatch(/#5\s+a fresh start · current · \+2 forks/u);
+		expect(shown).toMatch(/● #2 {2}somewhere else · \/elsewhere/u);
+		expect(shown).toMatch(/#5 {2}a fresh start · current · \+2 forks/u);
 		expect(shown).not.toMatch(/#3\b/u);
 		expect(shown).not.toMatch(/#1\b/u);
 		expect(shown.indexOf("#2")).toBeLessThan(shown.indexOf("#5"));
@@ -265,14 +275,65 @@ describe("the resume dialogue", () => {
 		]);
 	});
 
-	function dialogue(previous?: number) {
+	/** The dialogue, in a pane showing #8, which showed `shown` before it, the latest first. */
+	function dialogue(...shown: number[]) {
 		const made = editor({
 			...source,
-			current: () => ({ number: 8, ...(previous === undefined ? {} : { previous }) }),
+			current: () => ({ number: 8, shown }),
 			conversations: async () => LISTED,
 		});
 		return { ...made, keys: new ResumeKeys(made.editor) };
 	}
+
+	it("passes over a done conversation shown before, for the one before it", async () => {
+		const { editor: target, sent } = dialogue(9, 2, 5);
+		await type(target, "/resume ");
+		expect(menu(target)).toMatch(/→ ⚠ #5/u);
+		target.handleInput(KEYS.enter);
+		await settle();
+		expect(sent).toEqual(["/resume 5"]);
+	});
+
+	it("opens on the first row when everything shown before is done", () => {
+		const rows = arrange(LISTED);
+		expect(backTo(rows, [9, 2], 8)).toBe(0);
+		// Nor the conversation shown now, or one of its family.
+		expect(backTo(rows, [8], 8)).toBe(0);
+		expect(backTo(rows, [4, 7], 6)).toBe(0);
+		expect(backTo(rows, [4, 7], 8)).toBe(2);
+	});
+
+	it("counts the conversations not done by themselves, and the done ones apart", async () => {
+		// Three rows show, of seven: five not done, then two done.
+		const made = editor({ ...source, current: () => ({ number: 8 }), conversations: async () => LISTED }, 3);
+		const target = made.editor;
+		await type(target, "/resume ");
+		expect(menu(target)).toMatch(/\(1\/5\)/u);
+		for (let step = 0; step < 4; step++) target.handleInput(KEYS.down);
+		expect(menu(target)).toMatch(/\(5\/5\)/u);
+		target.handleInput(KEYS.down);
+		expect(menu(target)).toMatch(/\(✓ 1\/2\)/u);
+		// Filtered, the groups keep their order, done last, and the counter counts what's left:
+		// "Filed" matches only the done #9; "#" every row, so all of them.
+		target.setText("");
+		await type(target, "/resume filed");
+		expect(menu(target)).toMatch(/→ ✓ #9/u);
+		target.setText("");
+		await type(target, "/resume #");
+		expect(menu(target)).toMatch(/\(1\/5\)/u);
+		// Another menu's counter is pi-tui's own.
+		target.setText("");
+		await type(target, "/");
+		expect(menu(target)).toMatch(/\(1\/\d{2}\)/u);
+	});
+
+	it("lines the names up after the numbers, with no gap between", async () => {
+		const { editor: target } = dialogue();
+		await type(target, "/resume ");
+		const shown = menu(target);
+		expect(shown).toMatch(/◆ #7 {2}Needs an answer *\n/u);
+		expect(shown).toMatch(/⚠ #5 {2}message of #5 · \/elsewhere/u);
+	});
 
 	it("opens on the conversation shown before, so Enter goes back to it", async () => {
 		const { editor: target, sent } = dialogue(6);
