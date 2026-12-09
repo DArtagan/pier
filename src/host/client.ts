@@ -10,6 +10,7 @@ import {
 	type TranscriptView,
 } from "@earendil-works/pi-durable";
 import { WebSocket } from "ws";
+import type { ConversationMarks } from "../layer/conversation.ts";
 import {
 	type AttachTarget,
 	type BlockedTask,
@@ -166,8 +167,10 @@ export class AttachedConversation {
 	#current: TranscriptView | undefined;
 	#id: ConversationId | undefined;
 	#number: number | undefined;
+	#title: string | undefined;
 	#ended: string | undefined;
 	#blocked: readonly BlockedTask[] = [];
+	#marks: ConversationMarks = {};
 
 	constructor(client: PierClient) {
 		this.#client = client;
@@ -182,6 +185,11 @@ export class AttachedConversation {
 	/** pier's number for the conversation, as people see it. */
 	get number(): number | undefined {
 		return this.#number;
+	}
+
+	/** Its first message, cut short, as it was when attached; none before the first. */
+	get title(): string | undefined {
+		return this.#title;
 	}
 
 	/** The latest view, once the daemon sent one. */
@@ -199,6 +207,11 @@ export class AttachedConversation {
 		return this.#blocked;
 	}
 
+	/** The conversation's name, done mark and read mark, as the daemon last said. */
+	get marks(): ConversationMarks {
+		return this.#marks;
+	}
+
 	async attach(target: AttachTarget, cwd: string, env: Record<string, string>): Promise<{ created: boolean }> {
 		// The same conversation resumes its transcript; the view of another starts a new one
 		// (`#receive`), so one that fails to attach leaves this as it was.
@@ -208,6 +221,7 @@ export class AttachedConversation {
 		const result = await this.#client.request("attach", { target, cwd, env, ...(window ? { window } : {}) });
 		this.#id = result.conversation;
 		this.#number = result.number;
+		this.#title = result.title;
 		return { created: result.created };
 	}
 
@@ -277,6 +291,10 @@ export class AttachedConversation {
 				this.#view = event.view;
 				// The daemon sends them again after the view; until then, none are known.
 				this.#blocked = [];
+				this.#marks = {};
+				break;
+			case "marks":
+				this.#marks = event.marks;
 				break;
 			case "ops":
 				if (this.#view === undefined) return;

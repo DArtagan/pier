@@ -182,7 +182,8 @@ Each cost a failure to learn. Detail is in `AGENTS.md`; new work must respect th
   middle-way approach."*). Durable finds a document by its kind, and a document stored
   under an old kind is ignored, without an error, so renaming one silently drops what
   it held: every conversation's number (`pier.numbers`), each fork's parent
-  (`pier.fork`), each conversation's environment (`pier.client-env`). The tests use
+  (`pier.fork`), each conversation's environment (`pier.client-env`), its name, done
+  mark and read mark (`pier.conversation`). The tests use
   fresh stores and wouldn't notice. So none is renamed. A kind is replaced only by work
   that changes what it holds anyway, and then deliberately: by a new kind, with code
   that carries the old one's data across in one commit at start, or a decision that

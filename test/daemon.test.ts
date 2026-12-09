@@ -31,6 +31,7 @@ import {
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WebSocket, WebSocketServer } from "ws";
+import { newestShown } from "../src/host/attention.ts";
 import { AttachedConversation, connectWhenUp, DaemonError, PierClient } from "../src/host/client.ts";
 import { type Daemon, startDaemon } from "../src/host/daemon.ts";
 import { PROTOCOL_VERSION } from "../src/host/protocol.ts";
@@ -108,8 +109,9 @@ describe("daemon", () => {
 	}
 	const entries = (view: TranscriptView): EntryRecord[] =>
 		view.items.flatMap((item) => (item.kind === "entry" ? [item.entry] : []));
+	// Model responses and user messages only: the system prompt's tool descriptions say "done" too.
 	const answered = (text: string) => (view: TranscriptView) =>
-		entries(view).some((entry) => JSON.stringify(entry.model ?? []).includes(text));
+		entries(view).some((entry) => entry.kind !== "pi.system" && JSON.stringify(entry.model ?? []).includes(text));
 	const idle = (view: TranscriptView) => (view.docs["pi.live"] as LiveState | undefined)?.run === undefined;
 
 	it("answers a client, and shows the run to another client on the same conversation", async () => {
@@ -893,6 +895,96 @@ describe("daemon", () => {
 			await blockIn(id);
 			await expect.poll(() => stuck.conversation.blocked.length).toBe(1);
 			expect(other.conversation.blocked).toEqual([]);
+		});
+	});
+
+	describe("states and names", () => {
+		const listed = async (connected: PierClient, id: ConversationId | undefined) =>
+			(await connected.request("list", {})).conversations.find((summary) => summary.id === id);
+
+		it("isn't waiting once a client showed the answer, and is while it hasn't", async () => {
+			// Answers a second apart, as answers are; made together, they'd share a millisecond.
+			const now = Date.now();
+			await start([
+				fauxAssistantMessage("first answer", { timestamp: now }),
+				fauxAssistantMessage("second answer", { timestamp: now + 1000 }),
+			]);
+			const { client: connected, conversation } = await client();
+			await conversation.attach({ kind: "new" }, dir, {});
+			await connected.request("submit", { text: "one" });
+			const first = await until(conversation, (view) => idle(view) && answered("first answer")(view));
+			// Never shown: no read mark, so quiet, as p4's.
+			expect((await listed(connected, conversation.id))?.state).toBeUndefined();
+			await connected.request("read", { answeredAt: newestShown(first) });
+			expect((await listed(connected, conversation.id))?.state).toBeUndefined();
+			await connected.request("submit", { text: "two" });
+			await until(conversation, (view) => idle(view) && answered("second answer")(view));
+			// Answered after the mark, and not shown since.
+			expect((await listed(connected, conversation.id))?.state).toBe("waiting");
+			// A lower mark, from a client behind, doesn't lower it.
+			await connected.request("read", { answeredAt: 0 });
+			expect((await listed(connected, conversation.id))?.state).toBe("waiting");
+			await expect.poll(() => conversation.marks.readAt).toBe(newestShown(first));
+		});
+
+		it("is done after /done, until a message is sent in it", async () => {
+			await start([fauxAssistantMessage("answered"), fauxAssistantMessage("again")]);
+			const { client: connected, conversation } = await client();
+			await conversation.attach({ kind: "new" }, dir, {});
+			expect((await connected.request("done", {})).marked).toBe(false);
+			await connected.request("submit", { text: "hi" });
+			await until(conversation, (view) => idle(view) && answered("answered")(view));
+			expect((await connected.request("done", {})).marked).toBe(true);
+			expect(await listed(connected, conversation.id)).toMatchObject({ state: "done", done: { by: "user" } });
+			await expect.poll(() => conversation.marks.done?.by).toBe("user");
+
+			// Attaching again leaves it done.
+			const other = await client();
+			await other.conversation.attach({ kind: "id", id: conversation.id as ConversationId }, dir, {});
+			expect((await listed(connected, conversation.id))?.state).toBe("done");
+
+			await connected.request("submit", { text: "one more" });
+			await until(conversation, (view) => idle(view) && answered("again")(view));
+			const after = await listed(connected, conversation.id);
+			expect(after?.state).toBeUndefined();
+			expect(after?.done).toBeUndefined();
+			// A client attaching now isn't told it's done.
+			const late = await client();
+			await late.conversation.attach({ kind: "id", id: conversation.id as ConversationId }, dir, {});
+			await expect.poll(() => late.conversation.marks).toEqual({});
+		});
+
+		it("is named by /name, which the model's conversation_name then can't change, until /name clears it", async () => {
+			const rename = (name: string) =>
+				fauxAssistantMessage(fauxToolCall("conversation_name", { name }), { stopReason: "toolUse" });
+			await start([
+				rename("The model's name"),
+				fauxAssistantMessage("named"),
+				rename("Another of its names"),
+				fauxAssistantMessage("kept"),
+				rename("Its third name"),
+				fauxAssistantMessage("renamed"),
+			]);
+			const { client: connected, conversation } = await client();
+			await conversation.attach({ kind: "new" }, dir, {});
+			await connected.request("submit", { text: "the first message" });
+			await until(conversation, (view) => idle(view) && answered("named")(view));
+			expect(await listed(connected, conversation.id)).toMatchObject({
+				name: "The model's name",
+				title: "the first message",
+			});
+			await expect.poll(() => conversation.marks.name).toBe("The model's name");
+
+			expect(await connected.request("name", { name: "  The user's name. " })).toEqual({ name: "The user's name" });
+			await connected.request("submit", { text: "go on" });
+			await until(conversation, (view) => idle(view) && answered("kept")(view));
+			expect((await listed(connected, conversation.id))?.name).toBe("The user's name");
+
+			expect(await connected.request("name", {})).toEqual({});
+			expect((await listed(connected, conversation.id))?.name).toBeUndefined();
+			await connected.request("submit", { text: "and again" });
+			await until(conversation, (view) => idle(view) && answered("renamed")(view));
+			expect((await listed(connected, conversation.id))?.name).toBe("Its third name");
 		});
 	});
 

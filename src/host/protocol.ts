@@ -39,9 +39,10 @@ import {
 	type ValidationError,
 	type Validator,
 } from "@earendil-works/pi-schema";
+import type { ConversationMarks, ConversationState, MarkedBy } from "../layer/conversation.ts";
 
 /** Bumped whenever a message changes shape; a client and a daemon of different versions refuse each other. */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 // Durable's ids are branded numbers.
 const conversationId = unsafe<ConversationId>(int({ minimum: 0 }));
@@ -110,6 +111,15 @@ const Params = {
 	/** Conversations, newest first, in one directory if `cwd` is given. */
 	list: obj({ cwd: opt(str()), limit: opt(int({ minimum: 1 })) }),
 	/**
+	 * The client showed the attached conversation up to its answer of `answeredAt` (ms; 0
+	 * before any answer), while it had focus: its read mark rises to it, and never falls.
+	 */
+	read: obj({ answeredAt: int({ minimum: 0 }) }),
+	/** The user marks the attached conversation done, as `/done` does; a message sent in it after makes it ongoing again. */
+	done: none,
+	/** The user names the attached conversation, as `/name` does; without a name, the user's is cleared, and the model may name it. */
+	name: obj({ name: opt(str()) }),
+	/**
 	 * A page of the attached conversation's entries, for `ConversationTranscript`'s loader.
 	 * `next` is Durable's cursor, present when more entries match: the transcript takes a
 	 * page without one to mean it reached the start, or that a gap is filled.
@@ -129,7 +139,13 @@ export interface ConversationSummary {
 	readonly cwd?: string;
 	/** The first user message, cut short. (An empty conversation isn't listed.) */
 	readonly title?: string;
+	/** Its name, given by the user (`/name`) or the model (`conversation_name`); shown in place of the title. */
+	readonly name?: string;
 	readonly busy: boolean;
+	/** Its state (`stateOf`): none while it's simply ongoing. */
+	readonly state?: ConversationState;
+	/** Marked done, and nothing sent since: by whom, and the model's reason. */
+	readonly done?: { readonly by: MarkedBy; readonly reason?: string };
 	/** For a fork: the conversation it was forked from. */
 	readonly parent?: { readonly number: number };
 	/** For a fork: its first message of its own, after those it shares with its parent. */
@@ -172,7 +188,8 @@ export interface ModelSummary {
 /** Every request's result, by method. */
 interface Results {
 	hello: { version: number; pid: number };
-	attach: { conversation: ConversationId; number: number; created: boolean };
+	/** `title`: its first message, cut short, as `list` gives it; none before the first. */
+	attach: { conversation: ConversationId; number: number; created: boolean; title?: string };
 	detach: Record<string, never>;
 	submit: { submission: SubmissionId };
 	dequeue: { texts: string[] };
@@ -184,6 +201,11 @@ interface Results {
 	model: { contextWindow?: number };
 	list: { conversations: ConversationSummary[] };
 	entries: { entries: EntryRecord[]; next?: Cursor };
+	read: Record<string, never>;
+	/** False when there's nothing to mark: nothing was sent in it yet. */
+	done: { marked: boolean };
+	/** The name as stored; none when cleared. */
+	name: { name?: string };
 }
 
 export type Method = keyof typeof Params & keyof Results;
@@ -232,7 +254,9 @@ export type Event =
 	/** The view can't be followed any more (the daemon is closing, or its storage failed). */
 	| { event: "ended"; conversation: ConversationId; reason: string }
 	/** The conversation's blocked tasks: after the view, and each time they change. */
-	| { event: "blocked"; conversation: ConversationId; tasks: readonly BlockedTask[] };
+	| { event: "blocked"; conversation: ConversationId; tasks: readonly BlockedTask[] }
+	/** The conversation's name, done mark and read mark: after the view, and each time they change. */
+	| { event: "marks"; conversation: ConversationId; marks: ConversationMarks };
 
 export type ServerMessage = Response | Event;
 

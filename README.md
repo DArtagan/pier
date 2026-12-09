@@ -16,7 +16,7 @@ pier daemon           # the daemon, in the foreground (dotfiles runs it as a use
 pier                  # in a project: continue its newest conversation, or start one
 pier new              # start a new one
 pier resume <n>       # attach to conversation #<n>
-pier list [--all]     # conversations here (or everywhere)
+pier list [--all]     # conversations here (or everywhere), by state, as /resume lists them
 pier restore          # after going back to an older pier: its store as before the upgrade
 pier --tui-mode regular …  # the client in the terminal's own scrollback, not fullscreen
 ```
@@ -59,7 +59,14 @@ argument is picked from a menu of its own, with the arrows and Enter:
 
 - `/model` and `/thinking`: the models the daemon has credentials for, and the levels
   the conversation's model supports (one it doesn't is clamped, as pi clamps it).
-- `/resume`: every conversation, those in this directory first.
+- `/resume`: every conversation, grouped by state (below), each group newest first, and
+  filtered as you type (every word must match). A conversation's forks share its row,
+  with a count (`+2 forks`), and `/tree` picks among them. Each row shows the state's
+  mark, the number, the name (or the first message), and the directory when it isn't
+  this one. It opens with the conversation this pane showed before highlighted, so
+  Enter goes back to it. **Ctrl+R** opens it, over a draft too, which comes back if it
+  closes without a pick (Esc, or Ctrl+R again); **← on an empty editor** opens it as
+  well. (Both, for now: one of them is to stay.)
 - `/fork`: one of your messages. A new conversation starts with the history before it,
   and the message goes back into the editor, as pi's `/fork` does.
 - `/tree`: the conversation's family of forks, from the root down, to switch between.
@@ -101,6 +108,51 @@ client is showing may not, and then they're blank.
 pier says what Durable says (its README, "Concepts"): a **turn** is one model response
 and its tool calls; a **run** is the turns from an input to its **final answer**, the
 response with no tool calls that ends it. A conversation is busy while a run is going.
+
+**What's ongoing.** Each conversation is in one state, the first that applies, which
+`/resume`, `pier list`, the footer and the pane's title show:
+
+| | State | When |
+|---|---|---|
+| `⚠` | blocked | Durable can't run one of its tasks (above) |
+| `●` | working | a run is going |
+| `◆` | waiting | idle, with an answer you haven't seen |
+| `✓` | done | marked done, and nothing sent since |
+| | ongoing | otherwise |
+
+An answer is seen once a client shows it, scrolled to the end, in a pane with focus;
+the same conversation in two panes is read by whichever has focus. A conversation
+never shown since this came in isn't waiting. In a terminal that doesn't report focus
+(tmux needs `focus-events on`), a pane always counts as looking: an answer is marked
+seen as soon as it shows there, so a conversation open in a pane is never waiting, and
+no bell rings. **`/done`** marks it done, and so does the model, with its
+`conversation_done` tool, when the work is finished and nothing is left to answer (the
+transcript shows `✓ done: <its reason>`). Attaching to a done conversation leaves it
+done; sending a message in it makes it ongoing again.
+
+**Names.** The model names a conversation after its work, with its `conversation_name`
+tool, and renames it when the work changes, not for steps within it. **`/name <name>`**
+names it yourself, and then the model can't change it; `/name` alone clears your name,
+so the model may name it again. A name shows in place of the first message.
+
+**In tmux.** The client sets its pane's title to `#24 Re-encode the Robin Hood discs ◆`
+(the number, the name, the state's mark), and rings the bell when a run ends, or
+blocks, while its pane has no focus. Inside tmux it also sets the pane option
+`@pier-conversation` to the number, and unsets it on leaving, so a tmux config can name
+windows after pier's titles only where pier runs. To have yours do so, add this to
+`~/.config/tmux/tmux.conf` (or `~/.tmux.conf`); other windows keep tmux's default name:
+
+```tmux
+# Name a window after the pier conversation in it, by the title pier sets.
+set -g automatic-rename on
+set -g automatic-rename-format '#{?#{@pier-conversation},#{pane_title},#{?pane_in_mode,[tmux],#{pane_current_command}}#{?pane_dead,[dead],}}'
+# For waiting (◆) and the bell: focus events reach pier, and a bell marks its window.
+set -g focus-events on
+set -g monitor-bell on
+```
+
+A running tmux reads it on `tmux source-file <that file>`. A window named by hand keeps
+its name, and a window with two panes is named after its active one.
 
 Conversations are numbered #1, #2, … on each host. Any number of panes can attach to
 one conversation. Each conversation's tools run in its directory, with the environment

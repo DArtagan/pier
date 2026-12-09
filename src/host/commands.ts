@@ -11,12 +11,19 @@ import {
 	CombinedAutocompleteProvider,
 	fuzzyFilter,
 	getKeybindings,
+	matchesKey,
 	type SlashCommand,
 } from "@earendil-works/pi-tui";
+import { type ConversationState, STATE_MARKS } from "../layer/conversation.ts";
 import type { ConversationSummary, ModelSummary } from "./protocol.ts";
+import { RESUME } from "./tool-calls.ts";
 
 /** The commands whose argument is picked from a menu; without one, the menu opens. */
 export const PICKED = new Set(["model", "thinking", "resume", "fork", "tree"]);
+
+const sgr = (open: number, close: number) => (text: string) => `\x1b[${open}m${text}\x1b[${close}m`;
+const dim = sgr(2, 22);
+const bold = sgr(1, 22);
 
 const COMMANDS: readonly SlashCommand[] = [
 	{ name: "model", description: "Change the model", argumentHint: "<provider/model>" },
@@ -25,6 +32,12 @@ const COMMANDS: readonly SlashCommand[] = [
 	{ name: "fork", description: "A new conversation from before one of your messages", argumentHint: "<message>" },
 	{ name: "tree", description: "Switch to another branch of this conversation's forks", argumentHint: "<number>" },
 	{ name: "new", description: "Start a new conversation here" },
+	{ name: "done", description: "Mark this conversation done; a message sent in it reopens it" },
+	{
+		name: "name",
+		description: "Name this conversation; without a name, the model may name it",
+		argumentHint: "[name]",
+	},
 	{ name: "compact", description: "Summarize earlier messages", argumentHint: "[instructions]" },
 	{ name: "earlier", description: "Load earlier messages" },
 	{ name: "quit", description: "Leave; a run goes on without you (Esc stops it)" },
@@ -47,14 +60,28 @@ const LEVELS: Record<ModelThinkingLevel, string> = {
 export interface CommandSource {
 	/** The models the daemon can run. */
 	models(): Promise<readonly ModelSummary[]>;
-	/** The attached conversation's model and thinking level, from its view. */
-	current(): { model?: { provider: string; modelId: string }; thinkingLevel?: string; number?: number };
+	/**
+	 * The attached conversation's model and thinking level, from its view, its number, and
+	 * the number of the one the pane showed before it, which the dialogue opens on.
+	 */
+	current(): {
+		model?: { provider: string; modelId: string };
+		thinkingLevel?: string;
+		number?: number;
+		previous?: number;
+	};
 	/** Every conversation, newest first. */
 	conversations(): Promise<readonly ConversationSummary[]>;
 	/** The user messages loaded in the transcript, oldest first. */
 	userMessages(): readonly { id: EntryId; text: string }[];
 	/** The directory the client runs in. */
 	cwd: string;
+	/**
+	 * Called with the row of the dialogue to highlight when it opens (`/resume ` with nothing
+	 * typed): the previous conversation's, else the first. The menu doesn't exist yet when
+	 * it's called; `highlightRow` sets it once it does.
+	 */
+	highlight?(index: number): void;
 }
 
 /** pi's text to match a model against (`getModelSearchText`; not exported). */
@@ -160,27 +187,33 @@ export function commandCompletions(source: CommandSource): CombinedAutocompleteP
 		);
 	});
 	complete("resume", async (prefix) => {
-		const current = source.current().number;
-		// Those here first, then the rest, each newest first.
-		const all = await source.conversations();
-		const here = all.filter((summary) => summary.cwd === source.cwd);
-		const elsewhere = all.filter((summary) => summary.cwd !== source.cwd);
-		return items(
-			[...here, ...elsewhere],
-			prefix,
-			(summary) => `${summary.number} ${summary.title ?? ""} ${summary.cwd ?? ""}`,
-			(summary) => ({
-				value: String(summary.number),
-				label: `#${summary.number}  ${oneLine(summary.title ?? "(empty)", 50)}`,
-				description: [
-					summary.number === current ? "current" : undefined,
-					activity(summary),
-					summary.cwd === source.cwd ? undefined : summary.cwd,
-				]
-					.filter((part) => part !== undefined)
-					.join(" · "),
-			}),
-		);
+		const { number: current, previous } = source.current();
+		const rows = arrange(await source.conversations());
+		if (prefix === "") {
+			const at = rows.findIndex((row) => row.members.some((each) => each.number === previous));
+			source.highlight?.(Math.max(0, at));
+		}
+		return items(rows, prefix, rowSearchText, (row) => {
+			const { lead } = row;
+			const mark = lead.state === undefined ? " " : STATE_MARKS[lead.state];
+			const label = `${mark} #${lead.number}`;
+			const forks = row.members.length - 1;
+			const description = [
+				displayName(row),
+				row.members.some((each) => each.number === current) ? "current" : undefined,
+				forks === 0 ? undefined : `+${forks} fork${forks === 1 ? "" : "s"}`,
+				lead.state === "done" && lead.done?.reason !== undefined ? `done: ${oneLine(lead.done.reason, 50)}` : undefined,
+				lead.cwd === source.cwd ? undefined : lead.cwd,
+			]
+				.filter((part) => part !== undefined)
+				.join(" · ");
+			return {
+				value: String(lead.number),
+				// Waiting in bold, done dimmed: the menu's own highlight still shows the row picked.
+				label: lead.state === "waiting" ? bold(label) : lead.state === "done" ? dim(label) : label,
+				description,
+			};
+		});
 	});
 	complete("fork", (prefix) =>
 		items(
@@ -239,10 +272,106 @@ export function treeDescription(summary: ConversationSummary, current: number, n
 		.join(" · ");
 }
 
-/** "blocked" when Durable can't run one of its tasks, which it wins over; "working" while a run goes. */
+/** A conversation's state, as a word: "blocked", "working", "waiting", "done"; none while it's ongoing. */
 export function activity(summary: ConversationSummary): string | undefined {
-	if (summary.blocked === true) return "blocked";
-	return summary.busy ? "working" : undefined;
+	return summary.state;
+}
+
+/**
+ * A row of the dialogue: one family of forks, led by its most pressing member, which the
+ * row opens; `/tree` picks among the rest. A family with no forks is its one conversation.
+ */
+export interface DialogueRow {
+	readonly lead: ConversationSummary;
+	/** The root first, then its forks. */
+	readonly members: readonly ConversationSummary[];
+}
+
+/** The dialogue's groups, in order: what wants the user first, what's filed away last. */
+const GROUP: Record<ConversationState | "ongoing", number> = {
+	waiting: 0,
+	working: 1,
+	blocked: 1,
+	ongoing: 2,
+	done: 3,
+};
+const groupOf = (summary: ConversationSummary) => GROUP[summary.state ?? "ongoing"];
+
+/**
+ * `conversations` (newest first, as the daemon lists them) as the dialogue's rows: forks
+ * collapsed into their family, families grouped by their lead's state (waiting, then
+ * working and blocked, then ongoing, then done), each group newest first. A family's lead
+ * is its member in the first group, the newest among those.
+ */
+export function arrange(conversations: readonly ConversationSummary[]): DialogueRow[] {
+	const byNumber = new Map(conversations.map((summary) => [summary.number, summary]));
+	const rootOf = (summary: ConversationSummary): number => {
+		let at = summary;
+		const seen = new Set<number>();
+		while (at.parent !== undefined && !seen.has(at.number)) {
+			seen.add(at.number);
+			const parent = byNumber.get(at.parent.number);
+			if (parent === undefined) break;
+			at = parent;
+		}
+		return at.number;
+	};
+	const families = new Map<number, ConversationSummary[]>();
+	for (const summary of conversations) {
+		const root = rootOf(summary);
+		families.set(root, [...(families.get(root) ?? []), summary]);
+	}
+	const rows: (DialogueRow & { order: number })[] = [];
+	for (const [root, members] of families) {
+		// `members` keep the daemon's order, newest first, so the first of the best group is the newest.
+		const lead = members.reduce((best, each) => (groupOf(each) < groupOf(best) ? each : best));
+		const rootSummary = byNumber.get(root);
+		const ordered = [
+			...(rootSummary === undefined ? [] : [rootSummary]),
+			...members.filter((each) => each.number !== root).sort((a, b) => a.number - b.number),
+		];
+		rows.push({ lead, members: ordered, order: conversations.indexOf(lead) });
+	}
+	rows.sort((a, b) => groupOf(a.lead) - groupOf(b.lead) || a.order - b.order);
+	return rows.map(({ lead, members }) => ({ lead, members }));
+}
+
+/** What a row is called: its lead's name, else its family's, else its first message. */
+export function displayName(row: DialogueRow): string {
+	const named = row.lead.name ?? row.members[0]?.name;
+	return oneLine(named ?? row.lead.title ?? "(empty)", 80);
+}
+
+/**
+ * `pier list`'s lines, a family of forks to a line in the dialogue's order: the state's
+ * mark, the number, the name or first message, how many forks, and with `all`, the directory.
+ */
+export function listLines(conversations: readonly ConversationSummary[], all: boolean): string[] {
+	return arrange(conversations).map((row) => {
+		const { lead } = row;
+		const mark = lead.state === undefined ? " " : STATE_MARKS[lead.state];
+		const forks = row.members.length - 1;
+		const parts = [
+			`${mark} #${lead.number}`,
+			displayName(row),
+			...(forks === 0 ? [] : [`+${forks} fork${forks === 1 ? "" : "s"}`]),
+			...(all && lead.cwd !== undefined ? [lead.cwd] : []),
+		];
+		return parts.join("  ");
+	});
+}
+
+/**
+ * What typing in the dialogue matches a row against: every member's number, name and first
+ * message, the done reason, the directory and the state's word.
+ */
+function rowSearchText(row: DialogueRow): string {
+	return [
+		...row.members.map((each) => `#${each.number} ${each.name ?? ""} ${each.title ?? ""}`),
+		row.lead.done?.reason ?? "",
+		row.lead.cwd ?? "",
+		row.lead.state ?? "",
+	].join(" ");
 }
 
 /** "3m ago", "2h ago", "4d ago". */
@@ -257,6 +386,38 @@ function ago(ms: number): string {
 /** pi-tui's editor opens its menu as a key does with this; private in its types, a method in its code. */
 interface Triggers {
 	tryTriggerAutocomplete?: () => void;
+}
+
+/** pi-tui's editor's open menu; private in its types, a field in its code. */
+interface OpenMenu {
+	autocompleteList?: { setSelectedIndex?: (index: number) => void };
+}
+
+/**
+ * Highlight row `index` of the editor's open menu. pi-tui's menu opens on its first row, or
+ * on one that starts with what's typed (`getBestAutocompleteMatchIndex`), and has no way to
+ * say which: a workaround, which a public `setSelectedIndex` on the editor's menu, or an
+ * initial index from the provider, would replace (`todos/upstream.md`, pi-tui). Returns
+ * whether a menu was open to highlight in.
+ */
+export function highlightRow(editor: CustomEditor, index: number): boolean {
+	const list = (editor as unknown as OpenMenu).autocompleteList;
+	if (!editor.isShowingAutocomplete() || typeof list?.setSelectedIndex !== "function") return false;
+	list.setSelectedIndex(index);
+	return true;
+}
+
+/**
+ * `highlight` for `CommandSource`: the editor builds its menu from the suggestions as soon
+ * as the provider's promise settles, in the microtasks after; a task queued now runs once
+ * they're done, and finds the menu there.
+ */
+export function highlightWhenOpen(editor: CustomEditor, redraw: () => void): (index: number) => void {
+	return (index) => {
+		setImmediate(() => {
+			if (highlightRow(editor, index)) redraw();
+		});
+	};
 }
 
 /**
@@ -281,6 +442,70 @@ export function asPicker(editor: CustomEditor): void {
 		}
 		if (text !== before) openArguments(editor);
 	};
+}
+
+/**
+ * The keys that open the resume dialogue, `/resume`'s menu, on the conversation shown
+ * before: Ctrl+R (pi's `app.session.resume`, which has no key of its own in pi), with or
+ * without a draft, and ← on an empty editor (one of them is to stay: `todos/navigation.md`).
+ * A draft is put aside while the dialogue is open, and given back when it closes: by Esc,
+ * by Ctrl+R again, by a pick (the draft stays with the pane, as across `/resume`), or by
+ * the editor no longer holding `/resume `.
+ */
+export class ResumeKeys {
+	readonly #editor: CustomEditor;
+	#draft: string | undefined;
+
+	constructor(editor: CustomEditor) {
+		this.#editor = editor;
+		const handle = editor.handleInput.bind(editor);
+		editor.handleInput = (data: string) => {
+			if (this.#key(data)) return;
+			handle(data);
+			if (this.#draft !== undefined && !editor.getText().startsWith("/resume ")) this.close();
+		};
+	}
+
+	/** Whether the dialogue these keys opened is open. */
+	get open(): boolean {
+		return this.#draft !== undefined;
+	}
+
+	/** Open the dialogue, putting the draft aside. */
+	openDialogue(): void {
+		if (this.#draft !== undefined) return;
+		this.#draft = this.#editor.getText();
+		this.#editor.setText("/resume ");
+		openArguments(this.#editor);
+	}
+
+	/** Close the dialogue, giving the draft back. */
+	close(): void {
+		const draft = this.#draft;
+		if (draft === undefined) return;
+		this.#draft = undefined;
+		this.#editor.setText(draft);
+	}
+
+	/** Take `data` if it's one of the dialogue's keys. */
+	#key(data: string): boolean {
+		const keys = getKeybindings();
+		if (keys.matches(data, RESUME)) {
+			if (this.open) this.close();
+			else this.openDialogue();
+			return true;
+		}
+		if (this.open && keys.matches(data, "tui.select.cancel")) {
+			this.close();
+			return true;
+		}
+		// ← itself, not pi-tui's other cursor-left key (Ctrl+B).
+		if (!this.open && matchesKey(data, "left") && this.#editor.getText() === "") {
+			this.openDialogue();
+			return true;
+		}
+		return false;
+	}
 }
 
 /** Open the argument menu if the editor holds just a command whose argument is picked, and a space. */

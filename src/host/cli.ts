@@ -18,7 +18,7 @@ import { loadClaudeCodeProvider } from "../layer/claude-code.ts";
 import { createPrompt } from "../layer/prompt.ts";
 import { createSkills } from "../layer/skills.ts";
 import { PierClient } from "./client.ts";
-import { activity } from "./commands.ts";
+import { listLines } from "./commands.ts";
 import { daemonAnswers, startDaemon } from "./daemon.ts";
 import { defaultModel, defaultThinkingLevel } from "./defaults.ts";
 import { skillPaths, socketPath, stateDir } from "./paths.ts";
@@ -82,13 +82,7 @@ async function list(all: boolean): Promise<number> {
 	const client = await PierClient.connect(await reachable());
 	try {
 		const { conversations } = await client.request("list", all ? {} : { cwd: process.cwd() });
-		for (const summary of conversations) {
-			const where = all ? `  ${summary.cwd ?? ""}` : "";
-			const state = activity(summary);
-			console.log(
-				`#${summary.number}${state === undefined ? "" : ` (${state})`}  ${summary.title ?? "(empty)"}${where}`,
-			);
-		}
+		for (const line of listLines(conversations, all)) console.log(line);
 		return 0;
 	} finally {
 		client.close();
