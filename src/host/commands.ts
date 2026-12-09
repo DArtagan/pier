@@ -12,6 +12,7 @@ import {
 	fuzzyFilter,
 	getKeybindings,
 	matchesKey,
+	type SelectListTheme,
 	type SlashCommand,
 } from "@earendil-works/pi-tui";
 import { type ConversationState, STATE_MARKS } from "../layer/conversation.ts";
@@ -62,13 +63,14 @@ export interface CommandSource {
 	models(): Promise<readonly ModelSummary[]>;
 	/**
 	 * The attached conversation's model and thinking level, from its view, its number, and
-	 * the number of the one the pane showed before it, which the dialogue opens on.
+	 * the numbers of those the pane showed before it, the latest first, which the dialogue
+	 * opens on (`backTo`).
 	 */
 	current(): {
 		model?: { provider: string; modelId: string };
 		thinkingLevel?: string;
 		number?: number;
-		previous?: number;
+		shown?: readonly number[];
 	};
 	/** Every conversation, newest first. */
 	conversations(): Promise<readonly ConversationSummary[]>;
@@ -78,10 +80,12 @@ export interface CommandSource {
 	cwd: string;
 	/**
 	 * Called with the row of the dialogue to highlight when it opens (`/resume ` with nothing
-	 * typed): the previous conversation's, else the first. The menu doesn't exist yet when
-	 * it's called; `highlightRow` sets it once it does.
+	 * typed), as `backTo` picks it. The menu doesn't exist yet when it's called;
+	 * `highlightRow` sets it once it does.
 	 */
 	highlight?(index: number): void;
+	/** Called with how many of the dialogue's rows aren't done, and how many there are, each time it lists them (`DialogueCounter`). */
+	counted?(notDone: number, total: number): void;
 }
 
 /** pi's text to match a model against (`getModelSearchText`; not exported). */
@@ -187,31 +191,35 @@ export function commandCompletions(source: CommandSource): CombinedAutocompleteP
 		);
 	});
 	complete("resume", async (prefix) => {
-		const { number: current, previous } = source.current();
+		const { number: current, shown } = source.current();
 		const rows = arrange(await source.conversations());
-		if (prefix === "") {
-			const at = rows.findIndex((row) => row.members.some((each) => each.number === previous));
-			source.highlight?.(Math.max(0, at));
-		}
-		return items(rows, prefix, rowSearchText, (row) => {
+		if (prefix === "") source.highlight?.(backTo(rows, shown ?? [], current));
+		// Numbers padded to the widest, so the names line up.
+		const numberWidth = Math.max(0, ...rows.map((row) => `#${row.lead.number}`.length));
+		// Filtered, the rows stay in their groups, best match first within each, so the
+		// conversations not done still come first, and the counter can count them.
+		const found = groupedFilter(rows, prefix);
+		source.counted?.(found.filter((row) => row.lead.state !== "done").length, found.length);
+		if (found.length === 0) return null;
+		return found.map((row) => {
 			const { lead } = row;
 			const mark = lead.state === undefined ? " " : STATE_MARKS[lead.state];
-			const label = `${mark} #${lead.number}`;
+			const main = `${mark} ${`#${lead.number}`.padEnd(numberWidth)}  ${displayName(row)}`;
 			const forks = row.members.length - 1;
-			const description = [
-				displayName(row),
+			const more = [
 				row.members.some((each) => each.number === current) ? "current" : undefined,
 				forks === 0 ? undefined : `+${forks} fork${forks === 1 ? "" : "s"}`,
 				lead.state === "done" && lead.done?.reason !== undefined ? `done: ${oneLine(lead.done.reason, 50)}` : undefined,
 				lead.cwd === source.cwd ? undefined : lead.cwd,
-			]
-				.filter((part) => part !== undefined)
-				.join(" · ");
+			].filter((part) => part !== undefined);
+			const styled = lead.state === "waiting" ? bold(main) : lead.state === "done" ? dim(main) : main;
 			return {
 				value: String(lead.number),
-				// Waiting in bold, done dimmed: the menu's own highlight still shows the row picked.
-				label: lead.state === "waiting" ? bold(label) : lead.state === "done" ? dim(label) : label,
-				description,
+				// One column, no description: pi-tui gives an argument menu's first column a
+				// fixed 32 characters (`DEFAULT_PRIMARY_COLUMN_WIDTH`), which left a gap after
+				// the number and cut the name short. Waiting in bold, done dimmed; the menu's own
+				// highlight still shows the row picked.
+				label: more.length === 0 ? styled : `${styled}${dim(` · ${more.join(" · ")}`)}`,
 			};
 		});
 	});
@@ -334,6 +342,73 @@ export function arrange(conversations: readonly ConversationSummary[]): Dialogue
 	}
 	rows.sort((a, b) => groupOf(a.lead) - groupOf(b.lead) || a.order - b.order);
 	return rows.map(({ lead, members }) => ({ lead, members }));
+}
+
+/** `rows` that match what's typed, every word, in their groups' order, the best match first within each. */
+function groupedFilter(rows: readonly DialogueRow[], prefix: string): DialogueRow[] {
+	const found = fuzzyFilter([...rows], prefix, rowSearchText);
+	const group = (row: DialogueRow) => groupOf(row.lead);
+	// `sort` is stable: within a group, the filter's order stands.
+	return found.sort((a, b) => group(a) - group(b));
+}
+
+/**
+ * The dialogue's counter, in place of pi-tui's `(2/48)`: the rows not done are counted by
+ * themselves, `(2/12)`, so the done ones at the end don't swell it; among the done rows,
+ * `(✓ 3/36)` counts those. pi-tui's menu draws its counter through the theme's
+ * `scrollInfo`, the one public way to change it, which every menu of the editor shares:
+ * so only the dialogue's counter is rewritten, while the editor shows `/resume `.
+ */
+export class DialogueCounter {
+	#notDone = 0;
+	#total = -1;
+
+	/** The dialogue listed `total` rows, the first `notDone` of them not done. */
+	counted(notDone: number, total: number): void {
+		this.#notDone = notDone;
+		this.#total = total;
+	}
+
+	/** pi-tui's counter `text` (`  (2/48)`), as the dialogue shows it when `open`; any other menu's as it is. */
+	rewrite(text: string, open: boolean): string {
+		const match = /^(\s*)\((\d+)\/(\d+)\)$/u.exec(text);
+		if (!open || match === null || Number(match[3]) !== this.#total) return text;
+		const [, space = "", at] = match;
+		const index = Number(at);
+		const done = this.#total - this.#notDone;
+		if (index <= this.#notDone) return `${space}(${index}/${this.#notDone})`;
+		return `${space}(${STATE_MARKS.done} ${index - this.#notDone}/${done})`;
+	}
+}
+
+/** `theme`, with the resume dialogue's counter (`DialogueCounter`) while `editor()` shows it. */
+export function dialogueTheme(
+	theme: SelectListTheme,
+	counter: DialogueCounter,
+	editor: () => CustomEditor | undefined,
+): SelectListTheme {
+	return {
+		...theme,
+		scrollInfo: (text) => theme.scrollInfo(counter.rewrite(text, editor()?.getText().startsWith("/resume ") === true)),
+	};
+}
+
+/**
+ * The row the dialogue opens on, so the key then Enter goes back: the conversation the
+ * pane showed latest (`shown`, the latest first) that isn't done, nor the one shown now's
+ * family. Going back to a conversation filed away is rarely the point, so a done one is
+ * passed over for the one before it. With none, the first row: what wants the user most.
+ */
+export function backTo(rows: readonly DialogueRow[], shown: readonly number[], current: number | undefined): number {
+	const rowOf = (number: number) => rows.findIndex((row) => row.members.some((each) => each.number === number));
+	const here = current === undefined ? -1 : rowOf(current);
+	for (const number of shown) {
+		const at = rowOf(number);
+		if (at < 0 || at === here) continue;
+		if (rows[at]?.members.find((each) => each.number === number)?.state === "done") continue;
+		return at;
+	}
+	return 0;
 }
 
 /** What a row is called: its lead's name, else its family's, else its first message. */

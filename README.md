@@ -60,11 +60,13 @@ argument is picked from a menu of its own, with the arrows and Enter:
 - `/model` and `/thinking`: the models the daemon has credentials for, and the levels
   the conversation's model supports (one it doesn't is clamped, as pi clamps it).
 - `/resume`: every conversation, grouped by state (below), each group newest first, and
-  filtered as you type (every word must match). A conversation's forks share its row,
-  with a count (`+2 forks`), and `/tree` picks among them. Each row shows the state's
-  mark, the number, the name (or the first message), and the directory when it isn't
-  this one. It opens with the conversation this pane showed before highlighted, so
-  Enter goes back to it. **Ctrl+R** opens it, over a draft too, which comes back if it
+  filtered as you type (every word must match; what's left stays in its groups). A
+  conversation's forks share its row, with a count (`+2 forks`), and `/tree` picks
+  among them. Each row shows the state's mark, the number, the name (or the first
+  message), and the directory when it isn't this one. Its counter counts the
+  conversations not done, `(2/12)`; past them, the done ones by themselves, `(✓ 3/36)`.
+  It opens with the conversation this pane showed last highlighted, so Enter goes back
+  to it; one that's done is passed over for the one shown before it. **Ctrl+R** opens it, over a draft too, which comes back if it
   closes without a pick (Esc, or Ctrl+R again); **← on an empty editor** opens it as
   well. (Both, for now: one of them is to stay.)
 - `/fork`: one of your messages. A new conversation starts with the history before it,
