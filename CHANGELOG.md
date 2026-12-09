@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/DArtagan/pier/compare/v0.9.0...v0.9.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **tui:** the resume dialogue counts what isn't done, lines names up, and goes back past done ([#34](https://github.com/DArtagan/pier/issues/34)) ([ec0075c](https://github.com/DArtagan/pier/commit/ec0075c64fea3ff9ddeaa6ceca450f3087af15bb))
+
 ## [0.9.0](https://github.com/DArtagan/pier/compare/v0.8.0...v0.9.0) (2026-12-09)
 
 
