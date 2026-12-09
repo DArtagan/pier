@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.0](https://github.com/DArtagan/pier/compare/v0.8.0...v0.9.0) (2026-12-09)
+
+
+### Features
+
+* /done, and a conversation_done tool for the model; a message sent in a done conversation reopens it ([b62c40b](https://github.com/DArtagan/pier/commit/b62c40bd60c81ff1db87b2a35fe5c3e9f4531e37))
+* /name, and a conversation_name tool for the model to name a conversation after its work ([b62c40b](https://github.com/DArtagan/pier/commit/b62c40bd60c81ff1db87b2a35fe5c3e9f4531e37))
+* conversation states (waiting, working, blocked, done), from read marks as p4's, shown in /resume, pier list and the footer ([b62c40b](https://github.com/DArtagan/pier/commit/b62c40bd60c81ff1db87b2a35fe5c3e9f4531e37))
+* the pane's title, the bell, and the tmux pane option [@pier-conversation](https://github.com/pier-conversation) for window names ([b62c40b](https://github.com/DArtagan/pier/commit/b62c40bd60c81ff1db87b2a35fe5c3e9f4531e37))
+* the resume dialogue grouped by state, forks under their parent, opening on the previous conversation, by Ctrl+R or ← on an empty editor ([b62c40b](https://github.com/DArtagan/pier/commit/b62c40bd60c81ff1db87b2a35fe5c3e9f4531e37))
+
 ## [0.8.0](https://github.com/DArtagan/pier/compare/v0.7.0...v0.8.0) (2026-12-06)
 
 
