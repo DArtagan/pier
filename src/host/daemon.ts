@@ -404,20 +404,20 @@ class ConversationAccess {
 		}, context);
 	}
 
-	/** Will marks `conversation` done, at its newest entry; false if nothing was ever sent in it. */
+	/** The user marks `conversation` done, at its newest entry; false if nothing was ever sent in it. */
 	async done(conversation: Conversation): Promise<boolean> {
-		return conversation.commit((tx) => markDone(tx, conversation.id, "will"), context);
+		return conversation.commit((tx) => markDone(tx, conversation.id, "user"), context);
 	}
 
-	/** Will names `conversation`; with no name, he clears his, and the model may name it again. */
+	/** The user names `conversation`; with no name, the user's name is cleared, and the model may name it again. */
 	async name(conversation: Conversation, name: string | undefined): Promise<string | undefined> {
 		const cleaned = name === undefined ? "" : cleanName(name);
 		await conversation.commit(async (tx) => {
 			const marks = await tx.doc(ConversationMarksDoc, conversation.id);
 			if (cleaned !== "") {
 				marks.name = cleaned;
-				marks.nameBy = "will";
-			} else if (marks.nameBy === "will") {
+				marks.nameBy = "user";
+			} else if (marks.nameBy === "user") {
 				delete marks.name;
 				delete marks.nameBy;
 			}

@@ -287,7 +287,7 @@ export interface DialogueRow {
 	readonly members: readonly ConversationSummary[];
 }
 
-/** The dialogue's groups, in order: what wants Will first, what's filed away last. */
+/** The dialogue's groups, in order: what wants the user first, what's filed away last. */
 const GROUP: Record<ConversationState | "ongoing", number> = {
 	waiting: 0,
 	working: 1,
@@ -447,7 +447,7 @@ export function asPicker(editor: CustomEditor): void {
 /**
  * The keys that open the resume dialogue, `/resume`'s menu, on the conversation shown
  * before: Ctrl+R (pi's `app.session.resume`, which has no key of its own in pi), with or
- * without a draft, and ← on an empty editor (Will is to keep one of them: `todos/navigation.md`).
+ * without a draft, and ← on an empty editor (one of them is to stay: `todos/navigation.md`).
  * A draft is put aside while the dialogue is open, and given back when it closes: by Esc,
  * by Ctrl+R again, by a pick (the draft stays with the pane, as across `/resume`), or by
  * the editor no longer holding `/resume `.

@@ -935,8 +935,8 @@ describe("daemon", () => {
 			await connected.request("submit", { text: "hi" });
 			await until(conversation, (view) => idle(view) && answered("answered")(view));
 			expect((await connected.request("done", {})).marked).toBe(true);
-			expect(await listed(connected, conversation.id)).toMatchObject({ state: "done", done: { by: "will" } });
-			await expect.poll(() => conversation.marks.done?.by).toBe("will");
+			expect(await listed(connected, conversation.id)).toMatchObject({ state: "done", done: { by: "user" } });
+			await expect.poll(() => conversation.marks.done?.by).toBe("user");
 
 			// Attaching again leaves it done.
 			const other = await client();
@@ -975,10 +975,10 @@ describe("daemon", () => {
 			});
 			await expect.poll(() => conversation.marks.name).toBe("The model's name");
 
-			expect(await connected.request("name", { name: "  Will's name. " })).toEqual({ name: "Will's name" });
+			expect(await connected.request("name", { name: "  The user's name. " })).toEqual({ name: "The user's name" });
 			await connected.request("submit", { text: "go on" });
 			await until(conversation, (view) => idle(view) && answered("kept")(view));
-			expect((await listed(connected, conversation.id))?.name).toBe("Will's name");
+			expect((await listed(connected, conversation.id))?.name).toBe("The user's name");
 
 			expect(await connected.request("name", {})).toEqual({});
 			expect((await listed(connected, conversation.id))?.name).toBeUndefined();

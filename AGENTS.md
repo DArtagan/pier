@@ -42,6 +42,8 @@ shows exactly what changed, and fails loudly when its text doesn't match.
 - **Larger changes go on a branch in a worktree under `.worktrees/`** (gitignored):
   `git worktree add -b <branch> .worktrees/<branch> main`. It's on GitHub as
   `DArtagan/pier`; merge through a pull request, where CI runs `devenv test`.
+- **Reply to review comments on a pull request; never resolve the threads.** Will
+  resolves each one himself once he has read the reply.
 - **Commits are [Conventional Commits](https://www.conventionalcommits.org/)**, checked
   by the `convco` hook: release-please makes versions and `CHANGELOG.md` from them. Only
   `feat`, `fix`, `perf` and `revert` cut a release. A pull request with a conventional

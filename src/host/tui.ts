@@ -72,7 +72,7 @@ const HELP = [
 	"/ lists the commands; /model, /thinking, /resume, /fork and /tree open a menu to pick from (↑↓, Enter).",
 	"Ctrl+R, or ← on an empty editor, opens /resume on the conversation shown before: Enter goes back, typing filters.",
 	"  Esc (or Ctrl+R again) closes it, and gives back what was typed. ◆ waiting for you, ● working, ⚠ blocked, ✓ done.",
-	"/done files the conversation away until a message is sent in it; /name <name> names it (/name alone lets Claude).",
+	"/done files the conversation away until a message is sent in it; /name <name> names it (/name alone lets the model).",
 	"/new  /earlier  /compact [instructions]",
 	"/quit (or /exit), or Ctrl+C on an empty editor, leaves; a run goes on without you, and Esc is what stops it.",
 	"Ctrl+Z suspends pier to the shell, as job control does; `fg` brings it back. A run goes on meanwhile.",
@@ -492,8 +492,8 @@ export async function runTui(options: TuiOptions): Promise<number> {
 				const named = await client.request("name", argument === "" ? {} : { name: argument });
 				status(
 					named.name === undefined
-						? "your name for it is cleared: Claude may name it"
-						: `named “${named.name}”; Claude won't rename it`,
+						? "your name for it is cleared: the model may name it"
+						: `named “${named.name}”; the model won't rename it`,
 				);
 				return;
 			}

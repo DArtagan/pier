@@ -16,8 +16,8 @@ import {
 } from "@earendil-works/pi-durable";
 import { obj, str } from "@earendil-works/pi-schema";
 
-/** Who named a conversation, or marked it done. */
-export type MarkedBy = "will" | "model";
+/** Who named a conversation, or marked it done: the user (`/name`, `/done`), or the model (its tools). */
+export type MarkedBy = "user" | "model";
 
 /** A conversation's own marks (`ConversationMarksDoc`). */
 // A type, not an interface: Durable's documents are `JsonObject`s, which an interface isn't.
@@ -25,7 +25,7 @@ export type MarkedBy = "will" | "model";
 export type ConversationMarks = {
 	/** What the conversation is for, in a person's words; none until named. */
 	name?: string;
-	/** Who named it: a name Will gave is never changed by the model. */
+	/** Who named it: a name the user gave is never changed by the model. */
 	nameBy?: MarkedBy;
 	/**
 	 * Marked done, at the newest entry then. A user message after `at` makes it ongoing
@@ -58,7 +58,7 @@ export type ConversationState = "blocked" | "working" | "waiting" | "done";
 
 /**
  * The conversation's done mark, unless a user message came after it: sending a message
- * in a done conversation makes it ongoing again (Will, 2026-12-02). `newestUser` is the
+ * in a done conversation makes it ongoing again. `newestUser` is the
  * newest user message's entry.
  */
 export function standingDone(
@@ -186,7 +186,7 @@ export const ConversationDone = defineTool({
 	},
 });
 
-/** The model names the conversation, unless Will has. Naming twice is naming once, so it may rerun. */
+/** The model names the conversation, unless the user has. Naming twice is naming once, so it may rerun. */
 export const ConversationName = defineTool({
 	name: "conversation_name",
 	description: NAME_DESCRIPTION,
@@ -198,7 +198,7 @@ export const ConversationName = defineTool({
 		const wanted = cleanName(name);
 		const result = await api.commit(async (tx) => {
 			const marks = await tx.doc(ConversationMarksDoc, api.conversationId);
-			if (marks.nameBy === "will") return { changed: false, name: marks.name ?? "" };
+			if (marks.nameBy === "user") return { changed: false, name: marks.name ?? "" };
 			if (wanted === "") return { changed: false, name: marks.name ?? "" };
 			marks.name = wanted;
 			marks.nameBy = "model";

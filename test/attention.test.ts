@@ -118,7 +118,7 @@ describe("the conversation shown", () => {
 	});
 
 	it("isn't done once a message is sent after the mark, before the daemon says so", () => {
-		const done = { done: { by: "will" as const, at: 2 as EntryId } };
+		const done = { done: { by: "user" as const, at: 2 as EntryId } };
 		expect(shownState({ view: viewOf(userMessage(1), answer(2, 1)), busy: false, blocked: false, marks: done })).toBe(
 			"done",
 		);

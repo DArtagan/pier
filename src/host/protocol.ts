@@ -115,9 +115,9 @@ const Params = {
 	 * before any answer), while it had focus: its read mark rises to it, and never falls.
 	 */
 	read: obj({ answeredAt: int({ minimum: 0 }) }),
-	/** Will marks the attached conversation done, as `/done` does; a message sent in it after makes it ongoing again. */
+	/** The user marks the attached conversation done, as `/done` does; a message sent in it after makes it ongoing again. */
 	done: none,
-	/** Will names the attached conversation, as `/name` does; without a name, his is cleared, and the model may name it. */
+	/** The user names the attached conversation, as `/name` does; without a name, the user's is cleared, and the model may name it. */
 	name: obj({ name: opt(str()) }),
 	/**
 	 * A page of the attached conversation's entries, for `ConversationTranscript`'s loader.
@@ -139,7 +139,7 @@ export interface ConversationSummary {
 	readonly cwd?: string;
 	/** The first user message, cut short. (An empty conversation isn't listed.) */
 	readonly title?: string;
-	/** Its name, given by Will (`/name`) or the model (`conversation_name`); shown in place of the title. */
+	/** Its name, given by the user (`/name`) or the model (`conversation_name`); shown in place of the title. */
 	readonly name?: string;
 	readonly busy: boolean;
 	/** Its state (`stateOf`): none while it's simply ongoing. */

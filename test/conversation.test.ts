@@ -34,7 +34,7 @@ describe("a conversation's state", () => {
 	});
 
 	it("is done until a user message comes after the mark", () => {
-		const marks = { done: { by: "will" as const, at: 10 as EntryId } };
+		const marks = { done: { by: "user" as const, at: 10 as EntryId } };
 		expect(standingDone(marks, 9 as EntryId)).toEqual(marks.done);
 		expect(standingDone(marks, undefined)).toEqual(marks.done);
 		expect(standingDone(marks, 11 as EntryId)).toBeUndefined();
@@ -87,23 +87,21 @@ describe("the model's tools", () => {
 	const newestUser = async (conversation: Conversation) =>
 		(await conversation.entries({}, 50, undefined, context)).items.find((entry) => entry.kind === "pi.user")?.id;
 
-	it("conversation_done marks it done, and a user message after undoes it", async () => {
+	// What these tools leave in the store. How a message sent after undoes done is
+	// `standingDone`'s (above), and the daemon's tests check both through the socket.
+	it("conversation_done marks it done, by the model, with its reason, at the newest entry", async () => {
 		faux.setResponses([
 			fauxAssistantMessage(fauxToolCall("conversation_done", { reason: "PR #23 merged" }), { stopReason: "toolUse" }),
 			fauxAssistantMessage("Glad to help."),
-			fauxAssistantMessage("Back at it."),
 		]);
 		const conversation = await open();
 		await send(conversation, "merged, thanks");
 		const marked = await marks(conversation);
 		expect(marked.done).toMatchObject({ by: "model", reason: "PR #23 merged" });
 		expect(standingDone(marked, await newestUser(conversation))).toBeDefined();
-
-		await send(conversation, "one more thing");
-		expect(standingDone(await marks(conversation), await newestUser(conversation))).toBeUndefined();
 	});
 
-	it("conversation_name names it, and changes nothing after Will has named it", async () => {
+	it("conversation_name names it, and changes nothing after the user has named it", async () => {
 		faux.setResponses([
 			fauxAssistantMessage(fauxToolCall("conversation_name", { name: "Re-encode the discs." }), {
 				stopReason: "toolUse",
@@ -120,10 +118,10 @@ describe("the model's tools", () => {
 		await conversation.commit(async (tx) => {
 			const doc = await tx.doc(ConversationMarksDoc, conversation.id);
 			doc.name = "Robin Hood discs";
-			doc.nameBy = "will";
+			doc.nameBy = "user";
 		}, context);
 		await send(conversation, "and now?");
-		expect(await marks(conversation)).toMatchObject({ name: "Robin Hood discs", nameBy: "will" });
+		expect(await marks(conversation)).toMatchObject({ name: "Robin Hood discs", nameBy: "user" });
 		const answer = (await conversation.entries({}, 50, undefined, context)).items.find(
 			(entry) => entry.kind === "pi.tool-result",
 		);
@@ -132,7 +130,7 @@ describe("the model's tools", () => {
 
 	it("marks nothing done before anything was sent", async () => {
 		const conversation = await open();
-		expect(await conversation.commit((tx) => markDone(tx, conversation.id, "will"), context)).toBe(false);
+		expect(await conversation.commit((tx) => markDone(tx, conversation.id, "user"), context)).toBe(false);
 		expect((await marks(conversation)).done).toBeUndefined();
 	});
 });
