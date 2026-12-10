@@ -304,12 +304,8 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
     (2026-12-10) the middle two are built, unreleased; no release, no terminal client.
   - **Keep the layer in p4's shape** as Will's tools are added: each a Durable
     `defineTool` in `src/layer/`, with a `replay` setting, nothing reaching
-    `src/host/`. Code mode is decided with the first tool: p4 installs Durable's code
-    mode first, puts every tool but read, write, edit, bash and subagent behind it
-    (found with `api()`, called from scripts), and gives each a structured output
-    schema. The pieces are in pier's dependencies already
-    (`@earendil-works/pi-durable/codemode`, `pi-codemode`). Untested: how well Claude,
-    through Claude Code, uses it; that needs the gate.
+    `src/host/`. Code mode is decided with the first tool ("Code mode, for that
+    decision", below).
   - **pi-claude-code as a p4 model provider**, when p4 publishes a release (not
     before: `docs/principles.md`, section 2): a kind implementing `ModelProviderV1`
     with request code (`ModelProviderCode`, `/v1/worker`) and model definitions
@@ -347,6 +343,63 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
     "frozen layers" list of what a session may not reshape without asking, and a memory
     budget (p4's is 55 MiB a session worker; pier's daemon, with every conversation in
     one process, has never been measured).
+
+## Code mode, for that decision
+
+Read at Durable 1.9.0 and p4 `cc2a1db91`, 2026-12-10, for the call `docs/principles.md`
+leaves to the first of Will's tools. Nothing of it is built in pier.
+
+- **What it is.** `createCodemodeExtension({ sandbox })`
+  (`@earendil-works/pi-durable/codemode`) adds one tool, `codemode`: the model writes
+  JavaScript that calls the conversation's tools as `await tools.<name>(args)`, in a
+  QuickJS VM (`@earendil-works/pi-codemode`, already in pier's `node_modules` as
+  Durable's dependency). Each call is a nested tool call, and only the script's output
+  reaches the model. Scripts have no timers, `fetch`, `process` or modules: their one
+  capability is calling tools. `store(key, value)` and `load(key)` keep JSON per
+  conversation.
+- **How the model finds tools (1.9.0).** A `codemode` prompt section lists each
+  namespace in one line and names the tools the model isn't offered directly.
+  `inlineBudget` now defaults to 0, so no declarations sit in the prompt: a script
+  calls `api(namespace)` for its signatures, `api("github.get_me")` for one tool, or
+  `api({ query })` to search, before first use. A tool's name may be written in any
+  case or punctuation (`tools.Bash`). The `codemode` tool's description is about a
+  third as long as before. `searchTools()` and `describeTool()` still answer, for
+  scripts written against them. The coding agent's codemode shares the same section
+  and description (pi-codemode's).
+- **It survives a restart.** The sandbox is deterministic (a virtual clock, seeded
+  randomness), and each result a script gets is journaled before it's delivered, so a
+  rerun after a crash replays the journal, reattaches to its nested calls by key and
+  goes on, rather than calling tools twice. It ends in an error instead if the script
+  takes another path, or the sandbox's fingerprint (its heap cap among it) or code
+  mode's version changed. This is the property pier wants of any tool
+  (`docs/principles.md`, "Every tool says whether it may rerun"), and Durable gives it
+  to scripts whole.
+- **What a tool behind it needs.** A `structuredOutputSchema` and `structuredOutput`,
+  so scripts get values, not text (`tools.bash()` resolves to `{ output, exitCode, … }`,
+  also for a nonzero exit). A description whose first sentence stands alone (indexes and
+  search results show only that), the contract (formats, ids, units, paging) in the
+  field descriptions, and errors worded as the fix. A namespace per extension
+  (`namespace: { name, description, instructions? }`), as one per MCP server.
+- **How p4 uses it** (`apps/p4/docs/harness.md`, "Code mode";
+  `plugins/harness/codemode.ts`). Installed first, with `models: false` and no
+  `tool_search`. Every tool is behind it unless `direct: true`; read, write, edit, bash
+  and subagent are direct. A worker thread per script, its VM capped at 64 MiB (fixed:
+  the cap is part of the fingerprint), no CPU limit beyond the script's `timeout_ms`.
+  The sandbox starts at the first script, so a session that runs none loads no wasm.
+  Tools are named `<noun>__<verb>` (decision 226), reached as `tools.<noun>.<verb>()`.
+- **Claude, through Claude Code.** pi-claude-code shows pi's tools to Claude Code as
+  an inert MCP inventory, and hands each call back to pi (its `ARCHITECTURE.md`). So
+  `codemode` reaches Claude as one more MCP tool, and the scripts' nested calls never
+  pass through Claude Code at all: they run in Durable. Nothing Earendil has published
+  says how well Claude writes these scripts through Claude Code; neither pi-claude-code
+  nor p4's docs mention the other. The gate would show it, with one of Will's tools
+  behind code mode and a turn that has to find it with `api()`.
+- **What it would cost pier.** One extension in the layer, installed before the
+  others, and a sandbox (`new CodemodeSandbox({ memoryLimitBytes })`, p4's numbers to
+  start from). pier's client draws a `codemode` call as a tool it doesn't know (its
+  arguments, then its output) until it gets a renderer; the call's `details` list the
+  nested calls, which a renderer could show. The prompt grows by the section, a line a
+  namespace; with only direct tools, by nothing beyond the tool.
 
 ## Prior art
 

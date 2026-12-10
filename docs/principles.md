@@ -60,7 +60,8 @@ these rest on are in `AGENTS.md` and `docs/upstream.md`; the history behind them
   none, so `read` is answered `interrupted` too; that's upstream's choice.
 - **Code mode is decided when the first of Will's tools lands** (Will, 2026-12-06:
   *"When our first tool lands."*). p4 puts every tool but read, write, edit, bash and
-  subagent behind Durable's code mode (`docs/upstream.md`, "Staying aligned with p4").
+  subagent behind Durable's code mode. What it is, what it costs, and what's unknown of
+  it through Claude Code: `docs/upstream.md`, "Code mode, for that decision".
 - **pier's stored data is versioned** (Will, 2026-12-06: *"Yes please."*; p4's
   `docs/data.md`). A change to the shape of a document pier stores bumps its
   `version`, with a `migrate` and a test that opens a store written before it.
