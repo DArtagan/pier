@@ -127,9 +127,15 @@ existed.
   refuses, so it's the first update that can't be rolled back without a backup.
 - **2026-12-10, pi 1.9.0 on Node 26.12.1: 38/38** (Claude Code 2.1.336), the same
   checks. The cache 96–98% on a second turn, 97% on a first turn in a new process, 97%
-  after 6 minutes idle. The SQLite schema stays 3. The update script's store step
-  counted 0 conversations on the live store's copy, since `pier list` had put a state
-  mark before each number (0.9.0); it now counts all 50.
+  after 6 minutes idle. The SQLite schema stays 3, but 1.9.0 stores `pi.live` at
+  version 4, which pier on 1.8.0 can't read: the update is one-way, though its
+  changelog files the change under "Changed" and the update script, which tried the old
+  pier only when the schema rose, called it two-way. Found by trying the old pier on a
+  copy by hand, before the pull request merged. The daemon now copies the store before
+  a document's version rises too, and the script tries the old pier on every update.
+  The script's store step had also counted 0 conversations on the live store's copy,
+  since `pier list` had put a state mark before each number (0.9.0); it now counts all
+  50.
 
 **The prompt cache**, measured on 2026-11-13 with a 6-minute idle between two turns:
 
