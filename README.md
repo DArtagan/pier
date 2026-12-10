@@ -7,7 +7,7 @@ Like a pier: it stays put, and boats tie up and cast off.
 **Status:** a deliberately thin slice, in daily use: a daemon, a Unix socket, and a
 terminal client drawn with pi's own components. Claude runs on a Durable Harness
 through Claude Code, with your Claude subscription, and survives a crash mid-tool, Esc,
-compaction and forks (pi 1.8.0). See [`todos/`](todos/) for what's next.
+compaction and forks (pi 1.9.0). See [`todos/`](todos/) for what's next.
 
 ## Use
 
@@ -351,7 +351,7 @@ conversation can reach is the place to revisit this.
 
 ## Versions
 
-pi's packages are pinned exactly in `package.json`, all to one release (1.8.0). Pi
+pi's packages are pinned exactly in `package.json`, all to one release (1.9.0). Pi
 Durable is experimental, and breaking changes land in minor and even patch releases,
 so bump them together and deliberately, as `docs/updating.md` says.
 

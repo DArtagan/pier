@@ -171,8 +171,8 @@ commit messages, `docs/upstream.md`, and the report at the end.
   shell fails to build, `git checkout devenv.lock` and update inputs one at a time
   (`devenv update devenv`, `devenv update git-hooks`, `devenv update nixpkgs`), keeping
   the ones that build. devenv-nixpkgs' rolling branch can break a hook's build:
-  convco's (libgit2-sys) fails at rolling `958ba64` (2026-11-16), on 2026-11-23 and
-  2026-11-29. A nixpkgs held back for that says so in its commit, and the next update
+  convco's (libgit2-sys) fails at rolling `958ba64` (2026-11-16), on 2026-11-23,
+  2026-11-29 and 2026-12-10. A nixpkgs held back for that says so in its commit, and the next update
   tries again. `devenv update` writes the lock without a final newline, which the
   end-of-file hook adds, failing the first commit: stage it again.
 - **Run every check inside the devenv shell**, so it runs on its Node:
@@ -201,7 +201,10 @@ In order, cheapest first; stop and fix at the first failure.
    - copies the live store with SQLite's `VACUUM INTO`, which reads a live database
      consistently (the system may have no `sqlite3`);
    - starts the new pier's daemon on the copy, lists every conversation, and counts the
-     reports in its log (`store-new.log`): every conversation should list, with none;
+     reports in its log (`store-new.log`): every conversation should list, with none.
+     Check its count against `pier list --all` on the live daemon (a line per family,
+     plus its `+N forks`): a count of 0 once meant the step's parsing had gone stale
+     (1.9.0), not an empty store;
    - reads `durable_schema` before and after. If the release raised it (1.8.0 took it
      from 2 to 3), the update is one-way: it checks the new daemon copied the store
      before migrating it, starts the old pier (`main`) on the migrated store,

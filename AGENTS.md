@@ -54,7 +54,7 @@ shows exactly what changed, and fails loudly when its text doesn't match.
 ## Working with Pi Durable
 
 - **Experimental, and pinned.** Every `@earendil-works/*` package is pinned exactly,
-  all to one release (1.8.0). It needn't match the pi nixpkgs ships: pier gets its
+  all to one release (1.9.0). It needn't match the pi nixpkgs ships: pier gets its
   packages from its own lockfile (see README, "Versions"). Breaking changes land in
   minor releases (1.5.0 had about two dozen), and in patch releases too (1.6.1 had
   seven in Durable). Bump them together, by

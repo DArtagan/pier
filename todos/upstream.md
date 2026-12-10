@@ -50,7 +50,7 @@ upstream, pier drops the workaround and the entry here goes.
 - **The change.** Export `InteractiveThemeController` (or `setTerminalColors`) and
   `theme` from the package's entry, beside `initTheme`, which is already exported.
 - **Related, smaller.** Also not exported, and rebuilt by pier: `formatTokens`,
-  `getModelSearchText`, `WorkingStatusIndicator`, the app keymap (`KEYBINDINGS`),
+  `getModelSearchText` and `getModelSearchPenalty`, `WorkingStatusIndicator`, the app keymap (`KEYBINDINGS`),
   `createInteractiveTui` and `createChatViewport`. One request could list them all.
 
 ### pi-claude-code: a working directory per request

@@ -8,12 +8,14 @@ versions pier runs; an update replaces what changed (`docs/updating.md`).
 ## Pi Durable, as pier uses it
 
 Read from Durable 1.6.0's source and changelogs (a clone at `v1.6.0`), 2026-11-23, and
-again at `v1.7.0`, 2026-11-29, and `v1.8.0`, 2026-12-06. 1.6.1 tagged Durable's unions
-with `kind` and split the transaction form of `submit()` into `admit()`; 1.7.0's changes
-are internal. 1.8.0 stores indexed strings as plain text (SQLite schema 3, below), adds a
-required `flushDir` to `FileSystem` (pier implements none), refuses task kinds,
-document kinds and keys with a lone surrogate or NUL, and adds a second image
-processor (`@earendil-works/pi-durable/images/pi-images`).
+again at `v1.7.0`, 2026-11-29, `v1.8.0`, 2026-12-06, and `v1.9.0`, 2026-12-10. 1.6.1
+tagged Durable's unions with `kind` and split the transaction form of `submit()` into
+`admit()`; 1.7.0's changes are internal. 1.8.0 stores indexed strings as plain text
+(SQLite schema 3, below), adds a required `flushDir` to `FileSystem` (pier implements
+none), refuses task kinds, document kinds and keys with a lone surrogate or NUL, and
+adds a second image processor (`@earendil-works/pi-durable/images/pi-images`). 1.9.0
+gives a retry backoff its start (`from`, beside `at`), stops re-sending the whole prompt
+when sections or tools change order (below), and adds code mode's `api()` lookup.
 
 - **A library, not an app.** A harness: storage, tasks, conversations, extensions,
   compaction. The coding agent (`pi`) doesn't use it, and pi 1.2.0 removed the
@@ -26,8 +28,9 @@ processor (`@earendil-works/pi-durable/images/pi-images`).
     it, and pier at 1.7.0 then refuses it: "SQLite schema version 3 is newer than
     supported version 2" (tried 2026-12-06, on a copy). Going back from 1.8.0 needs the
     backup from before the update.
-  - A document's version (`pi.live` 3, `pi.agent` 1, …; pier's own are 1): reading a
-    newer one throws.
+  - A document's version (`pi.live` 4 from 1.9.0, `pi.agent` 1, …; pier's own are 1):
+    reading a newer one throws. 1.9.0 migrates `pi.live` 3 on read, so the same store
+    goes forward without a step of its own.
   - A task's version (`pi.tool` 4 and `pi.generation` 3 from 1.6.0 to 1.8.0, 3 and 2 in
     1.5.2): an older Harness leaves a newer task `blocked`, `task_too_old`.
 
@@ -113,7 +116,11 @@ processor (`@earendil-works/pi-durable/images/pi-images`).
   runs in the background while the conversation goes on, and places its summary at the
   next turn boundary.
 - **The prompt** is built from extensions' sections and stored as positional `system`
-  messages; only what changed is sent again. `beforeRequest` on `GenerationTask` sees
+  messages; only what changed is sent again, in one `pi.system` entry. A section keeps
+  its place when its value changes; a new one, or one that comes back after a request
+  without it (pier's `project_context` and `skills` when a directory has none), is
+  appended. Before 1.9.0, a section that came back out of order re-sent the whole
+  prompt. The extensions' order returns at the next compaction's baseline. `beforeRequest` on `GenerationTask` sees
   a request's messages just before the model call.
 - **Tools' environment.** The Harness's `env` callback builds one per tool call from
   the conversation (its id, `cwd`, committed reads):
@@ -150,8 +157,9 @@ processor (`@earendil-works/pi-durable/images/pi-images`).
   the components and pi's tool definitions' renderers. Not exported: the theme
   instance and theme controller (pier imports them from `dist/` by path), the working
   indicator, the app keymap, `createAllToolRenderers`, `formatTokens`,
-  `getModelSearchText`, `createInteractiveTui` and `createChatViewport` (pier rebuilds
-  what it needs).
+  `getModelSearchText` and `getModelSearchPenalty` (a model's `label` matched, its
+  `rank` demoting it among similar matches, since 1.9.0), `createInteractiveTui` and
+  `createChatViewport` (pier rebuilds what it needs).
 - **pi-tui's `render()`** returns `readonly string[]`, and a `Container` returns the
   same cached array while its children are unchanged, so output must be copied before
   it's changed. Enter on a menu submits only from the command-name menu; pier's
@@ -160,7 +168,7 @@ processor (`@earendil-works/pi-durable/images/pi-images`).
   (`confirmAutocomplete`); pier binds that action rather than catching the key ahead of
   the editor.
 - **pi-claude-code** is pinned to `d5b5e04` (2026-11-05), its newest commit on
-  2026-11-29.
+  2026-12-10.
 - **Isolation, for later:** `@earendil-works/pi-env` runs tools on another machine
   through a small Rust daemon over SSH, while the harness and credentials stay local;
   Gondolin runs QEMU or krun micro-VMs. For that work to take up: pier trusts every
@@ -216,15 +224,16 @@ processor (`@earendil-works/pi-durable/images/pi-images`).
       estimates" (2026-11-14), and its dates slipped anyway. pier's vision keys its
       steps to events (a release, a web UI covering pier's), and checks them at each
       pi update rather than on a date.
-- **p4**, p3's replacement (`apps/p4/` on `main`, read at `105d49e20`, 2026-12-06; 1,389
-  commits since 2026-11-30, 1,334 of them Mario's; read through its docs):
+- **p4**, p3's replacement (`apps/p4/` on `main`, read at `105d49e20`, 2026-12-06, and
+  at `cc2a1db91`, 2026-12-10, 738 commits later; read through its docs):
   - **The same aim and shape as p3:** "One Pi per person: a server on your machine with
     a worker per session, and the command `p4` that runs it, built on Chord and
     Durable, to the target API". Data in `~/.pi/p4/<name>`, sessions without a folder
     in `~/p4-work`, the server on port 8799, the `p4` command over a private socket
     (the OS user is the trust boundary). Runs on POSIX only for now. Node 26.3.1 or
-    newer, on pi 1.8.0; `pi-codemode`, `pi-images` and `pi-telemetry` among its
-    dependencies. Nothing on npm. A macOS and a Windows app (`apps/p4-mac`,
+    newer, on pi 1.9.0; `pi-codemode`, `pi-env`, `pi-images` and `pi-telemetry` among
+    its dependencies. Nothing on npm: still `0.0.1` and private, though its Linear
+    project is now "Pi first release", one issue per feature. A macOS and a Windows app (`apps/p4-mac`,
     `apps/p4-windows`) bundle it, with a Node of their own.
   - **Everything is a thing.** A kind declares state, methods and ticks as one Chord
     contract; workspaces (a Pi, the coding app, a project, a session) hold things and
@@ -237,24 +246,33 @@ processor (`@earendil-works/pi-durable/images/pi-images`).
     (`defineExtension`, `section`, `hook`, `defineTool`), so pier's layer extensions
     are the right raw material, but each would need wrapping as a kind.
   - **Code mode is the default.** The harness installs Durable's code mode first, with
-    every kind's tools deferred behind it (the model finds them with `searchTools` and
-    calls them from scripts); only read, write, edit, bash and subagent are `direct`.
+    every kind's tools deferred behind it (the model looks them up with `api()`, since
+    Durable 1.9.0, and calls them from scripts); only read, write, edit, bash and
+    subagent are `direct`. A tool is named `<noun>__<verb>` (decision 226), which
+    scripts reach as `tools.<noun>.<verb>()`.
   - **Model providers are things implementing `ModelProviderV1`**, one kind per pi-ai
     built-in provider. A plugin adds its own kind with request code
     (`ModelProviderCode`, in `/v1/worker`), model definitions (`ModelDefinitions`) and,
     if it signs in, a credential flow. The test faux provider
     (`src/api/v1/faux-model-provider/`, 170 lines) is a complete example of the shape
     pi-claude-code would take. Claude Code isn't mentioned anywhere.
-  - **Built (2026-12-06):** 19 built-in plugins: the runner, control, things, sign-in,
-    the harness, sessions, the transcript, notes, the coding tools, environments (This
-    device only), providers, secrets, backup, the layout, chrome, home, host-bridge,
-    admin, and the coding app. **Not yet ported from p3:** the prompt (instructions
-    and skills, now the kinds `InstructionsKind` and `SkillsKind`, still a skill folder,
-    not AGENTS.md), terminals, files, subagents, the canvas and checklist. **Still
-    open:** an SSH machine's worker part (`target-api.md` §25 item 4), export and
-    import, pluggable vaults. No terminal client: p4's hosts are the server, the
-    workers and the web page, and neither its docs nor its code mention one (p3's
-    slice 27 brief was never built). Its interfaces are the page and the desktop apps.
+  - **Built (2026-12-10):** 29 built-in plugins, `admin` gone (decision 232, "Super
+    Admin removed"). Since 2026-12-06: **the prompt** (`plugins/prompt`): instructions,
+    one text people write (`workspace_instructions`, decision 225), and **AGENTS.md
+    files** at the session's location (decisions 227, 238, 244–246): walked from `/` to
+    the working folder as pi does, in each folder the first of `AGENTS.override.md`,
+    `AGENTS.md`, `AGENTS.MD`, `CLAUDE.md`, `CLAUDE.MD`, with a global file at
+    `~/.pi/p4/AGENTS.md` for now, in pi's own `project_context` format ("Project-specific
+    instructions and guidelines:", each file in `<project_instructions path=…>`), one
+    prompt section per file, keyed by its path, read again when a watcher reports; no
+    section at all when there's no file, which Durable 1.9.0's appending made possible.
+    **SSH hosts** (`plugins/ssh`, 2026-12-08): a machine kind, host-key trust, keys in
+    the vault through a private ssh-agent, pi-env's daemon deployed to the remote;
+    `target-api.md` §25 item 4 is closed. **Subagents** (2026-12-10), **terminals**
+    (2026-12-10: kept shells, the agents' `terminal__*` tools, a pane in the page),
+    files, MCP and mentions. **Still planned:** skills (`SkillsKind`, §18), export and
+    import, pluggable vaults. No terminal client: "terminals" are shells the page and
+    the agents drive, not a client; p4's interfaces are the page and the desktop apps.
   - **Its rules of work** (`docs/process.md`): "Complete and solid, never 'for later':
     no stubs, no TODOs"; Chord's primitives, never hand-made ones; every stored change
     a version bump with a migration and a test that opens the old store; each item
@@ -278,12 +296,13 @@ processor (`@earendil-works/pi-durable/images/pi-images`).
   `docs/principles.md`, sections 2 and 6, and `docs/history.md`):
   - **Read it at every pi update** (`docs/updating.md`, "Earendil's app"), with which
     apps exist, and check the triggers in `docs/vision.md` there: a p4 release; its
-    prompt (AGENTS.md) ported; an SSH machine kind; a terminal client.
+    prompt (AGENTS.md) ported; an SSH machine kind; a terminal client. At `cc2a1db91`
+    (2026-12-10) the middle two are built, unreleased; no release, no terminal client.
   - **Keep the layer in p4's shape** as Will's tools are added: each a Durable
     `defineTool` in `src/layer/`, with a `replay` setting, nothing reaching
     `src/host/`. Code mode is decided with the first tool: p4 installs Durable's code
     mode first, puts every tool but read, write, edit, bash and subagent behind it
-    (found with `searchTools`, called from scripts), and gives each a structured output
+    (found with `api()`, called from scripts), and gives each a structured output
     schema. The pieces are in pier's dependencies already
     (`@earendil-works/pi-durable/codemode`, `pi-codemode`). Untested: how well Claude,
     through Claude Code, uses it; that needs the gate.
