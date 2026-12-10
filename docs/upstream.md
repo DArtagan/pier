@@ -29,8 +29,12 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
     supported version 2" (tried 2026-12-06, on a copy). Going back from 1.8.0 needs the
     backup from before the update.
   - A document's version (`pi.live` 4 from 1.9.0, `pi.agent` 1, …; pier's own are 1):
-    reading a newer one throws. 1.9.0 migrates `pi.live` 3 on read, so the same store
-    goes forward without a step of its own.
+    reading a newer one throws. 1.9.0 migrates `pi.live` 3 when it reads it, and stores
+    4 when it next writes it, so the store goes forward without a step of its own, but
+    not back: pier at 1.8.0 then fails on it, "Document 35601 (pi.live) has newer
+    version 4 than 3" (tried 2026-12-10, on a copy). The changelog lists it under
+    "Changed", not "Breaking Changes". Since 1.9.0, pier's daemon copies the store before
+    either upgrade, and refuses a store with a newer schema or document version.
   - A task's version (`pi.tool` 4 and `pi.generation` 3 from 1.6.0 to 1.8.0, 3 and 2 in
     1.5.2): an older Harness leaves a newer task `blocked`, `task_too_old`.
 

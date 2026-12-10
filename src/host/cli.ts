@@ -23,7 +23,7 @@ import { daemonAnswers, startDaemon } from "./daemon.ts";
 import { defaultModel, defaultThinkingLevel } from "./defaults.ts";
 import { skillPaths, socketPath, stateDir } from "./paths.ts";
 import type { AttachTarget } from "./protocol.ts";
-import { backupBeforeUpgrade, CURRENT_SCHEMA, newerStoreHint, restore } from "./store-backup.ts";
+import { backupBeforeUpgrade, newerStoreHint, restore, upgradeLine } from "./store-backup.ts";
 import { runTui, type TuiMode, takeTuiMode } from "./tui.ts";
 
 const USAGE = "usage: pier [--tui-mode fullscreen|regular] [new | resume <number> | list [--all] | daemon | restore]";
@@ -128,9 +128,7 @@ async function daemon(): Promise<number> {
 	if (newer !== undefined) throw new Error(newer);
 	// Before this pier's Durable migrates the store, which the pier before can't then read.
 	const backup = backupBeforeUpgrade(store);
-	if (backup !== undefined) {
-		log(`upgrading the store from schema ${backup.schema} to ${CURRENT_SCHEMA}; a copy from before: ${backup.path}`);
-	}
+	if (backup !== undefined) log(upgradeLine(backup));
 	const models = await ModelRuntime.create({ allowModelNetwork: false, refreshOnCreate: false });
 	models.registerNativeProvider(await loadClaudeCodeProvider());
 	const running = await startDaemon({
