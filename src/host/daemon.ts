@@ -614,6 +614,8 @@ class ConversationAccess {
 			provider: model.provider,
 			id: model.id,
 			...(model.name === undefined || model.name === model.id ? {} : { name: model.name }),
+			...(model.label === undefined ? {} : { label: model.label }),
+			...(model.rank === undefined ? {} : { rank: model.rank }),
 			thinkingLevels: getSupportedThinkingLevels(model),
 		}));
 	}

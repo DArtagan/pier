@@ -167,6 +167,24 @@ describe("the commands' menu", () => {
 		expect(sent).toEqual(["/model claude-code/claude-sonnet-5"]);
 	});
 
+	it("shows a model's label and matches it, and puts a lower rank first among similar matches, as pi does", async () => {
+		// llama.cpp's: a preset, and the cached copy of its model file, which pi-ai ranks below it.
+		const llama: ModelSummary[] = [
+			{ provider: "llama", id: "gemma-4-12b", label: "hf cache", rank: 1, thinkingLevels: ["off"] },
+			{ provider: "llama", id: "gemma-4-12b-it", label: "preset", thinkingLevels: ["off"] },
+		];
+		const { editor: target } = editor({ ...source, models: async () => [...MODELS, ...llama] });
+		await type(target, "/model gemma");
+		const shown = menu(target);
+		expect(shown).toContain("llama · preset");
+		expect(shown).toContain("llama · hf cache");
+		expect(shown.indexOf("gemma-4-12b-it")).toBeLessThan(shown.indexOf("llama · hf cache"));
+		const { editor: byLabel } = editor({ ...source, models: async () => [...MODELS, ...llama] });
+		await type(byLabel, "/model hf cache");
+		expect(menu(byLabel)).toContain("gemma-4-12b ");
+		expect(menu(byLabel)).not.toContain("gemma-4-12b-it");
+	});
+
 	it("lists conversations for /resume, forks in their family's row, and filters as letters follow", async () => {
 		const { editor: target, sent } = editor();
 		await type(target, "/resume ");

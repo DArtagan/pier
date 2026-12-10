@@ -91,16 +91,21 @@ export interface CommandSource {
 /** pi's text to match a model against (`getModelSearchText`; not exported). */
 function modelSearchText(model: ModelSummary): string {
 	const name = model.name === undefined ? "" : ` ${model.name}`;
-	return `${model.id} ${model.provider} ${model.provider}/${model.id} ${model.provider} ${model.id}${name}`;
+	const label = model.label === undefined ? "" : ` ${model.label}`;
+	return `${model.id} ${model.provider} ${model.provider}/${model.id} ${model.provider} ${model.id}${name}${label}`;
 }
+
+/** pi's demotion of a model among similar matches (`getModelSearchPenalty`; not exported). */
+const modelSearchPenalty = (model: ModelSummary): number => (model.rank ?? 0) * 5;
 
 const items = <T>(
 	all: readonly T[],
 	prefix: string,
 	text: (item: T) => string,
 	item: (item: T) => AutocompleteItem,
+	penalty?: (item: T) => number,
 ): AutocompleteItem[] | null => {
-	const found = fuzzyFilter([...all], prefix, text);
+	const found = fuzzyFilter([...all], prefix, text, penalty);
 	return found.length === 0 ? null : found.map(item);
 };
 
@@ -167,14 +172,22 @@ export function commandCompletions(source: CommandSource): CombinedAutocompleteP
 			...all.filter((model) => model.provider === current?.provider),
 			...all.filter((model) => model.provider !== current?.provider),
 		];
-		return items(sorted, prefix, modelSearchText, (model) => ({
-			value: `${model.provider}/${model.id}`,
-			label: model.id,
-			description:
-				model.provider === current?.provider && model.id === current.modelId
-					? `${model.provider} (current)`
-					: model.provider,
-		}));
+		return items(
+			sorted,
+			prefix,
+			modelSearchText,
+			(model) => {
+				// As pi's: the provider, then the label ("preset", "hf cache").
+				const from = model.label === undefined ? model.provider : `${model.provider} · ${model.label}`;
+				const isCurrent = model.provider === current?.provider && model.id === current.modelId;
+				return {
+					value: `${model.provider}/${model.id}`,
+					label: model.id,
+					description: isCurrent ? `${from} (current)` : from,
+				};
+			},
+			modelSearchPenalty,
+		);
 	});
 	complete("thinking", async (prefix) => {
 		const { model, thinkingLevel } = source.current();
