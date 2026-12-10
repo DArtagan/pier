@@ -63,6 +63,7 @@ import {
 	isExpandKey,
 	isSuspendKey,
 	isThinkingKey,
+	shownResult,
 	ToolCalls,
 } from "./tool-calls.ts";
 import { WorkingLine } from "./working.ts";
@@ -1000,8 +1001,9 @@ function renderEntry(entry: EntryRecord, style: TranscriptStyle, context: number
 	if (MARKING_TOOLS.has(message.toolName)) return new Container();
 	// A tool result settles its call's component, which draws it. One whose call isn't
 	// loaded (`/earlier` brought the result's page, not the response's) draws itself until it is.
-	if (tools.result(message)) return new Container();
-	return new OrphanResult(message.toolCallId, tools, toolResultText(message));
+	const shown = shownResult(message, entry.data);
+	if (tools.result(shown)) return new Container();
+	return new OrphanResult(shown.toolCallId, tools, toolResultText(shown));
 }
 
 /** A tool result whose call isn't loaded: its last lines, until the call's component draws it. */
