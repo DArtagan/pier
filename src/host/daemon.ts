@@ -31,6 +31,7 @@ import {
 	LiveDoc,
 	type LiveState,
 	ProviderDoc,
+	type Report,
 	type Storage,
 	type TaskGraph,
 } from "@earendil-works/pi-durable";
@@ -118,6 +119,11 @@ export interface DaemonOptions {
 	/** What a new conversation runs with. */
 	model: { provider: string; modelId: string };
 	thinkingLevel?: ModelThinkingLevel;
+	/**
+	 * The most tool rounds one run takes (Durable's `maxTurns`), given to every conversation
+	 * as it's opened that has no limit of its own yet; none when undefined.
+	 */
+	maxTurns?: number;
 	/** Installed after the coding tools; default pier's prompt, and projects' skills only. */
 	extensions?: readonly Extension[];
 	/**
@@ -166,7 +172,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			},
 			// A bash call batched with a write or edit runs after it, not beside it.
 			settings: { toolExecution: "sequential" },
-			onReport: (report) => log(`report ${report.kind}: ${String(report.error)}`),
+			onReport: (report) => log(reportLine(report)),
 		},
 		context,
 	);
@@ -451,7 +457,21 @@ class ConversationAccess {
 		const opened = await this.#open(target, cwd, current);
 		// An empty conversation reused is held already, from before it was configured.
 		if (!opened.held) this.#hold(opened.conversation.id);
+		await this.#limitTurns(opened.conversation);
 		return { conversation: opened.conversation, number: opened.number, created: opened.created };
+	}
+
+	/**
+	 * Give `conversation` the daemon's turn limit, unless it has one: a new one, one from
+	 * before pier set limits, a fork (which inherits its parent's). Set as it's opened, so
+	 * it reaches every conversation that runs again; one set otherwise stays as it is.
+	 */
+	async #limitTurns(conversation: Conversation): Promise<void> {
+		const maxTurns = this.#options.maxTurns;
+		if (maxTurns === undefined) return;
+		const agent = await this.harness.snapshot(AgentDoc, conversation.id, context);
+		if (agent?.maxTurns !== undefined) return;
+		await conversation.configure({ maxTurns }, context);
 	}
 
 	/** A client no longer holds `conversation`, which it opened. */
@@ -930,6 +950,21 @@ class Connection {
 }
 
 /** A message on one line, cut short, for a listing. */
+/**
+ * A Durable report, as the daemon logs it: its kind, then what it's about, then the error.
+ * A task that crashes ended (`task_interrupted`) names its conversation, its task, why
+ * (`restart_limit`: cut off `settings.restartLimit` times in a row; `interrupted`: the
+ * host kept stopping while the model answered) and its restarts, so a crash loop shows in
+ * the journal by conversation.
+ */
+export function reportLine(report: Report): string {
+	const about =
+		report.kind === "task_interrupted"
+			? ` conversation ${report.task.conversationId}, task ${report.task.id} (${report.task.kind}), ${report.reason} after ${report.restarts} restart${report.restarts === 1 ? "" : "s"}`
+			: "";
+	return `report ${report.kind}${about}: ${String(report.error)}`;
+}
+
 function oneLine(text: string): string {
 	return text.replace(/\s+/gu, " ").trim().slice(0, 80);
 }

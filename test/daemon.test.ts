@@ -19,6 +19,7 @@ import {
 	fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
 import {
+	AgentDoc,
 	type ConversationId,
 	createRegistry,
 	defineExtension,
@@ -26,6 +27,7 @@ import {
 	type EntryRecord,
 	Harness,
 	type LiveState,
+	type Report,
 	type TranscriptView,
 } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
@@ -33,7 +35,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WebSocket, WebSocketServer } from "ws";
 import { newestShown } from "../src/host/attention.ts";
 import { AttachedConversation, connectWhenUp, DaemonError, PierClient } from "../src/host/client.ts";
-import { type Daemon, startDaemon } from "../src/host/daemon.ts";
+import { type Daemon, reportLine, startDaemon } from "../src/host/daemon.ts";
 import { PROTOCOL_VERSION } from "../src/host/protocol.ts";
 import { createPrompt } from "../src/layer/prompt.ts";
 
@@ -55,7 +57,7 @@ describe("daemon", () => {
 		await rm(dir, { recursive: true, force: true });
 	});
 
-	async function start(responses: FauxResponseStep[], releaseAfterMs?: number): Promise<void> {
+	async function start(responses: FauxResponseStep[], releaseAfterMs?: number, maxTurns?: number): Promise<void> {
 		faux.setResponses(responses);
 		const models = createModels();
 		models.setProvider(faux.provider);
@@ -66,6 +68,7 @@ describe("daemon", () => {
 			model: { provider: "faux", modelId: "faux-1" },
 			extensions: [createPrompt({ agentDir: join(dir, "agent") })],
 			...(releaseAfterMs === undefined ? {} : { releaseAfterMs }),
+			...(maxTurns === undefined ? {} : { maxTurns }),
 		});
 	}
 
@@ -171,6 +174,55 @@ describe("daemon", () => {
 		const view = await until(second.conversation, () => true);
 		expect(answered("done without you")(view)).toBe(true);
 		expect(idle(view)).toBe(true);
+	});
+
+	it("stops a run at its limit of tool rounds, which every conversation it opens gets, and goes on at a message", async () => {
+		// A model that calls a tool every turn, as a loop would; the limit is 2.
+		const round = () =>
+			fauxAssistantMessage(fauxToolCall("bash", { command: "echo round" }), { stopReason: "toolUse" });
+		await start([round(), round(), round(), fauxAssistantMessage("went on")], undefined, 2);
+		const { client: connected, conversation } = await client();
+		await conversation.attach({ kind: "new" }, dir, {});
+		const id = conversation.id;
+		if (id === undefined) throw new Error("attached without an id");
+		expect((await daemon?.harness.snapshot(AgentDoc, id, BACKGROUND_CONTEXT))?.maxTurns).toBe(2);
+		await connected.request("submit", { text: "loop" });
+		const stopped = await until(
+			conversation,
+			(view) => (view.docs["pi.live"] as LiveState | undefined)?.runFailure?.reason === "turn_limit",
+		);
+		const rounds = entries(stopped).filter((entry) => entry.kind === "pi.tool-result");
+		expect(rounds).toHaveLength(2);
+		await connected.request("submit", { text: "go on" });
+		await until(conversation, answered("went on"));
+	});
+
+	it("leaves a conversation's own turn limit as it is", async () => {
+		await start([], undefined, 2);
+		const { conversation } = await client();
+		await conversation.attach({ kind: "new" }, dir, {});
+		const id = conversation.id;
+		if (id === undefined) throw new Error("attached without an id");
+		const opened = await daemon?.harness.conversation(id, BACKGROUND_CONTEXT);
+		await opened?.configure({ maxTurns: 9 }, BACKGROUND_CONTEXT);
+		const again = await client();
+		await again.conversation.attach({ kind: "id", id }, dir, {});
+		expect((await daemon?.harness.snapshot(AgentDoc, id, BACKGROUND_CONTEXT))?.maxTurns).toBe(9);
+	});
+
+	it("logs a task that crashes ended with its conversation, its task, why and its restarts", () => {
+		const report = {
+			kind: "task_interrupted",
+			task: { id: 41, kind: "pi.tool", conversationId: 7 },
+			reason: "restart_limit",
+			restarts: 5,
+			error: new Error("Tool bash was interrupted 5 times in a row; it is not run again"),
+		} as unknown as Report;
+		expect(reportLine(report)).toBe(
+			"report task_interrupted conversation 7, task 41 (pi.tool), restart_limit after 5 restarts: Error: Tool bash was interrupted 5 times in a row; it is not run again",
+		);
+		const other = { kind: "host_error", callback: "env", error: new Error("no") } as unknown as Report;
+		expect(reportLine(other)).toBe("report host_error: Error: no");
 	});
 
 	it("runs a batch of tool calls one at a time, so a call sees what the call before it wrote", async () => {

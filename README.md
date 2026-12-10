@@ -163,8 +163,12 @@ of the last pane that attached to it.
 The socket and the storage are where "Where pier keeps its state" (below) says;
 `PIER_SOCKET` and `PIER_STATE_DIR` move them. `PIER_MODEL`
 (`claude-code/claude-opus-5-5`) and `PIER_THINKING` (`high`) set what a new
-conversation runs with. The daemon refuses to start with a model it can't run, or a
-thinking level that isn't pi's. `PIER_SKILLS` lists the skills the daemon offers
+conversation runs with. `PIER_MAX_TURNS` (`300`, or `off`) is the most tool rounds one
+run takes: a run that reaches it stops without an answer, and a message goes on. It
+stops a loop, not a long task (the longest run by 2026-12-10 took 173 rounds), and the
+daemon gives it to each conversation it opens that has no limit of its own. The daemon
+refuses to start with a model it can't run, a thinking level that isn't pi's, or a
+limit that isn't a whole number. `PIER_SKILLS` lists the skills the daemon offers
 (below, "Skills").
 
 ## Where pier keeps its state

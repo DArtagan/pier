@@ -1,6 +1,21 @@
 // What a new conversation runs with, from the daemon's environment.
 import { describe, expect, it } from "vitest";
-import { defaultModel, defaultThinkingLevel } from "../src/host/defaults.ts";
+import { defaultMaxTurns, defaultModel, defaultThinkingLevel } from "../src/host/defaults.ts";
+
+describe("defaultMaxTurns", () => {
+	it("is 300, unless PIER_MAX_TURNS says otherwise, or off for none", () => {
+		expect(defaultMaxTurns({})).toBe(300);
+		expect(defaultMaxTurns({ PIER_MAX_TURNS: "" })).toBe(300);
+		expect(defaultMaxTurns({ PIER_MAX_TURNS: "50" })).toBe(50);
+		expect(defaultMaxTurns({ PIER_MAX_TURNS: "off" })).toBeUndefined();
+	});
+
+	it("refuses anything but a whole number 1 or more", () => {
+		for (const spec of ["0", "-3", "2.5", "lots", "1e3", " 5"]) {
+			expect(() => defaultMaxTurns({ PIER_MAX_TURNS: spec })).toThrow(`PIER_MAX_TURNS is "${spec}"`);
+		}
+	});
+});
 
 describe("defaultModel", () => {
 	it("is Claude Opus through Claude Code, unless PIER_MODEL says otherwise", () => {

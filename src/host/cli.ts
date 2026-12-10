@@ -20,7 +20,7 @@ import { createSkills } from "../layer/skills.ts";
 import { PierClient } from "./client.ts";
 import { listLines } from "./commands.ts";
 import { daemonAnswers, startDaemon } from "./daemon.ts";
-import { defaultModel, defaultThinkingLevel } from "./defaults.ts";
+import { defaultMaxTurns, defaultModel, defaultThinkingLevel } from "./defaults.ts";
 import { skillPaths, socketPath, stateDir } from "./paths.ts";
 import type { AttachTarget } from "./protocol.ts";
 import { backupBeforeUpgrade, newerStoreHint, restore, upgradeLine } from "./store-backup.ts";
@@ -112,6 +112,7 @@ async function daemon(): Promise<number> {
 	// Read first, so a mistake in either stops the daemon before it does anything.
 	const model = defaultModel();
 	const thinkingLevel = defaultThinkingLevel();
+	const maxTurns = defaultMaxTurns();
 	const state = stateDir();
 	const skills = skillPaths();
 	await mkdir(state, { recursive: true, mode: 0o700 });
@@ -137,6 +138,7 @@ async function daemon(): Promise<number> {
 		models,
 		model,
 		thinkingLevel,
+		...(maxTurns === undefined ? {} : { maxTurns }),
 		extensions: [createPrompt(), createSkills({ paths: skills })],
 		log,
 	});
