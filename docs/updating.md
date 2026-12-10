@@ -114,7 +114,8 @@ commit messages, `docs/upstream.md`, and the report at the end.
   git log --oneline <last read>..HEAD -- apps/p4 | wc -l
   git diff --stat <last read>..HEAD -- apps/p4/docs
   git diff <last read>..HEAD -- apps/p4/docs/README.md apps/p4/docs/process.md
-  git ls-tree --name-only <last read> apps/p4/plugins; ls apps/p4/plugins
+  # The plugins added and gone; the trailing slash lists the folder's contents, not the folder.
+  diff <(git ls-tree --name-only <last read> apps/p4/plugins/ | xargs -n1 basename) <(ls apps/p4/plugins)
   grep -A2 '"engines"' apps/p4/package.json
   ```
 
