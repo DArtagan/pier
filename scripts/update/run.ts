@@ -288,9 +288,12 @@ async function listWith(tree: string, state: string, socketDir: string): Promise
 		await sleep(250);
 		if (daemon.exitCode !== null) return -1;
 		try {
+			// A line per family of forks: the state's mark (or a space), then `#<number>`,
+			// and `+<n> forks` for the rest of the family. Older piers began at `#`.
 			return sh("node", ["src/host/cli.ts", "list", "--all"], tree)
 				.split("\n")
-				.filter((line) => line.startsWith("#")).length;
+				.filter((line) => /^(?:. )?#\d+/u.test(line))
+				.reduce((sum, line) => sum + 1 + Number(/ {2}\+(\d+) forks?(?: {2}|$)/u.exec(line)?.[1] ?? 0), 0);
 		} catch {
 			return listed(attempt + 1); // Not listening yet.
 		}
