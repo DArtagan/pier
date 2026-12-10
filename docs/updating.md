@@ -40,7 +40,12 @@ with three aims:
     `$KEEP/upstream`, or pulls them; maps what changed in the packages pier imports
     (`touched.txt`); counts pi-claude-code's commits since its pin.
   - **changelogs**: every package's entries from `<old>` to `<new>` in
-    `changelogs.md`, the releases between included, with a count of breaking ones.
+    `changelogs.md`, the releases between included. It counts the entries under
+    "Breaking Changes" by package, beside what pier imports of each, and lists the
+    entries, under any heading, that may raise a stored version ("is version 4").
+  - **deps**: the other dependencies `npm outdated` lists, each with its newest GitHub
+    release's first lines, and Node's newest releases on the shell's major, with
+    Node's own security flag (`deps.txt`).
   - **workarounds**: finds each name pier's comments say it copies from pi ("as pi's
     `name`", "`name`; not exported"), and whether its *definition* changed
     (`workarounds.txt`); then the files pier loads by path (`test/pi-dist.test.ts`).
@@ -49,7 +54,8 @@ with three aims:
   - **store**: the live store, copied and checked (section 3, step 3).
 
   It ends with a summary for the pull request (`summary.md`). `--only <step>,...` runs
-  some steps again. It reads nothing for you: what it lists is what to read. The clones
+  some steps again, and replaces only their lines in the summary. It reads nothing for
+  you: what it lists is what to read. The clones
   stay between updates: `<old>`'s is the last update's `<new>`. Delete tags older than
   `<old>`. Start the gate (section 3) once the tests pass: the slow parts overlap.
 
@@ -59,7 +65,12 @@ Read everything before changing anything. Take notes as you go: they become the
 commit messages, `docs/upstream.md`, and the report at the end.
 
 - **The changelogs** of every package pier depends on (`$RUN/changelogs.md`). Breaking
-  changes first; they land in patch releases too (1.6.1 had seven in Durable). Then read "Added" asking
+  changes first; they land in patch releases too (1.6.1 had seven in Durable). "Breaking
+  Changes" is the authors' label for API changes that need a migration (pi's
+  `AGENTS.md`), so it can miss what breaks pier's store: 1.9.0 raised `pi.live`'s version
+  under "Changed", which made the update one-way. The script's "Stored versions" line
+  lists such entries, and its store step tries the old pier on the store whatever they
+  say. Then read "Added" asking
   whether it does something pier does for itself, and "Fixed" asking whether pier has
   the same bug in its own copy of upstream's behaviour (1.7.0 fixed Alt+Enter with a
   menu open in pi's editor; pier caught the key ahead of the editor, so it had the bug
@@ -128,10 +139,10 @@ commit messages, `docs/upstream.md`, and the report at the end.
   pier should follow now, such as p4's Node. Commit messages carry the reasons the docs
   leave out; the removal of p3 said only "p4 replaces it", and its why was in the
   decisions.
-- **The other dependencies**: `npm outdated`, then each one's release notes (`curl -s
-  https://api.github.com/repos/<owner>/<repo>/releases?per_page=3`). And the toolchain:
-  Node's release lines (`https://nodejs.org/dist/index.json`; note a security release
-  the devenv shell's Node is behind), and what devenv-nixpkgs offers.
+- **The other dependencies**: the script's `deps.txt` lists what's outdated, with each
+  one's newest release notes, and Node's releases on the shell's major, security ones
+  marked: read the notes for breaking changes and security fixes, and note a security
+  release the devenv shell's Node is behind. Then what devenv-nixpkgs offers.
 
 ## 2. Change
 
@@ -206,10 +217,12 @@ In order, cheapest first; stop and fix at the first failure.
      Check its count against `pier list --all` on the live daemon (a line per family,
      plus its `+N forks`): a count of 0 once meant the step's parsing had gone stale
      (1.9.0), not an empty store;
-   - reads `durable_schema` before and after. If the release raised it (1.8.0 took it
-     from 2 to 3), the update is one-way: it checks the new daemon copied the store
-     before migrating it, starts the old pier (`main`) on the migrated store,
-     expecting the refusal, restores the copy as the old pier would (its `pier
+   - reads `durable_schema`, and the newest version stored of each kind of document,
+     before and after, and says which rose (1.8.0 took the schema from 2 to 3; 1.9.0,
+     `pi.live` from 3 to 4);
+   - starts the old pier (`main`) on the store the new one wrote, whatever rose. If it
+     can't list every conversation, the update is one-way: the script checks the new
+     daemon copied the store first, restores the copy as the old pier would (its `pier
      restore`, or by hand before that command existed), and has the old pier list the
      restored store. This tests the way back before it's needed;
    - deletes the copy, which holds every conversation.
@@ -277,9 +290,10 @@ description holds:
   script's `summary.md` is its start; it says what was run, not what was read.
 - Every test that was changed or removed, and why.
 - What's waiting on Will, such as dotfiles' Node.
-- **Whether the update is one-way**: whether it raises `durable_schema` (step 3). If it
-  does, the description says so first. The daemon copies the store before its Durable
-  migrates it, on every host, when systemd starts it there, and `pier restore`, run by
+- **Whether the update is one-way**: whether the old pier can still read the store the
+  new one wrote (step 3): a raised `durable_schema` or document version makes it so. If
+  it is, the description says so first. The daemon copies the store before its Durable
+  upgrades it, on every host, when systemd starts it there, and `pier restore`, run by
   the older pier, puts the copy back (README, "Going back to an older pier"). So nothing
   needs doing before deploying; the description says how to go back. The update
   script's `store` step checks both on a copy: that the new daemon made its copy, and
