@@ -63,6 +63,9 @@ function host(
 			env: {
 				...process.env,
 				PI_CODING_AGENT_DIR: agentDir,
+				// In the host's process only, as a pane's or the service's variable would be: the
+				// environment contract keeps it from tools ("tools", below).
+				PIER_GATE_HOST_ONLY: "leaked",
 				...options.env,
 			},
 			stdio: ["ignore", "pipe", "pipe"],
@@ -170,10 +173,24 @@ const usageOf = (result: Line | undefined): string => {
 			"root",
 			"tools",
 			"Create notes.txt containing exactly three lines, alpha, beta and gamma, with the write tool. " +
-				"Then read it back with the read tool, then run `wc -l notes.txt` with bash. Report the line count.",
+				"Then read it back with the read tool, then run exactly this with bash: " +
+				// biome-ignore lint/suspicious/noTemplateCurlyInString: the command is shell, where ${NAME:-x} is shell's
+				'`wc -l notes.txt; echo "host:${PIER_GATE_HOST_ONLY:-absent} pier:${PIER:-unset}"`. ' +
+				"Report the line count, and the last line bash printed, word for word.",
 		),
 	]);
 	const used = run.lines.filter((line) => line.t === "tool_start").map((line) => String(line.tool));
+	const bash = run.lines
+		.filter((line) => line.t === "tool_end" && line.tool === "bash")
+		.map((line) => String(line.text))
+		.join("\n");
+	// The host's process has PIER_GATE_HOST_ONLY (below); under the environment contract bash doesn't.
+	check(
+		group,
+		"bash ran under the environment contract",
+		bash.includes("host:absent pier:1"),
+		JSON.stringify(bash.split("\n").find((line) => line.includes("host:")) ?? bash.slice(-200)),
+	);
 	check(group, "turn answered", done(run.results[0]), String(run.results[0]?.reason ?? ""));
 	check(
 		group,
