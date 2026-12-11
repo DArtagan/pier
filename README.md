@@ -212,8 +212,8 @@ Durable will upgrade either:
   before: <path>`;
 - it deletes all but the two newest copies, so an upgrade that skips a release can
   still go back two steps. Copies are only made, and so only pruned, at an upgrade:
-  the newest stays until the next. Each is about the size of the store (61 MB for
-  Will's on 2026-12-10).
+  the newest stays until the next. Each is about the size of the store, which grows
+  with every conversation: pier deletes none yet.
 
 A daemon started while another answers on the socket stops before it touches the
 store: it neither copies nor upgrades it, so the running daemon keeps a store it can

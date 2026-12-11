@@ -50,8 +50,10 @@ upstream, pier drops the workaround and the entry here goes.
 - **The change.** Export `InteractiveThemeController` (or `setTerminalColors`) and
   `theme` from the package's entry, beside `initTheme`, which is already exported.
 - **Related, smaller.** Also not exported, and rebuilt by pier: `formatTokens`,
-  `getModelSearchText` and `getModelSearchPenalty`, `WorkingStatusIndicator`, the app keymap (`KEYBINDINGS`),
-  `createInteractiveTui` and `createChatViewport`. One request could list them all.
+  `getModelSearchText` and `getModelSearchPenalty`, `WorkingStatusIndicator`, the app
+  keymap (`KEYBINDINGS`), `createInteractiveTui`, `createChatViewport`, and
+  `renderProjectContext`, which pier copies so its prompt carries AGENTS.md files in
+  pi's own format, as p4 does (`src/layer/prompt.ts`). One request could list them all.
 
 ### pi-claude-code: a working directory per request
 
@@ -90,6 +92,30 @@ is made, and kept"; `captures/cwd/`).
   the model differs; or, cheaper, insert Claude Code's own `# Environment update`
   message (directory, date) where the change happened, keeping the recorded prefix.
 - **Where.** `earendil-works/pi-claude-code`, with the working-directory gap above.
+
+### Durable: say what a store needs before opening it
+
+Found 2026-12-10, in the update to 1.9.0 (`docs/history.md`).
+
+- **The gap.** A Durable release can make a store unreadable to the release before it
+  two ways: by raising its SQLite schema, which `CURRENT_SQLITE_SCHEMA_VERSION` and
+  the `durable_schema` table tell, or by raising a document's version (1.9.0 took
+  `pi.live` from 3 to 4), which nothing public tells before the store is opened. Each
+  document migrates as it's next written, and the older Durable then throws on reading
+  one ("has newer version 4 than 3"). 1.9.0's changelog files it under "Changed".
+- **pier's workaround.** `src/host/store-backup.ts` reads the newest stored version of
+  each kind of document straight from Durable's `documents` and `document_revisions`
+  tables, which aren't part of its API, and compares them with the definitions it
+  knows (`CURRENT_DOCUMENTS`: Durable's exported ones and pier's own), so the daemon
+  copies the store before an upgrade and refuses a store a newer pier wrote. About 70
+  lines. `test/store-backup.test.ts` reads a store Durable made, and checks that pier
+  knows every document definition Durable exports; a release that renames the tables,
+  or adds a document Durable doesn't export, would get past it.
+- **The change.** A read-only check in Durable, before a store is opened or migrated:
+  given a registry, whether this code can read the store, and what it would upgrade
+  (schema, document kinds and versions, task versions). A changelog heading for
+  changes to stored data would help a host too, whatever the API.
+- **Where.** `packages/durable`.
 
 ### pi-tui: the editor's history and menu, without private members
 
