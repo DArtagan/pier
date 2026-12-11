@@ -63,6 +63,14 @@ describe("prompt", () => {
 		expect(prompt).toContain(dir);
 	});
 
+	it("puts each AGENTS.md in pi's own format: the heading, then the file tagged with its path", async () => {
+		await writeFile(join(dir, "AGENTS.md"), "Always answer in haiku.\n");
+		const prompt = await firstSystemPrompt(dir);
+		expect(prompt).toContain(
+			`Project-specific instructions and guidelines:\n\n<project_instructions path="${join(dir, "AGENTS.md")}">\nAlways answer in haiku.\n\n</project_instructions>`,
+		);
+	});
+
 	it("leaves the project context out when there's none", async () => {
 		const prompt = await firstSystemPrompt(dir);
 		expect(prompt).not.toContain("AGENTS.md");

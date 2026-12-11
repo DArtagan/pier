@@ -12,13 +12,19 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { createModels } from "@earendil-works/pi-ai/models";
+import * as durable from "@earendil-works/pi-durable";
+import { createRegistry, Harness } from "@earendil-works/pi-durable";
 import { applySqliteMigrations, SQLITE_MIGRATIONS } from "@earendil-works/pi-durable/storage/sqlite";
 import { openNodeSqliteDatabase, openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	backupBeforeUpgrade,
 	backupsOf,
+	CURRENT_DOCUMENTS,
 	CURRENT_SCHEMA,
+	documentChanges,
+	documentsOf,
 	newerStoreHint,
 	restore,
 	schemaOf,
@@ -98,6 +104,31 @@ function pier(args: string[], when?: string, then: () => Promise<unknown> = asyn
 	});
 }
 
+/** A store as this pier leaves it: Durable's tables at its schema, and a conversation's documents. */
+async function currentStore(path: string): Promise<void> {
+	const harness = await Harness.open(
+		await openNodeSqliteStorage(path),
+		{ models: createModels(), registry: createRegistry() },
+		BACKGROUND_CONTEXT,
+	);
+	await harness.createConversation(
+		{ ownership: { kind: "ownerless" }, agent: { model: { provider: "faux", modelId: "faux-1" } } },
+		BACKGROUND_CONTEXT,
+	);
+	await harness.close(BACKGROUND_CONTEXT);
+}
+
+/** Set every stored revision of `kind` to `version`, as a pier writing that version would have. */
+function storeVersion(path: string, kind: string, version: number): void {
+	const raw = new DatabaseSync(path);
+	raw
+		.prepare("update document_revisions set version = ? where document_id in (select id from documents where kind = ?)")
+		.run(version, kind);
+	raw.close();
+}
+
+const LIVE = durable.LiveDoc.definition;
+
 describe("the schema", () => {
 	it("is read from a store Durable made, under the table name pier assumes", async () => {
 		const storage = await openNodeSqliteStorage(store);
@@ -119,7 +150,11 @@ describe("the copy before an upgrade", () => {
 	it("is made of a store at an older schema, and holds it as it was", async () => {
 		await storeAt(store, CURRENT_SCHEMA - 1);
 		const backup = backupBeforeUpgrade(store);
-		expect(backup).toEqual({ path: `${store}.schema-${CURRENT_SCHEMA - 1}.bak`, schema: CURRENT_SCHEMA - 1 });
+		expect(backup).toMatchObject({
+			path: `${store}.schema-${CURRENT_SCHEMA - 1}.bak`,
+			schema: CURRENT_SCHEMA - 1,
+			toSchema: CURRENT_SCHEMA,
+		});
 		expect(schemaOf(backup?.path ?? "")).toBe(CURRENT_SCHEMA - 1);
 		expect(markerOf(backup?.path ?? "")).toBe("before");
 	});
@@ -169,6 +204,76 @@ describe("the copy before an upgrade", () => {
 		const { output } = await pier(["daemon"], "listening on");
 		expect(output).not.toContain("upgrading the store");
 		expect(backupsOf(store)).toHaveLength(1);
+	});
+});
+
+describe("documents", () => {
+	it("are read from a store Durable made, by kind, at the versions this pier writes", async () => {
+		await currentStore(store);
+		const stored = documentsOf(store);
+		expect(stored.get(LIVE.kind)).toBe(LIVE.version);
+		for (const [kind, version] of stored) expect(CURRENT_DOCUMENTS.get(kind)).toBe(version);
+		expect(documentChanges(store)).toEqual([]);
+	});
+
+	it("this pier knows are all of Durable's", () => {
+		// Every document definition Durable's entry exports; a new one belongs in CURRENT_DOCUMENTS.
+		const exported = Object.values(durable).flatMap((value) => {
+			if (value === null || (typeof value !== "object" && typeof value !== "function")) return [];
+			const { definition } = value as { definition?: { kind?: unknown; version?: unknown; scope?: unknown } };
+			return typeof definition?.kind === "string" &&
+				typeof definition.version === "number" &&
+				definition.scope !== undefined
+				? [[definition.kind, definition.version]]
+				: [];
+		});
+		expect(exported.length).toBeGreaterThan(0);
+		for (const [kind, version] of exported) expect(CURRENT_DOCUMENTS.get(kind as string)).toBe(version);
+	});
+
+	it("older than this pier's get a copy before the daemon upgrades them, at the same schema", async () => {
+		await currentStore(store);
+		storeVersion(store, LIVE.kind, LIVE.version - 1);
+		const { output } = await pier(["daemon"], "listening on");
+		expect(output).toContain(`upgrading the store documents ${LIVE.kind} ${LIVE.version - 1} to ${LIVE.version}`);
+		const copy = `${store}.schema-${CURRENT_SCHEMA}.bak`;
+		expect(documentsOf(copy).get(LIVE.kind)).toBe(LIVE.version - 1);
+		expect(schemaOf(copy)).toBe(CURRENT_SCHEMA);
+	});
+
+	it("at this pier's versions get no copy", async () => {
+		await currentStore(store);
+		const { output } = await pier(["daemon"], "listening on");
+		expect(output).not.toContain("upgrading the store");
+		expect(backupsOf(store)).toEqual([]);
+	});
+
+	it("newer than this pier's stop the daemon with what to do, and the older pier restores the copy", async () => {
+		// The copy a newer pier made, then the store it upgraded.
+		await currentStore(store);
+		const copy = `${store}.schema-${CURRENT_SCHEMA}.bak`;
+		await currentStore(copy);
+		storeVersion(store, LIVE.kind, LIVE.version + 1);
+		const { code, output } = await pier(["daemon"]);
+		expect(code).toBe(1);
+		expect(output).toContain(`${LIVE.kind} ${LIVE.version + 1}, where this pier reads ${LIVE.version}`);
+		expect(output).toContain("pier restore");
+		expect(backupsOf(store).map((backup) => backup.path)).toEqual([copy]);
+
+		const restored = await pier(["restore"]);
+		expect(restored.code).toBe(0);
+		expect(documentsOf(store).get(LIVE.kind)).toBe(LIVE.version);
+		expect(documentsOf(`${store}.replaced.bak`).get(LIVE.kind)).toBe(LIVE.version + 1);
+	});
+
+	it("newer than this pier's in every copy leave nothing to restore", async () => {
+		await currentStore(store);
+		const copy = `${store}.schema-${CURRENT_SCHEMA}.bak`;
+		await currentStore(copy);
+		storeVersion(copy, LIVE.kind, LIVE.version + 1);
+		storeVersion(store, LIVE.kind, LIVE.version + 1);
+		expect(newerStoreHint(store)).toContain("No copy from before that upgrade is left");
+		expect(() => restore(store)).toThrow(/no copy this pier can open/u);
 	});
 });
 

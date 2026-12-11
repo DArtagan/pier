@@ -286,7 +286,7 @@ set -g automatic-rename-format '#{?#{@pier-conversation},#{pane_title},#{?pane_i
    are pier's first tools of its own, and `docs/principles.md` (section 2) says code
    mode "is decided when the first of Will's tools lands". They're built as direct
    tools, offered to the model in every request, as the spec described them; behind
-   code mode the model would have to find them with `searchTools` before naming a
+   code mode the model would have to find them with `api()` (Durable 1.9.0) before naming a
    conversation in its first turn. Will to decide.
 
 ## Held off (Will, 2026-12-07)

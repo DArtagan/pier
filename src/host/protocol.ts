@@ -181,6 +181,10 @@ export interface ModelSummary {
 	readonly provider: string;
 	readonly id: string;
 	readonly name?: string;
+	/** pi-ai's: a short note on where it comes from ("preset", "hf cache"), shown and searched. */
+	readonly label?: string;
+	/** pi-ai's: its place among similar matches, lower first; unset is 0. */
+	readonly rank?: number;
 	/** The thinking levels it supports, as pi-ai's `getSupportedThinkingLevels` says. */
 	readonly thinkingLevels: readonly ModelThinkingLevel[];
 }

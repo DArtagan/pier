@@ -27,6 +27,29 @@ import {
 } from "@earendil-works/pi-tui";
 
 type ToolResult = Parameters<ToolExecutionComponent["updateResult"]>[0];
+
+/** One of a tool result's diagnostics, as Durable stores them in its entry's `data`. */
+interface Diagnostic {
+	severity: string;
+	message: string;
+}
+
+/**
+ * A stored tool result as a person sees it. Durable ends the model's content with its
+ * diagnostics, as a `<harness>` block (as Durable's `renderDiagnostics`; not exported), and
+ * keeps them in the entry's `data` for UIs to draw. So the block, if it's the last text
+ * item and matches them, gives way to their messages, one a line, as pi's bash ends its
+ * output with "Command exited with code 1". The model's copy is left as it is.
+ */
+export function shownResult(message: ToolResultMessage, data: unknown): ToolResultMessage {
+	const diagnostics = (data as { diagnostics?: Diagnostic[] } | undefined)?.diagnostics;
+	if (!Array.isArray(diagnostics) || diagnostics.length === 0) return message;
+	const block = `<harness>\n${diagnostics.map((each) => `[${each.severity}] ${each.message}`).join("\n")}\n</harness>`;
+	const last = message.content.at(-1);
+	if (last?.type !== "text" || last.text !== block) return message;
+	const text = diagnostics.map((each) => each.message).join("\n");
+	return { ...message, content: [...message.content.slice(0, -1), { type: "text", text: `\n\n${text}` }] };
+}
 type Definition = ConstructorParameters<typeof ToolExecutionComponent>[4];
 type Ui = ConstructorParameters<typeof ToolExecutionComponent>[5];
 

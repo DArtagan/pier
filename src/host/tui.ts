@@ -63,6 +63,7 @@ import {
 	isExpandKey,
 	isSuspendKey,
 	isThinkingKey,
+	shownResult,
 	ToolCalls,
 } from "./tool-calls.ts";
 import { WorkingLine } from "./working.ts";
@@ -1000,8 +1001,9 @@ function renderEntry(entry: EntryRecord, style: TranscriptStyle, context: number
 	if (MARKING_TOOLS.has(message.toolName)) return new Container();
 	// A tool result settles its call's component, which draws it. One whose call isn't
 	// loaded (`/earlier` brought the result's page, not the response's) draws itself until it is.
-	if (tools.result(message)) return new Container();
-	return new OrphanResult(message.toolCallId, tools, toolResultText(message));
+	const shown = shownResult(message, entry.data);
+	if (tools.result(shown)) return new Container();
+	return new OrphanResult(shown.toolCallId, tools, toolResultText(shown));
 }
 
 /** A tool result whose call isn't loaded: its last lines, until the call's component draws it. */
@@ -1121,7 +1123,9 @@ function renderLive(live: LiveState, inbox: InboxState | undefined, style: Trans
 		const text =
 			reason === "orphaned"
 				? `the run was given up without its cleanup: its task couldn't run here${detail ? ` (${String(detail)})` : ""}`
-				: `the run ended without an answer: ${reason}${detail ? ` (${String(detail)})` : ""}`;
+				: reason === "turn_limit"
+					? "the run stopped at its limit of tool rounds (PIER_MAX_TURNS): send a message to go on"
+					: `the run ended without an answer: ${reason}${detail ? ` (${String(detail)})` : ""}`;
 		components.push(new Text(red(text), 1, 1));
 	}
 	for (const item of inbox?.items ?? []) {

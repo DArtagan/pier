@@ -1,15 +1,17 @@
 // The mechanical steps of a pi update (docs/updating.md), in order: clone and diff
 // upstream, pull out the changelogs, check pier's workarounds and the files it loads by
-// path, compare the wire format with main's, and check the live store on a copy,
-// backed up and restored. Reading, changing code and the gate stay the doc's.
+// path, list the other dependencies and Node's releases, compare the wire format with
+// main's, and check the live store on a copy: the new pier on it, then the old pier on
+// what the new one wrote, and the way back. Reading, changing code and the gate stay
+// the doc's.
 //   node scripts/update/run.ts <old> <new> [--only <step>,...] [--main <path>]
 // Run from the update's worktree, in the devenv shell, once <new> is installed
 // (docs/updating.md, "Before you start"): the workarounds step runs a test against it.
-// Steps: upstream, changelogs, workarounds, wire, store. --main is the checkout to
+// Steps: upstream, changelogs, workarounds, deps, wire, store. --main is the checkout to
 // compare with and to run the old pier from (default ~/repositories/pier).
 // Writes everything to captures/update-<new>/ here, and the clones to
 // <main>/captures/upstream/, and prints a summary for the pull request at the end,
-// also kept as summary.md.
+// also kept as summary.md; a run of some steps replaces only their lines in it.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -38,10 +40,25 @@ const newTree = join(upstream, `pi-${to}`);
 mkdirSync(run, { recursive: true });
 mkdirSync(upstream, { recursive: true });
 
-/** What the pull request should say, by step; printed at the end. */
-const summary: string[] = [];
+/**
+ * What the pull request should say, by step; printed at the end. Kept by step in
+ * `summary.json`, so a run of some steps (`--only`) replaces their lines and keeps the rest.
+ */
+const STEPS = ["upstream", "changelogs", "workarounds", "deps", "wire", "store"] as const;
+type Step = (typeof STEPS)[number];
+const summaryFile = join(run, "summary.json");
+const summary: Partial<Record<Step, string[]>> = existsSync(summaryFile)
+	? (JSON.parse(readFileSync(summaryFile, "utf8")) as Partial<Record<Step, string[]>>)
+	: {};
+let step: Step = "upstream";
 const say = (line: string) => {
-	summary.push(line);
+	summary[step]?.push(line);
+};
+/** Start `name`'s lines afresh. */
+const begin = (name: Step) => {
+	step = name;
+	summary[name] = [];
+	console.log(`== ${name}`);
 };
 const sh = (command: string, argv: string[], cwd = here): string =>
 	execFileSync(command, argv, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
@@ -53,7 +70,7 @@ const shAny = (command: string, argv: string[], cwd = here): string => {
 		return String((error as { stdout?: string }).stdout ?? "");
 	}
 };
-const wants = (step: string) => only === undefined || only.includes(step);
+const wants = (name: string) => only === undefined || only.includes(name);
 
 /** The packages pier depends on, as their directories in pi's repository. */
 const PACKAGES = ["durable", "chord", "ai", "coding-agent", "tui", "schema", "env"];
@@ -67,7 +84,7 @@ function cloneOrPull(dir: string, url: string, branch?: string): void {
 }
 
 function upstreamStep(): void {
-	console.log("== upstream");
+	begin("upstream");
 	cloneOrPull(oldTree, "https://github.com/earendil-works/pi", `v${from}`);
 	cloneOrPull(newTree, "https://github.com/earendil-works/pi", `v${to}`);
 	cloneOrPull(join(upstream, "pi-main"), "https://github.com/earendil-works/pi");
@@ -103,10 +120,42 @@ function upstreamStep(): void {
 	}
 }
 
+/**
+ * What pier imports from each of pi's packages: its entry (`.`) and subpaths, from `src/`,
+ * by the package's directory name in pi's repository. A breaking entry in a package or
+ * subpath pier doesn't import may still matter (a dependency's), so this is beside the
+ * count, not a filter of it.
+ */
+function importsByPackage(): Map<string, Set<string>> {
+	const found = shAny("grep", ["-rhoE", '@earendil-works/[a-z-]+(/[a-z0-9/_-]+)?"', "src"]);
+	const byPackage = new Map<string, Set<string>>();
+	for (const match of found.matchAll(/@earendil-works\/([a-z-]+)(\/[a-z0-9/_-]+)?"/gu)) {
+		const npm = match[1] ?? "";
+		// pi-durable -> durable; chord -> chord; pi-coding-agent -> coding-agent.
+		const dir = npm.replace(/^pi-/u, "");
+		const subpaths = byPackage.get(dir) ?? new Set<string>();
+		subpaths.add(match[2] === undefined ? "." : match[2].slice(1));
+		byPackage.set(dir, subpaths);
+	}
+	return byPackage;
+}
+
+/**
+ * Entries that raise a stored version, whatever their heading: "is version 4", "version
+ * 3 to 4", "schema version". 1.9.0 raised `pi.live` to 4 under "Changed", which made the
+ * update one-way; "Breaking Changes" is the authors' label for API changes needing a
+ * migration, and says nothing of stored data.
+ */
+const VERSION_RAISE =
+	/\bis (now )?version \d+|\bversion \d+ (to|->) \d+|\bschema version\b|\bmigrat(es|ed|ion)\b.*\bstore/iu;
+
 function changelogsStep(): void {
-	console.log("== changelogs");
+	begin("changelogs");
 	const parts: string[] = [];
 	let breaking = 0;
+	const counts: string[] = [];
+	const raises: string[] = [];
+	const imports = importsByPackage();
 	for (const name of PACKAGES) {
 		const file = join(newTree, "packages", name, "CHANGELOG.md");
 		if (!existsSync(file)) continue;
@@ -122,10 +171,26 @@ function changelogsStep(): void {
 		const count = sectionBreaking?.split("\n").filter((line) => line.startsWith("- ")).length ?? 0;
 		breaking += count;
 		parts.push(`=== ${name}\n${section.join("\n")}`);
-		console.log(`  ${name}: ${own.filter((line) => line.startsWith("- ")).length} entries, ${count} breaking`);
+		const used = imports.get(name);
+		const importsText =
+			used === undefined ? "pier imports nothing of it" : `pier imports ${[...used].sort().join(", ")}`;
+		if (count > 0) counts.push(`${name} ${count} (${importsText})`);
+		for (const line of own) {
+			if (line.startsWith("- ") && VERSION_RAISE.test(line)) raises.push(`${name}: ${line.slice(2, 140)}…`);
+		}
+		console.log(
+			`  ${name}: ${own.filter((line) => line.startsWith("- ")).length} entries, ${count} breaking; ${importsText}`,
+		);
 	}
 	writeFileSync(join(run, "changelogs.md"), `${parts.join("\n\n")}\n`);
-	say(`- Changelogs: ${breaking} breaking entries across ${PACKAGES.join(", ")}; changelogs.md. Read them all.`);
+	say(
+		`- Changelogs: ${breaking} entries under "Breaking Changes" (the authors' label for API changes needing a migration)${counts.length === 0 ? "" : `: ${counts.join("; ")}`}; changelogs.md. Read them all.`,
+	);
+	say(
+		raises.length === 0
+			? "- Stored versions: no entry says it raises one."
+			: `- Stored versions: ${raises.length} entries may raise one, whatever their heading; the store step checks the old pier on it: ${raises.join(" | ")}`,
+	);
 }
 
 /**
@@ -183,7 +248,7 @@ function definitionText(source: string, name: string): string | undefined {
 }
 
 function workaroundsStep(): void {
-	console.log("== workarounds");
+	begin("workarounds");
 	const lines: string[] = [];
 	let changed = 0;
 	for (const name of copiedNames()) {
@@ -225,8 +290,98 @@ function workaroundsStep(): void {
 	}
 }
 
+/** A GitHub `owner/repo` from a package's repository URL, if it's on GitHub. */
+function githubRepo(url: string): string | undefined {
+	return /github\.com[/:]([^/]+\/[^/.#]+)/u.exec(url)?.[1];
+}
+
+/** JSON from `url`, or undefined when it can't be had (offline, rate-limited). */
+async function fetchJson(url: string): Promise<unknown> {
+	try {
+		const response = await fetch(url, { headers: { "user-agent": "pier-update" } });
+		return response.ok ? await response.json() : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * The other dependencies: what `npm outdated` lists, each with its newest GitHub release's
+ * title and first lines (security fixes are usually said there); and Node's newest
+ * release on the devenv shell's major, with Node's own `security` flag, against the shell's.
+ */
+async function depsStep(): Promise<void> {
+	begin("deps");
+	const report: string[] = [];
+	const outdated = JSON.parse(shAny("npm", ["outdated", "--json"]) || "{}") as Record<
+		string,
+		{ current?: string; latest?: string }
+	>;
+	const names = Object.keys(outdated).filter((name) => !name.startsWith("@earendil-works/"));
+	const entries = await Promise.all(
+		names.map(async (name) => {
+			const { current, latest } = outdated[name] ?? {};
+			const repo = githubRepo(shAny("npm", ["view", name, "repository.url"]).trim());
+			const releases =
+				repo === undefined ? undefined : await fetchJson(`https://api.github.com/repos/${repo}/releases?per_page=3`);
+			const newest = Array.isArray(releases) ? (releases[0] as { tag_name?: string; body?: string }) : undefined;
+			const notes =
+				newest?.body
+					?.split("\n")
+					.filter((note) => note.trim() !== "")
+					.slice(0, 6)
+					.join("\n    ") ?? "(no GitHub release)";
+			return `${name} ${current} -> ${latest}${repo === undefined ? "" : ` (${repo}, ${newest?.tag_name ?? "?"})`}\n    ${notes}`;
+		}),
+	);
+	report.push(...entries);
+	const security = names.filter((_, at) => /security|vulnerab|CVE-|GHSA-|DoS/iu.test(entries[at] ?? ""));
+	say(
+		names.length === 0
+			? "- Other dependencies: none outdated."
+			: `- Other dependencies: ${names.length} outdated (${names.map((name) => `${name} ${outdated[name]?.latest}`).join(", ")})${security.length === 0 ? "" : `; release notes mention security for ${security.join(", ")}`}; deps.txt.`,
+	);
+
+	// Node: the shell's, and the newest of its major, with Node's own security flag.
+	const shell = process.version;
+	const major = shell.split(".")[0];
+	const index = await fetchJson("https://nodejs.org/dist/index.json");
+	const line = Array.isArray(index)
+		? (index as { version: string; date: string; security: boolean }[]).filter((release) =>
+				release.version.startsWith(`${major}.`),
+			)
+		: [];
+	const newer = line.filter((release) => compareVersions(release.version, shell) > 0);
+	const newerSecurity = newer.filter((release) => release.security);
+	report.push(
+		`\nNode: the shell's ${shell}; ${major} line, newest first:\n${line
+			.slice(0, 5)
+			.map((release) => `    ${release.version} ${release.date}${release.security ? " security" : ""}`)
+			.join("\n")}`,
+	);
+	say(
+		line.length === 0
+			? `- Node: the shell's ${shell}; Node's release index couldn't be read.`
+			: newer.length === 0
+				? `- Node: the shell's ${shell} is the newest ${major}.`
+				: `- Node: the shell's ${shell}; ${newer[0]?.version} is out (${newer[0]?.date})${newerSecurity.length === 0 ? "" : `, and ${newerSecurity.map((release) => release.version).join(", ")} ${newerSecurity.length === 1 ? "is a security release" : "are security releases"}`}; deps.txt.`,
+	);
+	writeFileSync(join(run, "deps.txt"), `${report.join("\n")}\n`);
+}
+
+/** -1, 0 or 1, as `a` is older than, the same as, or newer than `b` (`v26.15.0`). */
+function compareVersions(a: string, b: string): number {
+	const parts = (version: string) => version.replace(/^v/u, "").split(".").map(Number);
+	const [x, y] = [parts(a), parts(b)];
+	for (let index = 0; index < 3; index++) {
+		const difference = (x[index] ?? 0) - (y[index] ?? 0);
+		if (difference !== 0) return Math.sign(difference);
+	}
+	return 0;
+}
+
 function wireStep(): void {
-	console.log("== wire");
+	begin("wire");
 	// A tree from before 2026-12-07 has the sample at its old path.
 	const sample = (cwd: string) =>
 		sh("node", [existsSync(join(cwd, "bench/wire.ts")) ? "bench/wire.ts" : "experiments/wire/sample.ts"], cwd);
@@ -256,6 +411,29 @@ function schemaOf(file: string): number {
 	}
 }
 
+/**
+ * The newest version stored of each kind of document, from Durable's tables, as
+ * `src/host/store-backup.ts` reads them (not imported: the script runs on any tree).
+ */
+function documentVersions(file: string): Map<string, number> {
+	const db = new DatabaseSync(file, { readOnly: true });
+	try {
+		const rows = db
+			.prepare(
+				"select d.kind as kind, max(r.version) as version from document_revisions r join documents d on d.id = r.document_id group by d.kind",
+			)
+			.all() as { kind: string; version: number }[];
+		return new Map(rows.map((row) => [row.kind, Number(row.version)]));
+	} finally {
+		db.close();
+	}
+}
+
+const sameVersions = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>) =>
+	a.size === b.size && [...a].every(([kind, version]) => b.get(kind) === version);
+
+const oneLine = (text: string) => text.replace(/\s+/gu, " ").trim();
+
 function vacuumInto(source: string, target: string): void {
 	rmSync(target, { force: true });
 	const db = new DatabaseSync(source, { readOnly: true });
@@ -266,8 +444,16 @@ function vacuumInto(source: string, target: string): void {
 	}
 }
 
-/** Start a daemon from `tree` on the store in `state`, list every conversation, stop it. */
-async function listWith(tree: string, state: string, socketDir: string): Promise<{ count: number; log: string }> {
+/**
+ * Start a daemon from `tree` on the store in `state`, list every conversation, stop it.
+ * `error` is what the list said last when it failed: a daemon that starts can still fail
+ * to read the store, as pier on Durable 1.8.0 does on a `pi.live` of version 4.
+ */
+async function listWith(
+	tree: string,
+	state: string,
+	socketDir: string,
+): Promise<{ count: number; log: string; error?: string }> {
 	rmSync(socketDir, { recursive: true, force: true });
 	mkdirSync(socketDir, { mode: 0o700 });
 	const socket = join(socketDir, "pier.sock");
@@ -282,23 +468,34 @@ async function listWith(tree: string, state: string, socketDir: string): Promise
 		log += chunk;
 	});
 	const exited = new Promise<void>((done) => daemon.once("exit", () => done()));
+	let error: string | undefined;
 	/** The conversations the daemon lists, once it answers; -1 if it never did, or exited. */
 	const listed = async (attempt: number): Promise<number> => {
 		if (attempt >= 40) return -1;
 		await sleep(250);
 		if (daemon.exitCode !== null) return -1;
 		try {
+			// A line per family of forks: the state's mark (or a space), then `#<number>`,
+			// and `+<n> forks` for the rest of the family. Older piers began at `#`.
 			return sh("node", ["src/host/cli.ts", "list", "--all"], tree)
 				.split("\n")
-				.filter((line) => line.startsWith("#")).length;
-		} catch {
-			return listed(attempt + 1); // Not listening yet.
+				.filter((line) => /^(?:. )?#\d+/u.test(line))
+				.reduce((sum, line) => sum + 1 + Number(/ {2}\+(\d+) forks?(?: {2}|$)/u.exec(line)?.[1] ?? 0), 0);
+		} catch (failed) {
+			const said = failed as { stdout?: string; stderr?: string };
+			const text = `${said.stdout ?? ""}${said.stderr ?? ""}`.trim();
+			// Not listening yet, or it can't read the store: a refusal ends the tries.
+			if (/newer version|newer than supported|upgraded by a newer pier/u.test(text)) {
+				error = text;
+				return -1;
+			}
+			return listed(attempt + 1);
 		}
 	};
 	const count = await listed(0);
 	daemon.kill("SIGTERM");
 	await exited;
-	return { count, log };
+	return { count, log, ...(error === undefined ? {} : { error }) };
 }
 
 /**
@@ -336,7 +533,7 @@ function restoreWith(tree: string, state: string, socketDir: string): { how: str
 }
 
 async function storeStep(): Promise<void> {
-	console.log("== store");
+	begin("store");
 	const live = join(process.env.XDG_STATE_HOME ?? join(homedir(), ".local", "state"), "pier", "pier.sqlite");
 	if (!existsSync(live)) {
 		say(`- Live store: none at ${live}; skipped.`);
@@ -349,35 +546,51 @@ async function storeStep(): Promise<void> {
 	const copy = join(state, "pier.sqlite");
 	vacuumInto(live, copy);
 	const schemaBefore = schemaOf(copy);
+	const documentsBefore = documentVersions(copy);
 
 	const opened = await listWith(here, state, join(dir, "run"));
 	writeFileSync(join(run, "store-new.log"), opened.log);
 	const reports = opened.log.split("\n").filter((line) => /report /u.test(line));
 	const schemaAfter = schemaOf(copy);
+	const documentsAfter = documentVersions(copy);
+	// Kinds whose newest stored version the new pier raised: as one-way as the schema.
+	const raised = [...documentsAfter].flatMap(([kind, after]) => {
+		const before = documentsBefore.get(kind);
+		return before !== undefined && after > before ? [`${kind} ${before} -> ${after}`] : [];
+	});
 	say(
-		`- Live store, on a copy: the new pier listed ${opened.count} conversations, with ${reports.length} reports in its log (store-new.log); durable_schema ${schemaBefore} -> ${schemaAfter}.`,
+		`- Live store, on a copy: the new pier listed ${opened.count} conversations, with ${reports.length} reports in its log (store-new.log); durable_schema ${schemaBefore} -> ${schemaAfter}; documents raised: ${raised.length === 0 ? "none" : raised.join(", ")}.`,
 	);
 
-	if (schemaAfter === schemaBefore) {
-		say("- One-way: no; durable_schema is unchanged.");
+	// Whatever the versions say, the old pier tries the store the new one wrote: that's the
+	// question "one-way" asks, and 1.9.0 raised a document's version under "Changed". If it
+	// can't, the new daemon should have copied the store first (src/host/store-backup.ts),
+	// and the old pier's `pier restore` should bring the copy back, for the old pier to open.
+	const tried = await listWith(main, state, join(dir, "run"));
+	writeFileSync(join(run, "store-old-on-new.log"), `${tried.log}${tried.error ?? ""}\n`);
+	const refusal =
+		tried.error ??
+		tried.log.split("\n").find((line) => /newer version|newer than supported|upgraded by a newer pier/u.test(line));
+	if (refusal === undefined && tried.count === opened.count) {
+		say(
+			`- One-way: no; the old pier (${main}) listed all ${tried.count} on the store the new one wrote (store-old-on-new.log).`,
+		);
 	} else {
-		// One-way. The new daemon should have copied the store before migrating it
-		// (src/host/store-backup.ts); the old pier should refuse the migrated store; and
-		// the old pier's `pier restore` should bring the copy back, for the old pier to open.
 		const backup = `${copy}.schema-${schemaBefore}.bak`;
-		const copied = existsSync(backup) && schemaOf(backup) === schemaBefore;
-		const refused = await listWith(main, state, join(dir, "run"));
-		writeFileSync(join(run, "store-old-on-new.log"), refused.log);
+		const copied = existsSync(backup) && sameVersions(documentVersions(backup), documentsBefore);
 		const restoring = restoreWith(main, state, join(dir, "run"));
 		writeFileSync(join(run, "store-restore.log"), restoring.output);
 		const restored = await listWith(main, state, join(dir, "run"));
 		writeFileSync(join(run, "store-old-restored.log"), restored.log);
-		const refusal = refused.log.split("\n").find((line) => /newer than supported|upgraded by a newer pier/u.test(line));
+		const why = [
+			...(schemaAfter === schemaBefore ? [] : [`durable_schema ${schemaBefore} -> ${schemaAfter}`]),
+			...raised,
+		];
 		say(
 			[
-				`- ONE-WAY UPDATE: it raises durable_schema ${schemaBefore} -> ${schemaAfter}.`,
+				`- ONE-WAY UPDATE: ${why.length === 0 ? "the old pier can't read what the new one wrote, with no version raised (read store-old-on-new.log)" : `it raises ${why.join(", ")}`}.`,
 				`The new daemon's copy from before: ${copied ? "made" : "MISSING"}.`,
-				`The old pier on the migrated store: ${refusal === undefined ? `listed ${refused.count} (no refusal seen; read store-old-on-new.log)` : `refused ("${refusal.replace(/^.*?: /u, "")}")`}.`,
+				`The old pier on the store the new one wrote: ${refusal === undefined ? `listed ${tried.count} of ${opened.count} (read store-old-on-new.log)` : `refused ("${oneLine(refusal.replace(/^.*?: /u, ""))}")`}.`,
 				`Restored ${restoring.how} (store-restore.log): the old pier listed ${restored.count}.`,
 				'Say so first in the pull request (docs/updating.md, "Report").',
 			].join(" "),
@@ -390,9 +603,12 @@ async function storeStep(): Promise<void> {
 if (wants("upstream")) upstreamStep();
 if (wants("changelogs")) changelogsStep();
 if (wants("workarounds")) workaroundsStep();
+if (wants("deps")) await depsStep();
 if (wants("wire")) wireStep();
 if (wants("store")) await storeStep();
 
-const text = `## Update ${from} -> ${to}: the mechanical checks\n\n${summary.join("\n")}\n`;
-writeFileSync(join(run, "summary.md"), text);
-console.log(`\n${text}\nWritten to ${run}`);
+writeFileSync(summaryFile, `${JSON.stringify(summary, null, "\t")}\n`);
+const summaryLines = STEPS.flatMap((name) => summary[name] ?? []);
+const summaryText = `## Update ${from} -> ${to}: the mechanical checks\n\n${summaryLines.join("\n")}\n`;
+writeFileSync(join(run, "summary.md"), summaryText);
+console.log(`\n${summaryText}\nWritten to ${run}`);

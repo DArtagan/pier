@@ -289,6 +289,33 @@ describe("tool calls", () => {
 		expect(shown).not.toContain("file contents");
 	});
 
+	it("shows Durable's diagnostics as plain lines, not the <harness> block the model reads", () => {
+		const tools = new ToolCalls(ui, "/tmp");
+		// As Durable stores a failed bash call: its output, then the block, and the list in `data`.
+		const stored = (callId: string, orphan: boolean) => {
+			const entry = record({
+				role: "toolResult",
+				toolCallId: callId,
+				toolName: "bash",
+				content: [
+					{ type: "text", text: "no such file" },
+					{ type: "text", text: "<harness>\n[error] Command exited with code 1\n</harness>" },
+				],
+				isError: true,
+				timestamp: 0,
+			} as unknown as Message);
+			const data = { diagnostics: [{ severity: "error", code: "exit_code", message: "Command exited with code 1" }] };
+			const withData = { ...entry, data } as unknown as EntryRecord;
+			return orphan ? [withData] : [call(callId, "bash", { command: "cat nowhere" }), withData];
+		};
+		for (const shown of [fill(tools, stored("d1", false)), fill(new ToolCalls(ui, "/tmp"), stored("d2", true))]) {
+			expect(shown).toContain("no such file");
+			expect(shown).toContain("Command exited with code 1");
+			expect(shown).not.toContain("<harness>");
+			expect(shown).not.toContain("[error]");
+		}
+	});
+
 	it("draws a tool pi doesn't know with its arguments and output", () => {
 		const tools = new ToolCalls(ui, "/tmp");
 		const shown = fill(tools, [call("t1", "todoist", { query: "today" }), result("t1", "todoist", "3 tasks")]);

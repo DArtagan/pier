@@ -7,7 +7,7 @@ Like a pier: it stays put, and boats tie up and cast off.
 **Status:** a deliberately thin slice, in daily use: a daemon, a Unix socket, and a
 terminal client drawn with pi's own components. Claude runs on a Durable Harness
 through Claude Code, with your Claude subscription, and survives a crash mid-tool, Esc,
-compaction and forks (pi 1.8.0). See [`todos/`](todos/) for what's next.
+compaction and forks (pi 1.9.0). See [`todos/`](todos/) for what's next.
 
 ## Use
 
@@ -163,8 +163,12 @@ of the last pane that attached to it.
 The socket and the storage are where "Where pier keeps its state" (below) says;
 `PIER_SOCKET` and `PIER_STATE_DIR` move them. `PIER_MODEL`
 (`claude-code/claude-opus-5-5`) and `PIER_THINKING` (`high`) set what a new
-conversation runs with. The daemon refuses to start with a model it can't run, or a
-thinking level that isn't pi's. `PIER_SKILLS` lists the skills the daemon offers
+conversation runs with. `PIER_MAX_TURNS` (`300`, or `off`) is the most tool rounds one
+run takes: a run that reaches it stops without an answer, and a message goes on. It
+stops a loop, not a long task (the longest run by 2026-12-10 took 173 rounds), and the
+daemon gives it to each conversation it opens that has no limit of its own. The daemon
+refuses to start with a model it can't run, a thinking level that isn't pi's, or a
+limit that isn't a whole number. `PIER_SKILLS` lists the skills the daemon offers
 (below, "Skills").
 
 ## Where pier keeps its state
@@ -189,27 +193,35 @@ any conversation's directory, sees nothing of a project. pier writes nothing els
 its configuration is pi's `~/.pi/agent` (settings and credentials, shared with classic
 pi), and its log is the daemon's standard error (the journal, under systemd).
 
-**The copies from before an upgrade.** A Durable release can change how the store is
-laid out (its SQLite schema), and once a newer pier has opened the store, an older one
-can't. So the daemon, as it starts and before it opens the store, reads the store's
-schema version, and if this pier's Durable will upgrade it:
+**The copies from before an upgrade.** A Durable release can change the store two
+ways, and once a newer pier has written it, an older one can't read it: how it's laid
+out (its SQLite schema; 1.8.0 went from 2 to 3), or the shape of a kind of document in
+it (its version; 1.9.0 took `pi.live` from 3 to 4, each conversation's as it's next
+written). So the daemon, as it starts and before it opens the store, reads the store's
+schema and the newest version stored of each kind of document, and if this pier's
+Durable will upgrade either:
 
 - it copies the store first, whole and consistent (SQLite's `VACUUM INTO`, which
   takes the write-ahead log's contents too), to `pier.sqlite.schema-<n>.bak`, `<n>`
-  being the schema the copy holds. The copy is written as `….partial` and renamed
-  when complete, so a crash leaves no half copy under the real name;
-- it logs `upgrading the store from schema <n> to <m>; a copy from before: <path>`;
+  being the schema the copy holds. A copy for documents alone has the store's schema,
+  so it replaces the copy from an earlier upgrade at that schema. The copy is written
+  as `….partial` and renamed when complete, so a crash leaves no half copy under the
+  real name;
+- it logs what it upgrades: `upgrading the store from schema <n> to <m>`, or
+  `upgrading the store documents pi.live 3 to 4`, or both, then `; a copy from
+  before: <path>`;
 - it deletes all but the two newest copies, so an upgrade that skips a release can
-  still go back two steps. Copies are only made, and so only pruned, when the schema
-  changes: the newest stays until the next schema change. Each is about the size of
-  the store (111 MB for Will's on 2026-12-06).
+  still go back two steps. Copies are only made, and so only pruned, at an upgrade:
+  the newest stays until the next. Each is about the size of the store (61 MB for
+  Will's on 2026-12-10).
 
 A daemon started while another answers on the socket stops before it touches the
 store: it neither copies nor upgrades it, so the running daemon keeps a store it can
 read.
 
-A store at this pier's schema, or none yet, gets no copy. A store laid out for a
-*newer* pier isn't touched: the daemon stops, saying to run `pier restore` ("Going
+A store at this pier's schema and document versions, or none yet, gets no copy. A store
+a *newer* pier has written (a newer schema, or a newer version of a document) isn't
+touched: the daemon stops, saying to run `pier restore` ("Going
 back to an older pier", below), or that no copy is left. `pier restore` keeps the store
 it replaces as `pier.sqlite.replaced.bak`, overwritten by the next restore, so a
 restore can be undone.
@@ -351,15 +363,17 @@ conversation can reach is the place to revisit this.
 
 ## Versions
 
-pi's packages are pinned exactly in `package.json`, all to one release (1.8.0). Pi
+pi's packages are pinned exactly in `package.json`, all to one release (1.9.0). Pi
 Durable is experimental, and breaking changes land in minor and even patch releases,
 so bump them together and deliberately, as `docs/updating.md` says.
 
-**Going back to an older pier.** After a release that changed the store's layout, an
-older pier can't open it; the daemon copied it first ("Where pier keeps its state",
-above). A pier that finds a store laid out for a newer one stops, saying to run `pier
-restore` (a release without `pier restore` stops with Durable's own words: "SQLite
-schema version 3 is newer than supported version 2"). To go back:
+**Going back to an older pier.** After a release that upgraded the store, an older
+pier can't read it; the daemon copied it first ("Where pier keeps its state", above).
+A pier that finds a store a newer one has written stops, saying to run `pier restore`.
+A release from before that check stops with Durable's own words: "SQLite schema version
+3 is newer than supported version 2" for the layout, or, for a document, "Document
+35601 (pi.live) has newer version 4 than 3" (0.9.x, which `pier restore`s the copy all
+the same: it finds it by its schema, and the copy's is the store's). To go back:
 
 1. Install the older pier (for NixOS, switch to a generation before the update).
 2. `systemctl --user stop pier`, then `pier restore`, with the older pier. It puts back
