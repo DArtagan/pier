@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.10.0](https://github.com/DArtagan/pier/compare/v0.9.1...v0.10.0) (2026-12-11)
+
+
+### Features
+
+* a limit of tool rounds per run (PIER_MAX_TURNS), and crash-ended tasks logged by conversation ([a759ba6](https://github.com/DArtagan/pier/commit/a759ba662024c4e260e25c1a62a20058551ccc34))
+* **prompt:** AGENTS.md files in pi's own format, as p4 has them ([a759ba6](https://github.com/DArtagan/pier/commit/a759ba662024c4e260e25c1a62a20058551ccc34))
+* run on pi 1.9.0; /model shows and searches a model's label, and ranks by its rank, as pi does ([a759ba6](https://github.com/DArtagan/pier/commit/a759ba662024c4e260e25c1a62a20058551ccc34))
+
+
+### Bug Fixes
+
+* **deps:** ws 8.23.2, for two remote denial-of-service fixes ([a759ba6](https://github.com/DArtagan/pier/commit/a759ba662024c4e260e25c1a62a20058551ccc34))
+* **store:** copy the store before a Durable release raises a document's version ([a759ba6](https://github.com/DArtagan/pier/commit/a759ba662024c4e260e25c1a62a20058551ccc34))
+* **tui:** show a tool's diagnostics as plain lines, not Durable's &lt;harness&gt; block ([a759ba6](https://github.com/DArtagan/pier/commit/a759ba662024c4e260e25c1a62a20058551ccc34))
+
 ## [0.9.1](https://github.com/DArtagan/pier/compare/v0.9.0...v0.9.1) (2026-12-09)
 
 
