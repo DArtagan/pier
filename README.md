@@ -331,6 +331,10 @@ credentials:
     variables: [GH_TOKEN]              # given as these; the first is git's
     git: [github.com]                  # git gets it over HTTPS for these hosts
     grant: everywhere
+  pushover:                            # a token for something else: variables only
+    token: /run/secrets/pier/pushover_token
+    variables: [PUSHOVER_TOKEN]
+    grant: [/home/will/repositories/mini-nas]
   infrastructure:                      # an SSH key, which never reaches a tool
     sshKey: /run/secrets/pier/ssh_key
     destinations: [root@vulcanus.forge.local, root@mini-nas.forge.local]
@@ -338,7 +342,8 @@ credentials:
 ```
 
 - **A token** is read at each call, so a rotated one needs no restart. A granted call
-  gets it in its `variables`. For each `git` host, git gets it through a credential
+  gets it in its `variables`; that's all a token does unless it names `git` hosts, so
+  any token (an API key, a webhook's) is one. For each `git` host, git gets it through a credential
   helper that reads the variable, so git's config never holds the value. `git@host:`
   and `ssh://git@host/` remotes are rewritten to HTTPS, so a repository's SSH remote
   pushes with the token, unchanged. No credential helper from your own git config is

@@ -103,6 +103,28 @@ describe("credentials", () => {
 		expect(remote.stdout.trim()).toBe("https://github.com/DArtagan/pier.git");
 	});
 
+	it("gives a token with no git hosts as its variables alone: any API's", async () => {
+		const pushover = credentials({
+			pushover: {
+				kind: "token",
+				file: await token("pushover-app-token"),
+				variables: ["PUSHOVER_TOKEN"],
+				git: [],
+				grant: "everywhere",
+			},
+		});
+		const delivery = await pushover.deliver(dir, {});
+		expect(delivery.variables).toEqual({ PUSHOVER_TOKEN: "pushover-app-token" });
+		expect(delivery.secrets).toEqual([{ name: "pushover", value: "pushover-app-token" }]);
+		expect(pushover.describe(dir)).toContain("- pushover: PUSHOVER_TOKEN.");
+		expect(
+			credentialsOf(parseConfig("credentials: { p: { token: /t, variables: [P], grant: everywhere } }", "/c.yaml")).p,
+		).toMatchObject({
+			kind: "token",
+			git: [],
+		});
+	});
+
 	it("gives nothing where it isn't granted, and leaves out a token whose file is gone", async () => {
 		const logged: string[] = [];
 		const made = new Credentials({

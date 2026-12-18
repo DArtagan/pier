@@ -60,12 +60,19 @@ const Grant = union([lit("everywhere"), arr(absolute, { minItems: 1 })]);
 /** A credential, by its kind: a token in a file, or an SSH key. Never a value. */
 const CredentialSchema = union([
 	obj({
-		/** The file holding the token, read at each call. */
+		/** The file holding the token, read at each call. Any token: an API key, a webhook's. */
 		token: absolute,
-		/** The variables a granted call gets it in; the first is git's. */
+		/** The variables a granted call gets it in; the first is the one a `git` host's helper reads. */
 		variables: arr(variableName, { minItems: 1 }),
-		/** Hosts git reaches over HTTPS with it. */
-		git: opt(arr(str({ pattern: "^[A-Za-z0-9.-]+$" }))),
+		/**
+		 * Optional, for a git host's token alone: hosts git reaches over HTTPS with it, their SSH
+		 * remotes rewritten to HTTPS. Without it, a token is its variables, nothing more.
+		 */
+		git: opt(
+			arr(str({ pattern: "^[A-Za-z0-9.-]+$" }), {
+				description: "For a git host's token only: hosts git reaches over HTTPS with it.",
+			}),
+		),
 		grant: Grant,
 	}),
 	obj({
