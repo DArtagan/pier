@@ -161,12 +161,9 @@ one conversation. Each conversation's tools run in its directory, with the varia
 the environment contract gives them, and nothing of the pane's (below).
 
 The socket and the storage are where "Where pier keeps its state" (below) says;
-`PIER_SOCKET` and `PIER_STATE_DIR` move them. What a new conversation runs with is the
-daemon's configuration (below). `PIER_MAX_TURNS` (`300`, or `off`) is the most tool
-rounds one run takes: a run that reaches it stops without an answer, and a message goes
-on. It stops a loop, not a long task (the longest run by 2026-12-10 took 173 rounds),
-and the daemon gives it to each conversation it opens that has no limit of its own. The
-daemon refuses to start with a limit that isn't a whole number.
+`PIER_SOCKET` and `PIER_STATE_DIR` move them, and `PIER_CONFIG` the configuration file.
+Those three say where; what the daemon runs with is its configuration's (below), and no
+variable overrides it.
 
 ## Where pier keeps its state
 
@@ -232,11 +229,10 @@ Anything may delete them once the new release is known to be good.
 
 The daemon owns its configuration: `$XDG_CONFIG_HOME/pier/config.yaml`, or the file
 `PIER_CONFIG` names. It's read once, when the daemon starts, which logs what it read.
-No file means the defaults. A file that isn't YAML, or holds a key or value pier doesn't
-know, stops the daemon with the file's path and what's wrong: quote a value that YAML
-would read as a number or a boolean (`"1.10"`, `"yes"`).
+No file means the defaults.
 
 ```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/DArtagan/pier/main/schemas/pier-config.schema.json
 model: claude-code/claude-opus-5-5   # provider/model, for new conversations
 thinking: high                       # one of pi's thinking levels
 skills:                              # skill directories, absolute (below, "Skills")
@@ -245,14 +241,34 @@ tools:
   variables:                         # set for every tool call
     GIT_CONFIG_GLOBAL: /home/will/.config/git/config-agent
   timeout: 600                       # seconds, for a bash call that sets none
+  projectWait: 60                    # seconds a call waits for its project's environment
+  maxTurns: 300                      # tool rounds one run takes, or off
 ```
 
-`PIER_MODEL`, `PIER_THINKING` and `PIER_SKILLS` override `model`, `thinking` and
-`skills`. The daemon refuses to start with a model it can't run, or a thinking level
-that isn't pi's. `tools` is what tool calls run with (below), and `tools.projectWait`
-(seconds, default 60) how long a call waits for its project's environment. On Will's
-hosts Nix writes the file; elsewhere it's written by hand. The service manager
-(systemd, or a foreground `pier daemon`) only supervises.
+**YAML to write, JSON to check.** The file is YAML for people, and holds JSON only, as
+upstream's configuration files do (pi's `settings.json`, p4's `pi.json`): it's read with
+YAML's JSON schema, so a bare word is a string unless it's `true`, `false`, `null` or a
+number (`yes`, `0x10` and dates stay strings), and a tag, an anchor or alias, a key that
+isn't a string, or a repeated key stops the daemon. What's read is checked against
+`schemas/pier-config.schema.json`, which `npm run generate:schemas` writes from the
+schema the daemon checks with (`src/host/config.ts`), and a test keeps in step. An
+editor with YAML's language server checks and completes the file as it's written, from
+the comment on the first line above. Keys are camelCase, as upstream's are.
+
+A file that holds anything else, or a key or value pier doesn't know, stops the daemon
+with the file's path, the line or field, and what's wrong. Quote a string that YAML
+would read as a number or a boolean (`"1.10"`, `"true"`).
+
+- `model` and `thinking` are what a new conversation runs with. The daemon refuses to
+  start with a model it can't run.
+- `tools` is what tool calls run with (below). `tools.maxTurns` (default 300, or `off`)
+  is the most tool rounds one run takes: a run that reaches it stops without an
+  answer, and a message goes on. It stops a loop, not a long task (the longest run by
+  2026-12-10 took 173 rounds), and the daemon gives it to each conversation it opens
+  that has no limit of its own.
+
+On Will's hosts Nix writes the file; elsewhere it's written by hand. The service
+manager (systemd, or a foreground `pier daemon`) only supervises.
 
 ## The environment tools run with
 
@@ -260,7 +276,12 @@ A tool call gets exactly these variables, later ones winning, and nothing else: 
 daemon's own, not the pane's. An allowlist, never a denylist (`src/layer/environment.ts`).
 
 - **Base:** the user's login shell (`getent passwd`), run once at the daemon's start as
-  `<shell> -lc 'env -0'` from only `HOME` and `USER`, as a new terminal gets it, then
+  a new terminal runs it: as an interactive login shell (`-l -i -c`), so the files where
+  many add to `PATH` are read too (`.bashrc`, `.zshrc`, `config.fish`), else as a login
+  shell (`-l -c`), each within 15 s. It starts with only what a terminal starts one
+  with (`HOME USER LOGNAME SHELL PATH TERM LANG TMPDIR ZDOTDIR XDG_CONFIG_HOME`), and
+  writes its environment to a file in a private folder, so a greeting or a prompt in a
+  startup file isn't mistaken for it. As p4's `pi.shell-env` plugin does. Then it's
   kept to `HOME USER LOGNAME SHELL PATH LANG LC_* TZ TZDIR TMPDIR LOCALE_ARCHIVE NIX_PATH
   NIX_PROFILES NIX_USER_PROFILE_DIR TERMINFO_DIRS XDG_DATA_DIRS XDG_CONFIG_DIRS`, and
   `TERM=dumb`. A change to the profile reaches tools at the daemon's next start. Not
@@ -371,7 +392,10 @@ and out of the transcript; only isolation would stop a deliberate use.
     a copy, its way back included;
   - `environment/`, tool commands run as the environment contract does (above),
     outside any terminal: what works, what's kept out (`contract-check.mjs`), and what
-    a tool can still reach as you (`authority-check.mjs`).
+    a tool can still reach as you (`authority-check.mjs`);
+  - `generate-schemas.ts`, which writes `schemas/` (`npm run generate:schemas`).
+- `schemas/` holds the configuration file's JSON Schema, generated, and shipped in the
+  package (above, "Configuration").
 - `bench/` holds measurements rerun at each pi update: `wire.ts`, what a conversation
   watch sends, and `transcript.ts`, the terminal client with a long transcript.
 - One-off measurements, a spec's research, go in `captures/` (AGENTS.md, "Captures"),
@@ -444,8 +468,8 @@ then runs the command it describes with `bash`, under the environment contract (
 So the command must be on the login shell's PATH, or the project's. They come from two places, read before each
 request, so a change shows on the next one:
 
-- **`skills`** in the configuration, or **`PIER_SKILLS`**: the daemon's skill
-  directories, absolute paths (in `PIER_SKILLS`, separated by `:` as in `PATH`). Each is one skill (holding `SKILL.md`) or a directory of them. Point it
+- **`skills`** in the configuration: the daemon's skill directories, absolute paths.
+  Each is one skill (holding `SKILL.md`) or a directory of them. Point it
   at a package's `share/skills/<pname>`, where nixpkgs' `installAgentSkills` hook puts
   a package's skills (`share/skills/<pname>/<skill>/SKILL.md`). The daemon reads it
   when it starts, and logs the list.
@@ -455,7 +479,7 @@ request, so a change shows on the next one:
 
 When two skills share a name, the project's wins, then the nearer directory, then the
 earlier one in the list. pier reads nothing of classic pi's for skills: not
-`~/.pi/agent/skills`, not `settings.json`, not pi packages. Without either, only
+`~/.pi/agent/skills`, not `settings.json`, not pi packages. Without `skills`, only
 projects' skills are offered.
 
 **No trust check.** A project's skills load without asking, as its AGENTS.md does

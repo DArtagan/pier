@@ -116,6 +116,22 @@ this one:
   it, and for restricting the key on the remote hosts; makes dotfiles' changes on
   `main`, uncommitted.
 
+Will, 2026-12-18, verbatim, reviewing PR #23:
+
+- **Upstream first:** *"If there are requests I'm making that are at odds with upstream,
+  please raise them to me - I may prefer keeping the differences minimal (save in some
+  exceptions)"*.
+- **No configuration framework:** *"We'll keep our configuration framework aligned with
+  upstream."* Upstream (pi's `settings.json`, p4's `pi.json`) reads its files with code
+  of its own and Earendil's schemas, with no configuration library; so does pier.
+- **Keys:** *"camelCase it is then."* As upstream's (`keepRecentTokens`,
+  `updateChecks`).
+- **YAML stays:** *"Let's keep with yaml. Can we keep our YAML json schema compa so it's
+  written simply for human ease, but converted and validated to JSON for upstream
+  compatibility?"*
+- **Secrets:** *"let's keep with our secrets for now but note that finding in
+  todos/credentials.md"* (p4's `pi.secrets`: an agent never gets a stored value).
+
 ## The contract
 
 An environment is where and how a conversation's tools run. Every part has one source,
