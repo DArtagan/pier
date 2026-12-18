@@ -439,7 +439,11 @@ export interface EnvironmentOptions {
 	/** A bash call's timeout in seconds when the model gives none. Default none. */
 	timeoutSeconds?: number;
 	log?: (message: string) => void;
-	/** Shared with other users of the same login, to evaluate each directory once. */
+	/**
+	 * The cache of project environments to use: one passed by whoever else evaluates them
+	 * from the same login environment, so a directory is evaluated once; or a test's own.
+	 * Default a cache of its own.
+	 */
 	projects?: ProjectEnvironments;
 	/** What a call may act as elsewhere: none when absent. */
 	credentials?: Credentials;
