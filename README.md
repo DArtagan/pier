@@ -358,8 +358,10 @@ github`), which the model sees too, so a transcript says which calls could have 
 which. The prompt lists what's granted in the conversation's directory, by name. A
 granted token's value is replaced with `[redacted: <name>]` in bash's output as it
 streams, and in every tool's result, `read`'s included, before either is stored or
-shown. A value split across two chunks of output is caught in the result, not while it
-streams; one that's transformed (base64, split by the command) isn't caught at all.
+shown; and in the file a long output is spilled to (`Full output: <path>`, written by
+Durable from the raw stream), once the call ends. A value split across two chunks of
+output is caught in the result, not while it streams; one that's transformed (base64,
+split by the command) isn't caught at all.
 
 As with variables, this isn't a boundary: a tool runs as you, and can read a
 credential's file itself. It keeps credentials from calls that weren't granted them,

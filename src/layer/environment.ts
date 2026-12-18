@@ -14,7 +14,7 @@
 // as the user, and can reach what the user can by path.
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
-import { chmod, mkdtemp, readFile, rm } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir, userInfo } from "node:os";
 import { delimiter, join } from "node:path";
 import { inflateSync } from "node:zlib";
@@ -522,10 +522,20 @@ export class ToolEnvironment {
 				const text = typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
 				return api.output(redact(text, secrets), skipped);
 			};
+			// Output past the model's limit is spilled whole to a file (`Full output: <path>`),
+			// by Durable's environment, from the raw stream: it's redacted once the call ends.
+			const spills: string[] = [];
+			const diagnostic = (reported: Parameters<typeof api.diagnostic>[0]) => {
+				const spilled =
+					reported.code === "full_output" ? /^Full output: (.+)$/u.exec(reported.message)?.[1] : undefined;
+				if (spilled !== undefined) spills.push(spilled);
+				return api.diagnostic(reported);
+			};
 			// A proxy, so the api's own methods (its document reads among them) keep their receiver.
 			const redacting = new Proxy(api, {
 				get(target, key) {
 					if (key === "output") return output;
+					if (key === "diagnostic") return diagnostic;
 					// Durable: a wrapper that transforms output turns the window off, so skipped text can't get around it.
 					if (key === "outputWindow") return;
 					const value: unknown = Reflect.get(target, key, target);
@@ -539,7 +549,10 @@ export class ToolEnvironment {
 					context,
 				);
 			} finally {
+				const secrets = given.get(api.callId);
 				given.delete(api.callId);
+				if (secrets !== undefined)
+					await Promise.all(spills.map((path) => redactFile(path, secrets, this.#options.log)));
 			}
 		};
 		return defineExtension({
@@ -606,6 +619,18 @@ export class ToolEnvironment {
 interface Secret {
 	readonly name: string;
 	readonly value: string;
+}
+
+/** The file at `path`, `secrets` redacted from it, in place. One that can't be rewritten is removed, and logged. */
+async function redactFile(path: string, secrets: readonly Secret[], log?: (message: string) => void): Promise<void> {
+	try {
+		const text = await readFile(path, "utf8");
+		const redacted = redact(text, secrets);
+		if (redacted !== text) await writeFile(path, redacted, { mode: 0o600 });
+	} catch (error) {
+		await rm(path, { force: true }).catch(() => {});
+		log?.(`removed ${path}, which couldn't be redacted: ${(error as Error).message}`);
+	}
 }
 
 /** `value` with `secrets` redacted from every string in it; the same object when there's nothing to redact. */

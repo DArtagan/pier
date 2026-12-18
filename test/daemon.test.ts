@@ -326,7 +326,8 @@ describe("daemon", () => {
 				let live = "";
 				faux.setResponses([
 					fauxAssistantMessage(fauxToolCall(call.name, call.args), { stopReason: "toolUse" }),
-					fauxAssistantMessage("done"),
+					// Not "done", which a shell loop's command holds: the wait would end at the call.
+					fauxAssistantMessage("answered-after-the-call"),
 				]);
 				const { client: connected, conversation: attached } = await client();
 				await attached.attach({ kind: "new" }, cwd);
@@ -335,10 +336,12 @@ describe("daemon", () => {
 					live += JSON.stringify(shown.docs["pi.live"] ?? {});
 				});
 				await connected.request("submit", { text: "run it" });
-				const view = await until(attached, answered("done"));
+				await until(attached, answered("answered-after-the-call"));
 				stop();
-				const result = entries(view).find((entry) => entry.kind === "pi.tool-result");
-				return { text: JSON.stringify(result), live };
+				// From the store, not the view, whose entries are a window.
+				const stored = (await connected.request("entries", { limit: 50 })).entries;
+				const result = stored.find((entry) => entry.kind === "pi.tool-result");
+				return { text: result === undefined ? "" : JSON.stringify(result), live };
 			}
 
 			it("gives bash the token, and records its name on the call, never its value", async () => {
@@ -364,6 +367,22 @@ describe("daemon", () => {
 				expect(text).not.toContain(value);
 				expect(live).toContain("[redacted: github]");
 				expect(live).not.toContain(value);
+			});
+
+			// Past the model's limit (2000 lines, 50 KB), Durable spills the whole output to a file,
+			// from the raw stream, and names it in the result.
+			it("redacts its value from a long output's spill file too", async () => {
+				await granted();
+				const { text } = await toolResult({
+					name: "bash",
+					args: { command: 'for i in $(seq 1 3000); do echo "line $i $GH_TOKEN"; done' },
+				});
+				const spill = /Full output: ([^"\\]+\.log)/u.exec(text)?.[1];
+				expect(spill).toBeDefined();
+				const spilled = await readFile(spill ?? "", "utf8");
+				expect(spilled).toContain("line 3000 [redacted: github]");
+				expect(spilled).not.toContain(value);
+				expect(text).not.toContain(value);
 			});
 
 			it("redacts its value from any tool's result, a read of a file that holds it too", async () => {
