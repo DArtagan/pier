@@ -27,20 +27,28 @@ and then using that to refresh the remote.md spec - before beginning work on it.
 
 ## Where things stand
 
-Steps 1 and 2 are built (2026-11-25, branch `environment`, PR #23, not yet merged): the
-YAML config, and the contract's variables for every bash call. What they are is in
-`README.md` ("Configuration", "The environment tools run with") and `docs/history.md`
-("The environment contract"). Dotfiles writes the config (`85c0ba0`, local, not pushed),
-and keeps the unit's `GIT_CONFIG_GLOBAL` and `PIER_SKILLS` until pier is bumped past
-0.7.0, which reads neither.
+Steps 1 and 2 are built (branch `environment`, PR #23, not yet merged): the YAML config,
+and the contract's variables for every bash call. What they are is in `README.md`
+("Configuration", "The environment tools run with") and `docs/history.md` ("The
+environment contract"). Dotfiles writes the config (`85c0ba0`, on its `main`).
 
 The first two credentials are built too (2026-11-30, same branch), so that conversations
 can push to GitHub and SSH to vulcanus's hosts and mini-nas before PR #23 merges (Will,
-2026-11-29): `README.md`, "Credentials"; `src/layer/credentials.ts`. Dotfiles' side is
-in a worktree of its own, `~/dotfiles/.worktrees/pier-credentials` (branch
-`pier-credentials`, from `078da2e`), uncommitted: `modules/pi/pier-secrets.nix` (new,
-the sops-nix secrets, imported on thenixbeast only in `flake.nix`) and
-`modules/pi/pier.nix` (the `credentials` in `config.yaml`). Step 3 below (`sops
+2026-11-29): `README.md`, "Credentials"; `src/layer/credentials.ts`.
+
+Will's review of 2026-12-18 (18 threads, each answered) changed, on the same branch: the
+configuration aligned with upstream's (variables say only where; `PIER_MODEL`,
+`PIER_THINKING`, `PIER_SKILLS` gone, `PIER_MAX_TURNS` now `tools.maxTurns`; YAML read as
+JSON, its schema published); the login shell read as p4's `pi.shell-env` reads it; a
+long output's spill file redacted; a test for a machine without direnv. His decisions
+are under "Decided".
+
+Dotfiles' side is in a worktree of its own, `~/dotfiles/.worktrees/pier-credentials`
+(branch `pier-credentials`, at dotfiles' `main`, `e14d2e6`), uncommitted:
+`modules/pi/pier-secrets.nix` (new, the sops-nix secrets, imported on thenixbeast only
+in `flake.nix`) and `modules/pi/pier.nix` (the `credentials` in `config.yaml`, and the
+service's `GIT_CONFIG_GLOBAL` and `PIER_SKILLS` gone, which a pier release with this
+work no longer reads). It lands with the bump to that release. Step 3 below (`sops
 modules/pi/secrets.yaml`) is run there. thenixbeast won't build until
 `modules/pi/secrets.yaml` exists. **Waiting on:** Will's steps below ("Setting up the
 agents' credentials"), a run with real credentials, and a day of daily use before step
