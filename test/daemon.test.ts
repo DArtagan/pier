@@ -42,7 +42,7 @@ import { AttachedConversation, connectWhenUp, DaemonError, PierClient } from "..
 import { type Daemon, reportLine, startDaemon } from "../src/host/daemon.ts";
 import { PROTOCOL_VERSION } from "../src/host/protocol.ts";
 import { Credentials } from "../src/layer/credentials.ts";
-import { findExecutable, probeLoginEnvironment } from "../src/layer/environment.ts";
+import { findExecutable, ProjectEnvironments, probeLoginEnvironment } from "../src/layer/environment.ts";
 import { createPrompt } from "../src/layer/prompt.ts";
 
 // The login shell's environment, probed once: the base of every tool call's variables.
@@ -280,6 +280,38 @@ describe("daemon", () => {
 			expect(allowed.status, allowed.stderr).toBe(0);
 			// direnv's allow list is one of the files it watches: the next call evaluates again.
 			expect(await toolOutput('echo "project:${PIER_TEST_PROJECT:-absent}"', project)).toContain("project:from-envrc");
+		});
+
+		// A machine without direnv: the daemon logs it ("projects' environments: no direnv,
+		// so none"), and a project's .envrc is never evaluated. Tools run with the rest.
+		it("runs tools without a project's environment, and says nothing of it, where there's no direnv", async () => {
+			const project = join(dir, "project");
+			await mkdir(project);
+			await writeFile(join(project, ".envrc"), "export PIER_TEST_PROJECT=from-envrc\n");
+			await start([], undefined, {
+				environment: { projects: new ProjectEnvironments({ login, direnv: null }) },
+			});
+			let prompt = "";
+			faux.setResponses([
+				(request: RequestContext) => {
+					prompt = JSON.stringify(request);
+					return fauxAssistantMessage(
+						fauxToolCall("bash", { command: 'echo "project:${PIER_TEST_PROJECT:-absent} path:${PATH:+set}"' }),
+						{
+							stopReason: "toolUse",
+						},
+					);
+				},
+				fauxAssistantMessage("done"),
+			]);
+			const { client: connected, conversation } = await client();
+			await conversation.attach({ kind: "new" }, project);
+			await connected.request("submit", { text: "run it" });
+			const view = await until(conversation, answered("done"));
+			const result = entries(view).find((entry) => entry.kind === "pi.tool-result");
+			expect(JSON.stringify(result?.model)).toContain("project:absent path:set");
+			// None isn't a problem to tell the model of, as a blocked or failed one is.
+			expect(prompt).not.toContain("project_environment");
 		});
 
 		it("tells the model when the project's .envrc isn't allowed", async () => {

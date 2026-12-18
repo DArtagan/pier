@@ -226,8 +226,11 @@ export function findExecutable(name: string, paths: readonly (string | undefined
 export interface ProjectEnvironmentsOptions {
 	/** The whole login environment: direnv reports a difference against what it's given. */
 	login: Readonly<Record<string, string>>;
-	/** direnv, by path. Default the first on the login shell's PATH, else on the daemon's own. */
-	direnv?: string;
+	/**
+	 * direnv, by path; `null` for none. Default the first on the login shell's PATH, else on
+	 * the daemon's own, else none.
+	 */
+	direnv?: string | null;
 	log?: (message: string) => void;
 	/** How long one evaluation may take. Default ten minutes: a changed devenv.nix may build. */
 	timeoutMs?: number;
@@ -248,7 +251,10 @@ export class ProjectEnvironments {
 
 	constructor(options: ProjectEnvironmentsOptions) {
 		this.#options = options;
-		this.direnv = options.direnv ?? findExecutable("direnv", [options.login.PATH, process.env.PATH]);
+		this.direnv =
+			options.direnv === null
+				? undefined
+				: (options.direnv ?? findExecutable("direnv", [options.login.PATH, process.env.PATH]));
 	}
 
 	/**
