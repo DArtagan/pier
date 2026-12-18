@@ -1,13 +1,12 @@
 /** biome-ignore-all lint/suspicious/noTemplateCurlyInString: the checks are shell commands, where ${NAME:-x} is shell's */
-// Checks the environment contract (todos/environment.md), as a tool call would run under
+// Checks the environment contract (src/layer/environment.ts), as a tool call runs under
 // it: Durable's own NodeExecutionEnv, `inheritEnv: false`, and only the contract's
 // variables. Run outside any terminal, so nothing comes from a pane:
 //   systemd-run --user --wait --pipe --quiet --collect -p WorkingDirectory=$HOME \
 //     "$(command -v node)" "$PWD/scripts/environment/contract-check.mjs" "$PWD" <project dir> ...
-// PIER_CHECK_TODAY=1 (with --setenv) runs it as pier 0.7.0 did, inheriting the daemon's
-// environment: the keep-out checks must then fail. Plain JavaScript, so it runs without
-// pier's devenv; written 2026-11-24, before the contract was built (src/layer/environment.ts),
-// and re-run against it on 2026-11-25: every check passed in pier, vulcanus-proxmox and dotfiles.
+// PIER_CHECK_TODAY=1 (with --setenv) runs it as pier did before the contract, inheriting
+// the daemon's environment: the keep-out checks must then fail. Plain JavaScript, so it
+// runs without pier's devenv.
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -22,8 +21,8 @@ const { BACKGROUND_CONTEXT: context } = await import(
 );
 
 // Part 3, base variables: a login shell's environment from an empty one, filtered to the list.
-// As src/layer/environment.ts's BASE_VARIABLES: no XDG_RUNTIME_DIR (Will, 2026-11-29),
-// through which D-Bus clients find the session bus.
+// As src/layer/environment.ts's BASE_VARIABLES: no XDG_RUNTIME_DIR, through which D-Bus
+// clients find the session bus.
 const BASE =
 	/^(HOME|USER|LOGNAME|SHELL|PATH|LANG|LC_[A-Z]+|TZ|TZDIR|TMPDIR|LOCALE_ARCHIVE|NIX_PATH|NIX_PROFILES|NIX_USER_PROFILE_DIR|TERMINFO_DIRS|XDG_DATA_DIRS|XDG_CONFIG_DIRS)$/u;
 const home = process.env.HOME;

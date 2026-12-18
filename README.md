@@ -263,11 +263,11 @@ would read as a number or a boolean (`"1.10"`, `"true"`).
   start with a model it can't run.
 - `tools` is what tool calls run with (below). `tools.maxTurns` (default 300, or `off`)
   is the most tool rounds one run takes: a run that reaches it stops without an
-  answer, and a message goes on. It stops a loop, not a long task (the longest run by
-  2026-12-10 took 173 rounds), and the daemon gives it to each conversation it opens
+  answer, and a message goes on. It's well above the longest runs seen in daily use, so
+  it stops a loop, not a long task; the daemon gives it to each conversation it opens
   that has no limit of its own.
 
-On Will's hosts Nix writes the file; elsewhere it's written by hand. The service
+Nix can write the file (`pkgs.formats.yaml`); otherwise it's written by hand. The service
 manager (systemd, or a foreground `pier daemon`) only supervises.
 
 ## The environment tools run with

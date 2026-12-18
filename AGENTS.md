@@ -109,6 +109,13 @@ on (`<name>.evidence.md`). Both are deleted once the work lands. See `todos/READ
 `docs/` describes pier as it is now, never what's planned; `docs/history.md` is the one
 file there that isn't present tense. See `docs/README.md`.
 
+**Code and docs say what is and why, not who decided it or when.** No "(Will, <date>)"
+stamps, no quotes of a decision, no "written on" or "checked on" dates in code, tests,
+scripts, the README or `docs/`: they don't help whoever maintains the code next, and they
+go stale. Decisions, with who, when and their words, belong in the spec while it's open,
+and the when and what of the lasting ones in `docs/history.md`. A version a fact was
+read at (`read at 08a5468`, `pi 1.9.0`) is fine: it says what to re-check.
+
 ## Captures
 
 What's pulled out of a running thing to study or compare goes under

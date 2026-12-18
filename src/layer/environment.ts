@@ -34,7 +34,7 @@ import { type Credentials, redact } from "./credentials.ts";
 
 /**
  * The login shell's variables a tool gets; one the shell doesn't set is left out. Not
- * XDG_RUNTIME_DIR (Will, 2026-11-29): D-Bus clients find the session bus at
+ * XDG_RUNTIME_DIR: D-Bus clients find the session bus at
  * `$XDG_RUNTIME_DIR/bus` by default, and through it the keyring's Secret Service, so a
  * tool that had it could reach them by accident. A tool can still reach them by path.
  */
@@ -60,7 +60,7 @@ export const BASE_VARIABLES: readonly (string | RegExp)[] = [
 
 /**
  * The login shell's environment, modelled on p4's `pi.shell-env` plugin
- * (`apps/p4/plugins/shell-env/login-shell-env.ts`, read 2026-12-18), which p4 ships but
+ * (`apps/p4/plugins/shell-env/login-shell-env.ts`), which p4 ships but
  * doesn't publish: when pier runs on p4, that plugin is what replaces this. Like it, the
  * shell starts from the few variables a terminal starts one with, runs as an interactive
  * login shell (else a login shell), and writes what it ends with to a file in a private

@@ -1,6 +1,6 @@
 // Where the daemon keeps its socket and its storage, and finds the skills it offers.
 // Environment variables say where (`PIER_SOCKET`, `PIER_STATE_DIR`, `PIER_CONFIG`); the
-// configuration says what (Will, 2026-12-18).
+// configuration says what.
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Config } from "./config.ts";

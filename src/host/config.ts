@@ -3,12 +3,12 @@
 // empty configuration; one that doesn't parse, or doesn't fit the schema, stops the
 // daemon. Variables say where the file is; only the file says what's in it.
 //
-// YAML for people to write, JSON to check (Will, 2026-12-18): the file is read as JSON in
+// YAML for people to write, JSON to check: the file is read as JSON in
 // YAML's syntax, no more (YAML's JSON schema: a plain scalar is a string unless it's JSON's
 // `true`, `false`, `null` or a number; no tags, no aliases, no keys but strings), then
 // checked against `ConfigSchema`, published as JSON Schema in
 // `schemas/pier-config.schema.json` (`npm run generate:schemas`), as p4 publishes
-// `pi.json`'s. Keys are camelCase, as upstream's (Will, 2026-12-18).
+// `pi.json`'s. Keys are camelCase, as upstream's.
 //
 //   model: claude-code/claude-opus-5-5   # provider/model, for new conversations
 //   thinking: high                       # one of pi's thinking levels
@@ -29,7 +29,7 @@
 //       destinations: [root@vulcanus.forge.local]
 //       grant: [/home/will/repositories/vulcanus-proxmox]
 //
-// Nix writes it on Will's hosts (`pkgs.formats.yaml`); elsewhere it's written by hand.
+// Nix can write it (`pkgs.formats.yaml`); otherwise it's written by hand.
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";

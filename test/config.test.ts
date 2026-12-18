@@ -71,7 +71,7 @@ describe("parseConfig", () => {
 		refused("model: a/b\nmodel: c/d", /Map keys must be unique \(line 2\)/u);
 	});
 
-	// Will, 2026-12-18: YAML for people to write, JSON to check, as upstream's files are.
+	// YAML for people to write, JSON to check, as upstream's files are.
 	it("reads JSON only: no tags, aliases or anchors, no keys but strings", () => {
 		refused("model: !!binary aGk=", /a tag \(tag:yaml\.org,2002:binary\) \(line 1\)/u);
 		refused("skills: !!set {/a}", /a tag \(tag:yaml\.org,2002:set\)/u);

@@ -137,7 +137,7 @@ these rest on are in `AGENTS.md` and `docs/upstream.md`; the history behind them
   - Its socket and state directories are private.
   - Each conversation's tools run with the environment contract's variables only
     (README, "The environment tools run with"): an allowlist, never a pane's
-    environment (Will, 2026-11-24, reversing 2026-10-29's whole environment).
+    environment.
 - **Use what the environment already has** instead of building equivalents: Nix and
   devenv, systemd (for supervision and the cgroup kill), tmux, SSH.
 - **Few dependencies, all pinned, all fetchable without git or SSH:** tarballs, not

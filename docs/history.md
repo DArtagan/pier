@@ -372,14 +372,16 @@ specifically `ketch`, to enable online research."* What it does now is in `READM
 
 Until 0.7.0, `attach` sent the pane's whole environment, stored per conversation as
 `pier.client-env` and laid over the daemon's for every tool call. On 2026-11-24 Will
-reversed it: *"Passing through the pane's whole environment might not be the best plan
-after all. … A good place to start might be by explicitly defining what the parts of an
-"environment" are … anything not in that contract should be isolated away/disallowed."*
-Then, the same day: *"Yes, panes should stop passing their whole environment"*, *"Allowlist
-is a good principle"*, *"Login shell sounds good as a base"*, and a daemon-owned YAML
-configuration with a schema in place of more `PIER_*` variables (*"Ideally we build
-something that is portable to non-Nix systems"*). On 2026-11-25: wait for a project's
-direnv up to a configurable limit, and name a conversation `host#number`.
+reversed that: what a tool runs with became a contract, an allowlist, and anything
+outside it is kept from tools. Panes stopped passing their environment; the base came
+from the login shell; and the daemon got a YAML configuration of its own, checked
+against a schema, portable to systems without Nix. On 2026-11-25: wait for a project's
+direnv up to a configurable limit, and name a conversation `host#number`. On
+2026-11-29: agents' credentials before the work merged, a GitHub token and an SSH key
+made for them. On 2026-12-18, reviewing it: keep to upstream's ways where upstream has
+the same need (no configuration library, camelCase keys, variables saying only where
+the file is, the login shell read as p4 reads it), with YAML kept as the exception,
+read as JSON only.
 
 What the checks found (`scripts/environment/`, 2026-11-24, thenixbeast, outside any
 terminal):

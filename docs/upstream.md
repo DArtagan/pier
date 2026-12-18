@@ -337,15 +337,14 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
     process that has it open (p4's server never restores itself; `pier restore`
     refuses while a daemon answers), and a restored store is a whole file put in
     place before anything opens it.
-  - **Configuration and the login shell, as p4 does them** (read at `08a54686f`,
-    2026-12-18). pier keeps to p4's shape where it has the same need (Will, 2026-12-18:
-    differences from upstream kept minimal, raised to him first):
+  - **Configuration and the login shell, as p4 does them** (read at `08a54686f`). pier
+    keeps to p4's shape where it has the same need, and differs only by choice:
     - **Configuration files:** p4's `pi.json`, like pi's `settings.json`, is read by
       code of its own, checked against schemas built with `chord` and `pi-schema`, its
       keys camelCase, its JSON Schema published (`apps/p4/scripts/generate-schemas.ts`,
       `apps/p4/schemas/`), with no configuration library. pier's `config.yaml` is the
       same (`src/host/config.ts`, `scripts/generate-schemas.ts`), but for one
-      exception Will chose: YAML to write, read as JSON only (YAML's JSON schema).
+      exception: YAML to write, read as JSON only (YAML's JSON schema).
       Variables say where p4's files are, never what's in them; so pier's
       `PIER_CONFIG`, `PIER_SOCKET` and `PIER_STATE_DIR`.
     - **`pi.shell-env`** (`apps/p4/plugins/shell-env`) reads the login shell's

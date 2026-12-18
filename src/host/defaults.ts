@@ -29,9 +29,8 @@ export function defaultThinkingLevel(config: Config = {}): ModelThinkingLevel {
 /**
  * The most tool rounds one run takes, Durable's `maxTurns`: past it the run ends without an
  * answer (`turn_limit`), and a message, or `continue`, goes on. The configuration's
- * `tools.maxTurns`, a whole number 1 or more, or `off` for none; else 300. Will's longest
- * run by 2026-12-10 took 173 rounds, and 95% of them 52 or fewer, so 300 stops a loop, not
- * a long task.
+ * `tools.maxTurns`, a whole number 1 or more, or `off` for none; else 300: well above the
+ * longest runs seen in daily use, so it stops a loop, not a long task.
  */
 export function defaultMaxTurns(config: Config = {}): number | undefined {
 	const turns = config.tools?.maxTurns ?? 300;
