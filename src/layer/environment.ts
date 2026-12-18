@@ -14,7 +14,8 @@
 // as the user, and can reach what the user can by path.
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
-import { userInfo } from "node:os";
+import { chmod, mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir, userInfo } from "node:os";
 import { delimiter, join } from "node:path";
 import { inflateSync } from "node:zlib";
 import type { Context } from "@earendil-works/chord/context";
@@ -57,7 +58,49 @@ export const BASE_VARIABLES: readonly (string | RegExp)[] = [
 	"XDG_CONFIG_DIRS",
 ];
 
-const MARKER = "\0pier-login-environment\0";
+/**
+ * The login shell's environment, modelled on p4's `pi.shell-env` plugin
+ * (`apps/p4/plugins/shell-env/login-shell-env.ts`, read 2026-12-18), which p4 ships but
+ * doesn't publish: when pier runs on p4, that plugin is what replaces this. Like it, the
+ * shell starts from the few variables a terminal starts one with, runs as an interactive
+ * login shell (else a login shell), and writes what it ends with to a file in a private
+ * folder, so nothing a profile prints, asks or greets with is mistaken for it. Unlike it,
+ * pier takes the account's shell before `$SHELL` (the daemon's `$SHELL` is whatever its
+ * service manager had), and reads the whole environment, for tools, not single variables.
+ */
+
+/** What a terminal starts a login shell with, from the daemon's environment, as p4's `LOGIN_SHELL_VARIABLES`. */
+const LOGIN_SHELL_VARIABLES = [
+	"HOME",
+	"USER",
+	"LOGNAME",
+	"SHELL",
+	"PATH",
+	"TERM",
+	"LANG",
+	"TMPDIR",
+	// Where zsh's and fish's own startup files are: without them, a user's may be missed.
+	"ZDOTDIR",
+	"XDG_CONFIG_HOME",
+] as const;
+
+/**
+ * What the login shell starts with: `LOGIN_SHELL_VARIABLES` of `env`, those set, with HOME,
+ * USER, LOGNAME and SHELL the account's whatever `env` says. A variable of the daemon's own
+ * environment would otherwise reach the startup files, and stay when they stop setting it.
+ */
+export function loginShellStart(
+	shell: string,
+	env: Readonly<Record<string, string | undefined>> = process.env,
+): Record<string, string> {
+	const user = userInfo();
+	const picked: Record<string, string> = {};
+	for (const name of LOGIN_SHELL_VARIABLES) {
+		const value = env[name];
+		if (value !== undefined && value !== "") picked[name] = value;
+	}
+	return { ...picked, HOME: user.homedir, USER: user.username, LOGNAME: user.username, SHELL: shell };
+}
 
 /** The user's login shell, by absolute path: an empty environment has no PATH to find one with. */
 export function loginShell(): string {
@@ -69,23 +112,44 @@ export function loginShell(): string {
 }
 
 /**
- * The whole environment of the user's login shell, started from nothing but HOME and
- * USER, as a new terminal would get it: the system's and the user's profiles, without
- * a desktop's or a pane's variables. Throws if the shell fails.
+ * The whole environment of the user's login shell, as a new terminal gets it: the system's
+ * and the user's profiles, and the interactive startup files (`.bashrc`, `.zshrc`,
+ * `config.fish`), where many add to PATH; without a desktop's or a pane's variables. Tried
+ * as an interactive login shell, then, if that fails or takes too long, as a login shell.
+ * Throws if both fail.
  */
-export async function probeLoginEnvironment(shell = loginShell(), timeoutMs = 30_000): Promise<Record<string, string>> {
-	const user = userInfo();
-	// The marker sets the environment apart from anything a profile prints.
-	const { status, stdout, stderr } = await run(shell, ["-lc", `printf '${MARKER.replaceAll("\0", "\\0")}'; env -0`], {
-		cwd: user.homedir,
-		env: { HOME: user.homedir, USER: user.username },
-		timeoutMs,
-	});
-	const at = stdout.indexOf(MARKER);
-	if (status !== 0 || at < 0) {
-		throw new Error(`The login shell ${shell} didn't give its environment (exit ${status}): ${stderr.trim()}`);
+export async function probeLoginEnvironment(
+	shell = loginShell(),
+	timeoutMs = 15_000,
+	start: Readonly<Record<string, string>> = loginShellStart(shell),
+): Promise<Record<string, string>> {
+	const folder = await mkdtemp(join(tmpdir(), "pier-login-env-"));
+	try {
+		await chmod(folder, 0o700);
+		const failures: string[] = [];
+		for (const [how, flags] of [
+			["interactive login", ["-l", "-i", "-c"]],
+			["login", ["-l", "-c"]],
+		] as const) {
+			const out = join(folder, how.replace(" ", "-"));
+			// `env -0` to a file of its own: a profile may print a greeting, or set PROMPT_COMMAND,
+			// so the shell's output isn't read. One syntax sh, bash, zsh and fish all take.
+			// biome-ignore lint/performance/noAwaitInLoops: the second only if the first fails
+			const ran = await run(shell, [...flags, `env -0 > '${out}'`], {
+				cwd: userInfo().homedir,
+				env: { ...start },
+				timeoutMs,
+			});
+			const text = ran.status === 0 ? await readFile(out, "utf8").catch(() => undefined) : undefined;
+			if (text?.includes("=")) return parseEnv0(text);
+			failures.push(
+				`as ${how}: ${ran.spawnError ?? `exit ${ran.status ?? "(killed)"}`} ${lastLines(ran.stderr)}`.trim(),
+			);
+		}
+		throw new Error(`The login shell ${shell} didn't give its environment: ${failures.join("; ")}`);
+	} finally {
+		await rm(folder, { recursive: true, force: true });
 	}
-	return parseEnv0(stdout.slice(at + MARKER.length));
 }
 
 function parseEnv0(text: string): Record<string, string> {
@@ -318,19 +382,34 @@ function run(
 	options: { cwd: string; env: Record<string, string>; timeoutMs: number },
 ): Promise<Ran> {
 	return new Promise((resolve) => {
-		// `env.PATH` is where `command` is looked for.
+		// `env.PATH` is where `command` is looked for. In a process group of its own, so that
+		// at its deadline everything it started goes too (an interactive shell's jobs, a
+		// direnv evaluation's nix): `timeout` alone would kill the first process only.
 		const child = spawn(command, args, {
 			cwd: options.cwd,
 			env: options.env,
 			stdio: ["ignore", "pipe", "pipe"],
-			timeout: options.timeoutMs,
+			detached: true,
 		});
+		const deadline = setTimeout(() => {
+			try {
+				if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
+			} catch {
+				// Gone already.
+			}
+		}, options.timeoutMs);
 		let stdout = "";
 		let stderr = "";
 		child.stdout.setEncoding("utf8").on("data", (chunk: string) => (stdout += chunk));
 		child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk));
-		child.once("error", (error) => resolve({ status: null, stdout, stderr, spawnError: error.message }));
-		child.once("close", (status) => resolve({ status, stdout, stderr }));
+		child.once("error", (error) => {
+			clearTimeout(deadline);
+			resolve({ status: null, stdout, stderr, spawnError: error.message });
+		});
+		child.once("close", (status) => {
+			clearTimeout(deadline);
+			resolve({ status, stdout, stderr });
+		});
 	});
 }
 
