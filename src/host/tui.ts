@@ -1123,7 +1123,7 @@ function renderLive(live: LiveState, inbox: InboxState | undefined, style: Trans
 			reason === "orphaned"
 				? `the run was given up without its cleanup: its task couldn't run here${detail ? ` (${String(detail)})` : ""}`
 				: reason === "turn_limit"
-					? "the run stopped at its limit of tool rounds (PIER_MAX_TURNS): send a message to go on"
+					? "the run stopped at its limit of tool rounds (tools.maxTurns): send a message to go on"
 					: `the run ended without an answer: ${reason}${detail ? ` (${String(detail)})` : ""}`;
 		components.push(new Text(red(text), 1, 1));
 	}

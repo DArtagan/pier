@@ -9,8 +9,8 @@
 //                        last upgrade this pier can read (after going back to an older pier)
 // The client runs fullscreen; `--tui-mode regular` keeps the terminal's scrollback, as in pi.
 // The socket is $PIER_SOCKET, or $XDG_RUNTIME_DIR/pier/pier.sock. The daemon reads its
-// configuration from $PIER_CONFIG, or $XDG_CONFIG_HOME/pier/config.yaml (config.ts), and
-// offers the skills it names, or $PIER_SKILLS (`:`-separated), beside each project's own.
+// configuration from $PIER_CONFIG, or $XDG_CONFIG_HOME/pier/config.yaml (config.ts): the
+// model, the skills it offers beside each project's own, and what tools run with.
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { ModelRuntime, SettingsManager } from "@earendil-works/pi-coding-agent";
@@ -108,11 +108,11 @@ async function daemon(): Promise<number> {
 	// Read first, so a mistake in any of them stops the daemon before it does anything.
 	const configFile = configPath();
 	const config = await readConfig(configFile);
-	const model = defaultModel(process.env, config);
-	const thinkingLevel = defaultThinkingLevel(process.env, config);
-	const maxTurns = defaultMaxTurns();
+	const model = defaultModel(config);
+	const thinkingLevel = defaultThinkingLevel(config);
+	const maxTurns = defaultMaxTurns(config);
 	const state = stateDir();
-	const skills = skillPaths(process.env, config);
+	const skills = skillPaths(config);
 	await mkdir(state, { recursive: true, mode: 0o700 });
 	// pi-claude-code runs Claude Code in the conversation's directory (ConversationDirectories),
 	// and in this process's otherwise, telling the model about it, git status included. The

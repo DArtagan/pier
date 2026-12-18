@@ -1,9 +1,11 @@
-// The daemon's configuration file: where it is, what it may hold, and how PIER_*
-// variables override it.
+// The daemon's configuration file: where it is, what it may hold, that it's JSON in YAML's
+// syntax, and that its published schema is the one it's checked with.
+import { readFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { renderSchemas } from "../scripts/generate-schemas.ts";
 import { configPath, describeConfig, parseConfig, readConfig } from "../src/host/config.ts";
 import { defaultModel, defaultThinkingLevel } from "../src/host/defaults.ts";
 import { skillPaths } from "../src/host/paths.ts";
@@ -64,8 +66,30 @@ describe("parseConfig", () => {
 		expect(parseConfig("# nothing yet\n", "/c.yaml")).toEqual({});
 	});
 
-	it("refuses what isn't YAML, naming the file", () => {
-		refused("tools: [", /^\/c\.yaml isn't YAML: /u);
+	it("refuses what isn't YAML, naming the file and the line", () => {
+		refused("tools: [", /^\/c\.yaml isn't YAML pier reads: .*\(line 1\)/u);
+		refused("model: a/b\nmodel: c/d", /Map keys must be unique \(line 2\)/u);
+	});
+
+	// Will, 2026-12-18: YAML for people to write, JSON to check, as upstream's files are.
+	it("reads JSON only: no tags, aliases or anchors, no keys but strings", () => {
+		refused("model: !!binary aGk=", /a tag \(tag:yaml\.org,2002:binary\) \(line 1\)/u);
+		refused("skills: !!set {/a}", /a tag \(tag:yaml\.org,2002:set\)/u);
+		refused("x: &shared {timeout: 5}\ntools: *shared", /an anchor \(&shared\)/u);
+		refused("? [a]\n: b", /a key that isn't a string/u);
+	});
+
+	it("reads a plain scalar as JSON does: a string unless it's true, false, null or a number", () => {
+		// YAML 1.1's yes, octal, hex, .inf and dates stay strings, so the schema sees what was written.
+		const variables = (text: string) => parseConfig(`tools: { variables: { V: ${text} } }`, "/c.yaml").tools?.variables;
+		for (const text of ["yes", "on", "0x10", "0o17", ".inf", "2026-12-18", "~foo"]) {
+			expect(variables(text)).toEqual({ V: text });
+		}
+		refused("tools: { maxTurns: 0x10 }", /\/tools\/maxTurns/u);
+		expect(parseConfig("tools: { maxTurns: 16, projectWait: 2.5 }", "/c.yaml").tools).toEqual({
+			maxTurns: 16,
+			projectWait: 2.5,
+		});
 	});
 
 	it("refuses what doesn't fit, naming the file and the field", () => {
@@ -89,19 +113,30 @@ describe("parseConfig", () => {
 	});
 });
 
-describe("the configuration under PIER_* variables", () => {
+describe("the published schema", () => {
+	it("is the file the script renders (npm run generate:schemas)", () => {
+		for (const [file, text] of renderSchemas()) {
+			expect(readFileSync(new URL(`../schemas/${file}`, import.meta.url), "utf8"), file).toBe(text);
+		}
+	});
+});
+
+describe("what the daemon runs with", () => {
 	const config = parseConfig("model: faux/faux-2\nthinking: low\nskills: [/from/config]\n", "/c.yaml");
 
-	it("is what the daemon runs with when no variable is set", () => {
-		expect(defaultModel({}, config)).toEqual({ provider: "faux", modelId: "faux-2" });
-		expect(defaultThinkingLevel({}, config)).toBe("low");
-		expect(skillPaths({}, config)).toEqual(["/from/config"]);
-	});
-
-	it("gives way to a variable that is", () => {
-		expect(defaultModel({ PIER_MODEL: "faux/faux-1" }, config)).toEqual({ provider: "faux", modelId: "faux-1" });
-		expect(defaultThinkingLevel({ PIER_THINKING: "off" }, config)).toBe("off");
-		expect(skillPaths({ PIER_SKILLS: "/from/env" }, config)).toEqual(["/from/env"]);
+	it("is the configuration's, whatever variables are set: only PIER_CONFIG, PIER_SOCKET and PIER_STATE_DIR are read", () => {
+		const before = { ...process.env };
+		try {
+			Object.assign(process.env, { PIER_MODEL: "faux/faux-1", PIER_THINKING: "off", PIER_SKILLS: "/from/env" });
+			expect(defaultModel(config)).toEqual({ provider: "faux", modelId: "faux-2" });
+			expect(defaultThinkingLevel(config)).toBe("low");
+			expect(skillPaths(config)).toEqual(["/from/config"]);
+		} finally {
+			for (const name of ["PIER_MODEL", "PIER_THINKING", "PIER_SKILLS"]) {
+				if (before[name] === undefined) delete process.env[name];
+				else process.env[name] = before[name];
+			}
+		}
 	});
 
 	it("is said, for the log, without the tools' variables' values", () => {

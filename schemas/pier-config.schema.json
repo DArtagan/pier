@@ -1,0 +1,162 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://raw.githubusercontent.com/DArtagan/pier/main/schemas/pier-config.schema.json",
+	"$comment": "Generated from ConfigSchema in src/host/config.ts. Do not edit it by hand: run npm run generate:schemas.",
+	"title": "pier's configuration",
+	"type": "object",
+	"properties": {
+		"model": {
+			"type": "string",
+			"pattern": "^[^/]+/.+$",
+			"description": "The model new conversations run with, as provider/model. Default claude-code/claude-opus-5-5."
+		},
+		"thinking": {
+			"enum": [
+				"off",
+				"minimal",
+				"low",
+				"medium",
+				"high",
+				"xhigh",
+				"max"
+			]
+		},
+		"skills": {
+			"type": "array",
+			"items": {
+				"type": "string",
+				"pattern": "^/"
+			},
+			"description": "Skill directories offered beside each project's own: absolute paths, each one skill or a directory of them."
+		},
+		"tools": {
+			"type": "object",
+			"properties": {
+				"variables": {
+					"type": "object",
+					"additionalProperties": {
+						"type": "string"
+					}
+				},
+				"timeout": {
+					"type": "number",
+					"exclusiveMinimum": 0
+				},
+				"projectWait": {
+					"type": "number",
+					"minimum": 0
+				},
+				"maxTurns": {
+					"anyOf": [
+						{
+							"type": "integer",
+							"minimum": 1
+						},
+						{
+							"const": "off"
+						}
+					]
+				}
+			},
+			"additionalProperties": false
+		},
+		"credentials": {
+			"type": "object",
+			"additionalProperties": {
+				"anyOf": [
+					{
+						"type": "object",
+						"properties": {
+							"token": {
+								"type": "string",
+								"pattern": "^/"
+							},
+							"variables": {
+								"type": "array",
+								"items": {
+									"type": "string",
+									"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+								},
+								"minItems": 1
+							},
+							"git": {
+								"type": "array",
+								"items": {
+									"type": "string",
+									"pattern": "^[A-Za-z0-9.-]+$"
+								}
+							},
+							"grant": {
+								"anyOf": [
+									{
+										"const": "everywhere"
+									},
+									{
+										"type": "array",
+										"items": {
+											"type": "string",
+											"pattern": "^/"
+										},
+										"minItems": 1
+									}
+								]
+							}
+						},
+						"required": [
+							"token",
+							"variables",
+							"grant"
+						],
+						"additionalProperties": false
+					},
+					{
+						"type": "object",
+						"properties": {
+							"sshKey": {
+								"type": "string",
+								"pattern": "^/"
+							},
+							"destinations": {
+								"type": "array",
+								"items": {
+									"type": "string",
+									"pattern": "^[^\\s>]+$"
+								},
+								"minItems": 1
+							},
+							"knownHosts": {
+								"type": "array",
+								"items": {
+									"type": "string",
+									"pattern": "^/"
+								}
+							},
+							"grant": {
+								"anyOf": [
+									{
+										"const": "everywhere"
+									},
+									{
+										"type": "array",
+										"items": {
+											"type": "string",
+											"pattern": "^/"
+										},
+										"minItems": 1
+									}
+								]
+							}
+						},
+						"required": [
+							"sshKey",
+							"destinations",
+							"grant"
+						],
+						"additionalProperties": false
+					}
+				]
+			}
+		}
+	},
+	"additionalProperties": false
+}
