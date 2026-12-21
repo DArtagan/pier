@@ -14,9 +14,9 @@
 // as the user, and can reach what the user can by path.
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir, userInfo } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative } from "node:path";
 import { inflateSync } from "node:zlib";
 import type { Context } from "@earendil-works/chord/context";
 import {
@@ -182,7 +182,7 @@ export type ProjectStatus =
 	| "none"
 	/** Being evaluated, for the first time or after a change. */
 	| "pending"
-	/** An `.envrc` that hasn't been allowed (`direnv allow`). */
+	/** An `.envrc` that hasn't been allowed (`direnv allow`), or was denied (`direnv deny`). */
 	| "blocked"
 	/** direnv failed; `error` says how. */
 	| "failed";
@@ -244,6 +244,13 @@ export interface ProjectEnvironmentsOptions {
  * the background and cached; evaluated again when a file direnv watches changes
  * (`DIRENV_WATCHES`: the `.envrc`, devenv's files, direnv's allow list). Only an allowed
  * `.envrc` runs: direnv's own trust gate. Without direnv, no project has an environment.
+ *
+ * direnv allows a file by its path, so a new git worktree's `.envrc` is blocked though it
+ * holds what was allowed in the repository's main checkout. pier allows it then, itself,
+ * when another worktree of the same repository holds the same file, byte for byte, at the
+ * same place, and direnv allows it there (`#allowWorktreeCopy`). An `.envrc` changed in
+ * the worktree differs, and stays blocked until it's allowed by hand; one denied there
+ * (`direnv deny`) is never allowed.
  */
 export class ProjectEnvironments {
 	readonly #entries = new Map<string, Entry>();
@@ -301,6 +308,79 @@ export class ProjectEnvironments {
 		return entry;
 	}
 
+	/** The login environment without the variables of a direnv already loaded, so direnv starts afresh. */
+	#env(): Record<string, string> {
+		return Object.fromEntries(Object.entries(this.#options.login).filter(([name]) => !name.startsWith("DIRENV_")));
+	}
+
+	/** direnv's export in `dir`. */
+	#export(direnv: string, dir: string): Promise<Ran> {
+		return run(direnv, ["export", "json"], {
+			cwd: dir,
+			env: this.#env(),
+			timeoutMs: this.#options.timeoutMs ?? 10 * 60_000,
+		});
+	}
+
+	/** The `.envrc` direnv finds for `dir`, and whether it's allowed there: direnv's own status. */
+	async #found(direnv: string, dir: string): Promise<{ path: string; allowed: Allowed } | undefined> {
+		const status = await run(direnv, ["status", "--json"], { cwd: dir, env: this.#env(), timeoutMs: 10_000 });
+		try {
+			const found = (
+				JSON.parse(status.stdout) as { state?: { foundRC?: { path?: unknown; allowed?: unknown } | null } }
+			).state?.foundRC;
+			if (typeof found?.path !== "string" || typeof found.allowed !== "number") return undefined;
+			const allowed = (["allowed", "not allowed", "denied"] as const)[found.allowed];
+			return allowed === undefined ? undefined : { path: found.path, allowed };
+		} catch {
+			return undefined;
+		}
+	}
+
+	/**
+	 * Allow the `.envrc` blocking `dir`, if it's in a linked git worktree and another worktree
+	 * of the same repository holds the same file, byte for byte, at the same place, allowed
+	 * there. Returns that file, or undefined when nothing was allowed. A file that changes
+	 * between the comparison and the allow is denied again: it's the copy that was compared
+	 * that's allowed, or none.
+	 */
+	async #allowWorktreeCopy(direnv: string, dir: string): Promise<string | undefined> {
+		const found = await this.#found(direnv, dir);
+		// Only one never allowed: one denied (`direnv deny`) was denied on purpose.
+		if (found?.allowed !== "not allowed") return undefined;
+		const git = findExecutable("git", [this.#options.login.PATH, process.env.PATH]);
+		if (git === undefined) return undefined;
+		const options = { cwd: dirname(found.path), env: this.#env(), timeoutMs: 10_000 };
+		const top = (await run(git, ["rev-parse", "--show-toplevel"], options)).stdout.trim();
+		if (top === "") return undefined;
+		const place = relative(top, found.path);
+		if (place.startsWith("..") || isAbsolute(place)) return undefined;
+		const listed = (await run(git, ["worktree", "list", "--porcelain"], { ...options, cwd: top })).stdout;
+		const here = await realpath(top).catch(() => top);
+		const worktrees = listed.split("\n").flatMap((line) => (line.startsWith("worktree ") ? [line.slice(9)] : []));
+		const contents = await readFile(found.path).catch(() => undefined);
+		if (contents === undefined) return undefined;
+		for (const worktree of worktrees) {
+			// biome-ignore lint/performance/noAwaitInLoops: a handful of worktrees, the first match is enough
+			if ((await realpath(worktree).catch(() => worktree)) === here) continue;
+			const copy = join(worktree, place);
+			const theirs = await readFile(copy).catch(() => undefined);
+			if (theirs === undefined || !theirs.equals(contents)) continue;
+			const status = await this.#found(direnv, dirname(copy));
+			if (status?.path !== copy || status.allowed !== "allowed") continue;
+			const allowed = await run(direnv, ["allow", found.path], options);
+			if (allowed.status !== 0) return undefined;
+			const after = await readFile(found.path).catch(() => undefined);
+			if (after === undefined || !after.equals(contents)) {
+				await run(direnv, ["deny", found.path], options);
+				this.#options.log?.(`${found.path} changed as it was allowed, so it's denied: allow it by hand`);
+				return undefined;
+			}
+			return copy;
+		}
+		return undefined;
+	}
+
 	async #evaluate(dir: string, entry: Entry): Promise<void> {
 		const log = this.#options.log ?? (() => {});
 		const started = performance.now();
@@ -308,12 +388,14 @@ export class ProjectEnvironments {
 			entry.current = { status: "none", variables: {}, watches: [] };
 			return;
 		}
-		const result = await run(this.direnv, ["export", "json"], {
-			cwd: dir,
-			// Without the variables of a direnv already loaded, so direnv starts afresh.
-			env: Object.fromEntries(Object.entries(this.#options.login).filter(([name]) => !name.startsWith("DIRENV_"))),
-			timeoutMs: this.#options.timeoutMs ?? 10 * 60_000,
-		});
+		let result = await this.#export(this.direnv, dir);
+		if (/ is blocked\b/u.test(result.stderr)) {
+			const copy = await this.#allowWorktreeCopy(this.direnv, dir);
+			if (copy !== undefined) {
+				log(`allowed the .envrc for ${dir}: the same file is allowed at ${copy}, in the same repository`);
+				result = await this.#export(this.direnv, dir);
+			}
+		}
 		const ms = Math.round(performance.now() - started);
 		let exported: Record<string, string | null> = {};
 		try {
@@ -327,6 +409,14 @@ export class ProjectEnvironments {
 		if (result.spawnError !== undefined) {
 			next = { status: "none", variables: {}, error: result.spawnError };
 		} else if (/ is blocked\b/u.test(result.stderr)) {
+			next = { status: "blocked", variables: {} };
+		} else if (
+			result.status === 0 &&
+			exported.DIRENV_FILE !== undefined &&
+			Object.keys(variables).length === 0 &&
+			(await this.#found(this.direnv, dir))?.allowed === "denied"
+		) {
+			// direnv says nothing of a denied file: it exports none of it, and exits 0.
 			next = { status: "blocked", variables: {} };
 		} else if (result.status !== 0) {
 			next = { status: "failed", variables: {}, error: lastLines(result.stderr) || `exit ${result.status}` };
@@ -376,6 +466,9 @@ function decodeWatches(value: string | null | undefined): Watch[] {
 function lastLines(text: string): string {
 	return text.trim().split("\n").slice(-3).join(" / ");
 }
+
+/** direnv's own word for an `.envrc` (its `status --json`, 0 to 2). */
+type Allowed = "allowed" | "not allowed" | "denied";
 
 interface Ran {
 	status: number | null;
@@ -621,7 +714,7 @@ export class ToolEnvironment {
 			case "pending":
 				return "The project's environment (direnv) is still being prepared. Until it's ready, commands may run without the project's toolchain on PATH.";
 			case "blocked":
-				return "This project's .envrc hasn't been allowed (`direnv allow`), so commands run without the project's environment. Don't allow it yourself: ask the user.";
+				return "This project's .envrc hasn't been allowed (`direnv allow`), or was denied, so commands run without the project's environment. Don't allow it yourself: ask the user. (A worktree's .envrc is allowed by pier when it's the same file the repository already allows, so a blocked one here has been changed, or was never allowed.)";
 			case "failed":
 				return `The project's environment (direnv) failed to load, so commands run without it: ${project.error ?? "unknown error"}`;
 		}

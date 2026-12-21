@@ -140,6 +140,12 @@ Will, 2026-12-18, verbatim, reviewing PR #23:
 - **Secrets:** *"let's keep with our secrets for now but note that finding in
   todos/credentials.md"* (p4's `pi.secrets`: an agent never gets a stored value).
 
+Will, 2026-12-21, verbatim, on worktrees' `.envrc`, which direnv allows by path so that
+each new worktree's is blocked (*"I do not care to grant this permission manually in the
+terminal"*): of Claude's three options (whitelist the repositories, whitelist each
+`.worktrees`, or pier allows a worktree's `.envrc` when the repository already allows the
+same file), *"Please build your option c."* Built: `README.md`, "A worktree's `.envrc`".
+
 ## The contract
 
 An environment is where and how a conversation's tools run. Every part has one source,

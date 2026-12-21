@@ -283,9 +283,18 @@ that directory says about itself. pier reads three things from it:
 
 A credential granted to a directory is granted to everything under it, so "granted to a
 project" means granted to its directory, and its `.worktrees/<branch>` with it. Two
-conversations in one directory share a project. A worktree holds the same files, but its
-`.envrc` is a file of its own to direnv, which allows each by its path: until it's
-allowed there, a conversation in the worktree has no project environment (`blocked`).
+conversations in one directory share a project.
+
+**A worktree's `.envrc`.** direnv allows a file by its path, so a new git worktree's
+`.envrc` is blocked though it's the file allowed in the main checkout. pier allows it
+then, itself, and logs that it did, when another worktree of the same repository (the
+main checkout, or another linked one, as `git worktree list` says) holds the same
+file, byte for byte, at the same place, and direnv allows it there. Anything else stays
+blocked until you run `direnv allow`: an `.envrc` changed in the worktree (by the model
+too), one with no allowed match, one outside a repository, and one denied in the
+worktree (`direnv deny`), which is never allowed. A file that changes while pier allows
+it is denied again. So approving a project's `.envrc` once covers its worktrees, and
+nothing a conversation edits is trusted on its own.
 
 A tool call gets exactly these variables, later ones winning, and nothing else: not the
 daemon's own, not the pane's. An allowlist, never a denylist (`src/layer/environment.ts`).
