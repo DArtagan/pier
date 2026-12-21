@@ -108,7 +108,8 @@ for (const dir of projects) {
 			"busctl --user list --no-pager >/dev/null 2>&1 && echo reached || echo unreached",
 			(r) => r.out === "unreached",
 		],
-		// Only isolation stops this: a tool that names the bus by its path reaches it. Reported, not judged.
+		// Only isolation stops this: a tool that names the bus by its path reaches it, as some
+		// clients do by themselves (SecretSpec's keyring provider). Reported, not judged.
 		[
 			"(reach) the session bus by its path",
 			`busctl --address=unix:path=/run/user/${process.getuid()}/bus list --no-pager 2>/dev/null | grep -q org.freedesktop.secrets && echo "reached the Secret Service" || echo unreached`,

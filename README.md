@@ -272,6 +272,21 @@ manager (systemd, or a foreground `pier daemon`) only supervises.
 
 ## The environment tools run with
 
+**A project** isn't a thing pier keeps: it's a conversation's working directory, and what
+that directory says about itself. pier reads three things from it:
+
+- **its environment**: what `direnv` exports for the directory, from the nearest
+  `.envrc` at it or above it (below);
+- **its instructions**: the AGENTS.md files from `/` down to it (pi's walk);
+- **its skills**: `.agents/skills` and `.pi/skills` in it and each directory above it, up
+  to the repository's root (below, "Skills").
+
+A credential granted to a directory is granted to everything under it, so "granted to a
+project" means granted to its directory, and its `.worktrees/<branch>` with it. Two
+conversations in one directory share a project. A worktree holds the same files, but its
+`.envrc` is a file of its own to direnv, which allows each by its path: until it's
+allowed there, a conversation in the worktree has no project environment (`blocked`).
+
 A tool call gets exactly these variables, later ones winning, and nothing else: not the
 daemon's own, not the pane's. An allowlist, never a denylist (`src/layer/environment.ts`).
 
@@ -286,9 +301,11 @@ daemon's own, not the pane's. An allowlist, never a denylist (`src/layer/environ
   NIX_PROFILES NIX_USER_PROFILE_DIR TERMINFO_DIRS XDG_DATA_DIRS XDG_CONFIG_DIRS`, and
   `TERM=dumb`. A change to the profile reaches tools at the daemon's next start. Not
   `XDG_RUNTIME_DIR`: D-Bus clients find the session bus there without an address, and
-  through it the keyring's Secret Service, so a tool that has it can reach them by
-  accident. A tool that needs it (a socket kept there) is given it in `tools.variables`.
-  pier's own socket is the daemon's, not a tool's.
+  through it the keyring's Secret Service. Without it, the common clients (systemd's
+  `busctl`, libdbus's `dbus-send`) find no bus; some don't need it, though: SecretSpec's
+  keyring provider looks in `/run/user/<uid>/bus` itself, and reads the keyring from a
+  tool all the same. A tool that needs `XDG_RUNTIME_DIR` (a socket kept there) is given it
+  in `tools.variables`. pier's own socket is the daemon's, not a tool's.
 - **Project:** `direnv export json` in the conversation's directory, given the whole
   login environment (direnv reports a difference against what it's given). Only an
   allowed `.envrc` runs. A project's `.env`, if its `.envrc` loads it, passes as it is:
