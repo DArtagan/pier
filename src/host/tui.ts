@@ -573,7 +573,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			}
 			case "quit":
 			case "exit":
-				// Leaving never stops a run: Esc does that (Will, 2026-11-29). /exit is /quit's alias.
+				// Leaving never stops a run: Esc does that, one key for each. /exit is /quit's alias.
 				leaving?.(0);
 				return;
 			default:

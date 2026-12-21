@@ -176,9 +176,8 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
 - **Isolation, for later:** `@earendil-works/pi-env` runs tools on another machine
   through a small Rust daemon over SSH, while the harness and credentials stay local;
   Gondolin runs QEMU or krun micro-VMs. For that work to take up: pier trusts every
-  project, loading its AGENTS.md and skills without asking (Will, 2026-11-17, of
-  skills: "No, let's not ask"), where classic pi gates them on project trust and
-  agentskills.io suggests the same.
+  project, loading its AGENTS.md and skills without asking, where classic pi gates them
+  on project trust and agentskills.io suggests the same.
 
 ## Earendil's direction
 
@@ -296,8 +295,7 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
   In p2, p3 and p4 it's also the relay for remote access, the planned home of backups,
   one of the sign-ins, and a one-click cloud machine. pier's equivalents are the tailnet
   and backing up a SQLite file.
-- **Staying aligned with p4** (Will's decisions of 2026-12-06 are in
-  `docs/principles.md`, sections 2 and 6, and `docs/history.md`):
+- **Staying aligned with p4** (the rules are in `docs/principles.md`, sections 2 and 6):
   - **Read it at every pi update** (`docs/updating.md`, "Earendil's app"), with which
     apps exist, and check the triggers in `docs/vision.md` there: a p4 release; its
     prompt (AGENTS.md) ported; an SSH machine kind; a terminal client. At `cc2a1db91`
@@ -318,16 +316,15 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
     `cleanupSessionResources`.
   - **The web UI**: p4's page is built for phones (Elanor, drawers below 48rem, 48 px
     touch targets), but listens on `127.0.0.1` only, reaches elsewhere through Radius
-    (planned, not built), and has no Claude Code provider (read 2026-12-06). Will,
-    that day: *"If/when I get around to the web UI again, I'll have a fresh comparison
-    done against what's upstream."*
-  - **p4's backup isn't pier's** (read at `bac24f052`, 2026-12-06). p4's `backup`
+    (planned, not built), and has no Claude Code provider (read at `105d49e20`). Before
+    pier's web UI is taken up again, it's compared afresh with what upstream has then.
+  - **p4's backup isn't pier's** (read at `bac24f052`). p4's `backup`
     plugin (about 3,500 lines) is continuous off-site replication: each store's
     outbox (Chord's record of every commit) streams to a target the owner chooses (a
     folder, an account), within 5 seconds of a commit, with a catch-up that wakes idle
     sessions, and `restorePi` rebuilds a whole Pi from it into an empty data directory,
     on a new device. It answers a lost disk or a new machine, which isn't pier's
-    concern (Will, 2026-12-06). Nothing in p4 copies a store before an upgrade, and
+    concern. Nothing in p4 copies a store before an upgrade, and
     its docs don't take up going back to older code: p4 migrates a store in place,
     one version at a time, and refuses one newer than its code (`docs/data.md`).
     It keeps every version's definition and never edits a shipped step, so a store
@@ -359,7 +356,7 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
       reaches a tool's environment; `todos/credentials.md` has the comparison.
   - **Not taken from p4:** the things layer, ticks, workspaces, people and groups, the
     inbox and vault, sign-in providers: the multi-user product principle 1 rules out.
-    Two of p4's practices that weren't put to Will, noted for if they're needed: a
+    Two of p4's practices not adopted, noted for if they're needed: a
     "frozen layers" list of what a session may not reshape without asking, and a memory
     budget (p4's is 55 MiB a session worker; pier's daemon, with every conversation in
     one process, has never been measured).

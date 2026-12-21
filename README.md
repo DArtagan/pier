@@ -75,8 +75,8 @@ argument is picked from a menu of its own, with the arrows and Enter:
   A fork is shown by its first message of its own, with how many it has, its newest,
   and when it was last used. A fork from before the first message belongs to the family
   too. Each branch is a conversation of its own, with its own Claude Code prompt cache: going
-  back to one reads its context from the cache (99.8%, by hand on 2026-11-16), as long
-  as it's been idle under the hour pi-claude-code's cache entries last.
+  back to one reads its context from the cache (99.8%, measured by hand), as long as it's
+  been idle under the hour pi-claude-code's cache entries last.
 
 The client runs fullscreen, on the alternate screen, as pi does by default: it scrolls
 (PageUp, Ctrl+Home, Ctrl+End), jumps between your messages (Ctrl+Up, Ctrl+Down),
@@ -480,8 +480,8 @@ Things a host must know, all found by the gate:
 - **The prompt cache** survives an idle conversation for up to an hour: every entry is
   written with a 1-hour lifetime.
 
-Until 2026-11-13 pier used pi-claude-bridge instead, through a shim standing in for
-pi's extension API. It's in git history, and `docs/history.md` records what it took.
+pier first used pi-claude-bridge instead, through a shim standing in for pi's extension
+API. It's in git history, and `docs/history.md` records what it took.
 
 ## Skills
 
@@ -506,9 +506,9 @@ earlier one in the list. pier reads nothing of classic pi's for skills: not
 `~/.pi/agent/skills`, not `settings.json`, not pi packages. Without `skills`, only
 projects' skills are offered.
 
-**No trust check.** A project's skills load without asking, as its AGENTS.md does
-(Will, 2026-11-17: "No, let's not ask"). A repository you open can put instructions in
-the prompt either way, and a prompt on skills alone would protect little.
+**No trust check.** A project's skills load without asking, as its AGENTS.md does. A
+repository you open can put instructions in the prompt either way, and a prompt on
+skills alone would protect little.
 agentskills.io suggests gating them on trust, as classic pi does. Isolating what a
 conversation can reach is the place to revisit this.
 
@@ -523,8 +523,8 @@ conversation can reach is the place to revisit this.
   that gap doesn't matter.
 - A project's skills load without asking, as its AGENTS.md does (below, "Skills").
 - Images show only as pi's placeholders (`[Image: [image/png] 64x64]`): Alacritty has
-  no image protocol, and pi-tui shows none under tmux. Claude sees them: it read a PNG
-  and named its colour, by hand on 2026-11-16.
+  no image protocol, and pi-tui shows none under tmux. Claude sees them: by hand, it read
+  a PNG and named its colour.
 
 ## Versions
 
@@ -551,7 +551,7 @@ restore; going back to one older than that means putting the copy in place by ha
 (stop the daemon, copy it over `pier.sqlite`, and delete `pier.sqlite-wal` and
 `pier.sqlite-shm` beside it).
 
-pier doesn't follow the pi that nixpkgs ships (1.5.0 on 2026-11-12). Its packages come
+pier doesn't follow the pi that nixpkgs ships. Its packages come
 from its own lockfile, so nothing ties the two together. What pier shares with classic
 pi is `~/.pi/agent`: settings and credentials.
 
