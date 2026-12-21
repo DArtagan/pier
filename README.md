@@ -75,8 +75,8 @@ argument is picked from a menu of its own, with the arrows and Enter:
   A fork is shown by its first message of its own, with how many it has, its newest,
   and when it was last used. A fork from before the first message belongs to the family
   too. Each branch is a conversation of its own, with its own Claude Code prompt cache: going
-  back to one reads its context from the cache (99.8%, by hand on 2026-11-16), as long
-  as it's been idle under the hour pi-claude-code's cache entries last.
+  back to one reads its context from the cache (99.8%, measured by hand), as long as it's
+  been idle under the hour pi-claude-code's cache entries last.
 
 The client runs fullscreen, on the alternate screen, as pi does by default: it scrolls
 (PageUp, Ctrl+Home, Ctrl+End), jumps between your messages (Ctrl+Up, Ctrl+Down),
@@ -157,19 +157,13 @@ A running tmux reads it on `tmux source-file <that file>`. A window named by han
 its name, and a window with two panes is named after its active one.
 
 Conversations are numbered #1, #2, … on each host. Any number of panes can attach to
-one conversation. Each conversation's tools run in its directory, with the environment
-of the last pane that attached to it.
+one conversation. Each conversation's tools run in its directory, with the variables
+the environment contract gives them, and nothing of the pane's (below).
 
 The socket and the storage are where "Where pier keeps its state" (below) says;
-`PIER_SOCKET` and `PIER_STATE_DIR` move them. `PIER_MODEL`
-(`claude-code/claude-opus-5-5`) and `PIER_THINKING` (`high`) set what a new
-conversation runs with. `PIER_MAX_TURNS` (`300`, or `off`) is the most tool rounds one
-run takes: a run that reaches it stops without an answer, and a message goes on. It
-stops a loop, not a long task (the longest run by 2026-12-10 took 173 rounds), and the
-daemon gives it to each conversation it opens that has no limit of its own. The daemon
-refuses to start with a model it can't run, a thinking level that isn't pi's, or a
-limit that isn't a whole number. `PIER_SKILLS` lists the skills the daemon offers
-(below, "Skills").
+`PIER_SOCKET` and `PIER_STATE_DIR` move them, and `PIER_CONFIG` the configuration file.
+Those three say where; what the daemon runs with is its configuration's (below), and no
+variable overrides it.
 
 ## Where pier keeps its state
 
@@ -189,9 +183,10 @@ $XDG_STATE_HOME/pier/               the state ($PIER_STATE_DIR; default ~/.local
 ```
 
 The daemon also runs in the state directory, so Claude Code, started from it outside
-any conversation's directory, sees nothing of a project. pier writes nothing else:
-its configuration is pi's `~/.pi/agent` (settings and credentials, shared with classic
-pi), and its log is the daemon's standard error (the journal, under systemd).
+any conversation's directory, sees nothing of a project. pier writes nothing else. It
+reads its own configuration (below, "Configuration"), and pi's `~/.pi/agent` (models'
+settings and credentials, shared with classic pi); its log is the daemon's standard
+error (the journal, under systemd).
 
 **The copies from before an upgrade.** A Durable release can change the store two
 ways, and once a newer pier has written it, an older one can't read it: how it's laid
@@ -230,6 +225,179 @@ The copies are for going back after an upgrade, on the host that made them, not 
 backup of the conversations: backing up the state directory is the user's concern.
 Anything may delete them once the new release is known to be good.
 
+## Configuration
+
+The daemon owns its configuration: `$XDG_CONFIG_HOME/pier/config.yaml`, or the file
+`PIER_CONFIG` names. It's read once, when the daemon starts, which logs what it read.
+No file means the defaults.
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/DArtagan/pier/main/schemas/pier-config.schema.json
+model: claude-code/claude-opus-5-5   # provider/model, for new conversations
+thinking: high                       # one of pi's thinking levels
+skills:                              # skill directories, absolute (below, "Skills")
+  - /nix/store/…-ketch/share/skills/ketch
+tools:
+  variables:                         # set for every tool call
+    GIT_CONFIG_GLOBAL: /home/will/.config/git/config-agent
+  timeout: 600                       # seconds, for a bash call that sets none
+  projectWait: 60                    # seconds a call waits for its project's environment
+  maxTurns: 300                      # tool rounds one run takes, or off
+```
+
+**YAML to write, JSON to check.** The file is YAML for people, and holds JSON only, as
+upstream's configuration files do (pi's `settings.json`, p4's `pi.json`): it's read with
+YAML's JSON schema, so a bare word is a string unless it's `true`, `false`, `null` or a
+number (`yes`, `0x10` and dates stay strings), and a tag, an anchor or alias, a key that
+isn't a string, or a repeated key stops the daemon. What's read is checked against
+`schemas/pier-config.schema.json`, which `npm run generate:schemas` writes from the
+schema the daemon checks with (`src/host/config.ts`), and a test keeps in step. An
+editor with YAML's language server checks and completes the file as it's written, from
+the comment on the first line above. Keys are camelCase, as upstream's are.
+
+A file that holds anything else, or a key or value pier doesn't know, stops the daemon
+with the file's path, the line or field, and what's wrong. Quote a string that YAML
+would read as a number or a boolean (`"1.10"`, `"true"`).
+
+- `model` and `thinking` are what a new conversation runs with. The daemon refuses to
+  start with a model it can't run.
+- `tools` is what tool calls run with (below). `tools.maxTurns` (default 300, or `off`)
+  is the most tool rounds one run takes: a run that reaches it stops without an
+  answer, and a message goes on. It's well above the longest runs seen in daily use, so
+  it stops a loop, not a long task; the daemon gives it to each conversation it opens
+  that has no limit of its own.
+
+Nix can write the file (`pkgs.formats.yaml`); otherwise it's written by hand. The service
+manager (systemd, or a foreground `pier daemon`) only supervises.
+
+## The environment tools run with
+
+**A project** isn't a thing pier keeps: it's a conversation's working directory, and what
+that directory says about itself. pier reads three things from it:
+
+- **its environment**: what `direnv` exports for the directory, from the nearest
+  `.envrc` at it or above it (below);
+- **its instructions**: the AGENTS.md files from `/` down to it (pi's walk);
+- **its skills**: `.agents/skills` and `.pi/skills` in it and each directory above it, up
+  to the repository's root (below, "Skills").
+
+A credential granted to a directory is granted to everything under it, so "granted to a
+project" means granted to its directory, and its `.worktrees/<branch>` with it. Two
+conversations in one directory share a project.
+
+**A worktree's `.envrc`.** direnv allows a file by its path, so a new git worktree's
+`.envrc` is blocked though it's the file allowed in the main checkout. pier allows it
+then, itself, and logs that it did, when another worktree of the same repository (the
+main checkout, or another linked one, as `git worktree list` says) holds the same
+file, byte for byte, at the same place, and direnv allows it there. Anything else stays
+blocked until you run `direnv allow`: an `.envrc` changed in the worktree (by the model
+too), one with no allowed match, one outside a repository, and one denied in the
+worktree (`direnv deny`), which is never allowed. A file that changes while pier allows
+it is denied again. So approving a project's `.envrc` once covers its worktrees, and
+nothing a conversation edits is trusted on its own.
+
+A tool call gets exactly these variables, later ones winning, and nothing else: not the
+daemon's own, not the pane's. An allowlist, never a denylist (`src/layer/environment.ts`).
+
+- **Base:** the user's login shell (`getent passwd`), run once at the daemon's start as
+  a new terminal runs it: as an interactive login shell (`-l -i -c`), so the files where
+  many add to `PATH` are read too (`.bashrc`, `.zshrc`, `config.fish`), else as a login
+  shell (`-l -c`), each within 15 s. It starts with only what a terminal starts one
+  with (`HOME USER LOGNAME SHELL PATH TERM LANG TMPDIR ZDOTDIR XDG_CONFIG_HOME`), and
+  writes its environment to a file in a private folder, so a greeting or a prompt in a
+  startup file isn't mistaken for it. As p4's `pi.shell-env` plugin does. Then it's
+  kept to `HOME USER LOGNAME SHELL PATH LANG LC_* TZ TZDIR TMPDIR LOCALE_ARCHIVE NIX_PATH
+  NIX_PROFILES NIX_USER_PROFILE_DIR TERMINFO_DIRS XDG_DATA_DIRS XDG_CONFIG_DIRS`, and
+  `TERM=dumb`. A change to the profile reaches tools at the daemon's next start. Not
+  `XDG_RUNTIME_DIR`: D-Bus clients find the session bus there without an address, and
+  through it the keyring's Secret Service. Without it, the common clients (systemd's
+  `busctl`, libdbus's `dbus-send`) find no bus; some don't need it, though: SecretSpec's
+  keyring provider looks in `/run/user/<uid>/bus` itself, and reads the keyring from a
+  tool all the same. A tool that needs `XDG_RUNTIME_DIR` (a socket kept there) is given it
+  in `tools.variables`. pier's own socket is the daemon's, not a tool's.
+- **Project:** `direnv export json` in the conversation's directory, given the whole
+  login environment (direnv reports a difference against what it's given). Only an
+  allowed `.envrc` runs. A project's `.env`, if its `.envrc` loads it, passes as it is:
+  pointing a conversation at a project grants it the project's secrets. Evaluated in the
+  background and cached per directory, again when a file direnv watches changes (the
+  `.envrc`, devenv's files, `direnv allow`). A call waits for an evaluation up to
+  `tools.projectWait`, then runs without it; the prompt says when the project's
+  environment is still being prepared, isn't allowed, or failed.
+- **Agent settings:** the configuration's `tools.variables`, such as `GIT_CONFIG_GLOBAL`
+  or `PAGER=cat`. **Never a secret's value:** the file is plain text, and Nix writes it
+  into the store, which every user can read. A setting may name where a credential is (a
+  path, a socket), never hold it.
+- **Identity:** `PIER=1` and `PIER_CONVERSATION=<host>#<number>`, as `thenixbeast#3`.
+
+A call runs in bash, non-login and non-interactive, with stdin closed and no terminal,
+in the conversation's directory, under `tools.timeout` when the model sets none. `read`,
+`write` and `edit` take no environment.
+
+So a `nix shell`, an `export` or an `ssh-agent` in a pane doesn't reach tools: put it in
+the project's `.envrc`, or in `tools.variables`. **Variables aren't a boundary.** A tool
+runs as you: it can still read `~/.ssh`, reach an SSH agent, the tmux server or the
+session bus (and the keyring on it) by its socket's path, and read other processes'
+environments in `/proc` (`scripts/environment/` checks both kinds). Leaving variables out
+stops accidental use, not a deliberate one; only isolation would. Claude Code's own
+environment is the daemon's, which pi-claude-code passes on: it's the provider's, not a
+tool's.
+
+## Credentials
+
+What a tool may act as elsewhere: none by default. Each credential is named in the
+configuration, its value left in a file where it already lives (sops-nix's
+`/run/secrets/…`, or any file readable only by you), and granted everywhere or to some
+directories and everything under them (`src/layer/credentials.ts`). The configuration
+holds paths, never a value. Two kinds:
+
+```yaml
+credentials:
+  github:                              # a token, read from its file at each call
+    token: /run/secrets/pier/github_token
+    variables: [GH_TOKEN]              # given as these; the first is git's
+    git: [github.com]                  # git gets it over HTTPS for these hosts
+    grant: everywhere
+  pushover:                            # a token for something else: variables only
+    token: /run/secrets/pier/pushover_token
+    variables: [PUSHOVER_TOKEN]
+    grant: [/home/will/repositories/mini-nas]
+  infrastructure:                      # an SSH key, which never reaches a tool
+    sshKey: /run/secrets/pier/ssh_key
+    destinations: [root@vulcanus.forge.local, root@mini-nas.forge.local]
+    grant: [/home/will/repositories/vulcanus-proxmox]
+```
+
+- **A token** is read at each call, so a rotated one needs no restart. A granted call
+  gets it in its `variables`; that's all a token does unless it names `git` hosts, so
+  any token (an API key, a webhook's) is one. For each `git` host, git gets it through a credential
+  helper that reads the variable, so git's config never holds the value. `git@host:`
+  and `ssh://git@host/` remotes are rewritten to HTTPS, so a repository's SSH remote
+  pushes with the token, unchanged. No credential helper from your own git config is
+  asked first. `GIT_TERMINAL_PROMPT=0`: nothing waits on a prompt.
+- **An SSH key** is loaded, when the daemon starts, into an `ssh-agent` of its own,
+  started by the daemon and ended with it, holding that key alone. The key is
+  restricted to its `destinations` (`ssh-add -h`), checked against their host keys in
+  `~/.ssh/known_hosts` and `/etc/ssh/ssh_known_hosts` (or `knownHosts`), so the agent
+  refuses to sign for any other host, by host key, whatever name it's reached by. A
+  destination with no known host key is left out, and logged. A granted call gets the
+  agent's socket as `SSH_AUTH_SOCK`, never the key. A port other than 22 is written
+  `user@[host]:port`.
+
+The daemon logs each credential as ready or unavailable, and why. A call that's given
+credentials records their names as a diagnostic on its result (`Credentials given:
+github`), which the model sees too, so a transcript says which calls could have used
+which. The prompt lists what's granted in the conversation's directory, by name. A
+granted token's value is replaced with `[redacted: <name>]` in bash's output as it
+streams, and in every tool's result, `read`'s included, before either is stored or
+shown; and in the file a long output is spilled to (`Full output: <path>`, written by
+Durable from the raw stream), once the call ends. A value split across two chunks of
+output is caught in the result, not while it streams; one that's transformed (base64,
+split by the command) isn't caught at all.
+
+As with variables, this isn't a boundary: a tool runs as you, and can read a
+credential's file itself. It keeps credentials from calls that weren't granted them,
+and out of the transcript; only isolation would stop a deliberate use.
+
 ## Layout
 
 - `src/layer/` is what carries over to Earendil's app (`docs/vision.md`), and never imports the
@@ -239,22 +407,28 @@ Anything may delete them once the new release is known to be good.
     sends requests through Claude Code (below);
   - `prompt.ts` builds the system prompt from AGENTS.md files, found the way pi finds
     them;
-  - `skills.ts` lists the skills the model is offered (below).
+  - `skills.ts` lists the skills the model is offered (below);
+  - `environment.ts` is the environment contract: the variables tool calls run with
+    (above);
+  - `credentials.ts` is what they may act as elsewhere: tokens, SSH keys in an agent of
+    the daemon's, their grants and their redaction (above).
 - `src/host/` is what's thrown away when Earendil's app takes over: `daemon.ts` runs the Harness and
   serves it on the socket, `protocol.ts` is what goes over it (the daemon checks each
   request against its schemas), `client.ts` and `tui.ts` are the client (`commands.ts`
-  its slash commands and their menus), and `cli.ts` is `pier` (`defaults.ts` the model
-  it runs).
+  its slash commands and their menus), and `cli.ts` is `pier` (`config.ts` the daemon's
+  configuration, `defaults.ts` the model it runs).
 - `scripts/` holds the tools pier's upkeep runs:
   - `gate/`, the gate: real Claude Code turns against a Durable Harness, each step in
     its own process so it can be killed;
   - `update/`, the mechanical steps of a pi update (`docs/updating.md`): upstream's
     clones and changelogs, pier's copies of pi, the wire format, and the live store on
     a copy, its way back included;
-  - `environment/`, tool commands run as the environment contract would
-    (`todos/environment.md`), outside any terminal: what works, what's kept out
-    (`contract-check.mjs`), and what a tool can still reach as you
-    (`authority-check.mjs`).
+  - `environment/`, tool commands run as the environment contract does (above),
+    outside any terminal: what works, what's kept out (`contract-check.mjs`), and what
+    a tool can still reach as you (`authority-check.mjs`);
+  - `generate-schemas.ts`, which writes `schemas/` (`npm run generate:schemas`).
+- `schemas/` holds the configuration file's JSON Schema, generated, and shipped in the
+  package (above, "Configuration").
 - `bench/` holds measurements rerun at each pi update: `wire.ts`, what a conversation
   watch sends, and `transcript.ts`, the terminal client with a long transcript.
 - One-off measurements, a spec's research, go in `captures/` (AGENTS.md, "Captures"),
@@ -315,20 +489,20 @@ Things a host must know, all found by the gate:
 - **The prompt cache** survives an idle conversation for up to an hour: every entry is
   written with a 1-hour lifetime.
 
-Until 2026-11-13 pier used pi-claude-bridge instead, through a shim standing in for
-pi's extension API. It's in git history, and `docs/history.md` records what it took.
+pier first used pi-claude-bridge instead, through a shim standing in for pi's extension
+API. It's in git history, and `docs/history.md` records what it took.
 
 ## Skills
 
 The prompt lists the skills the model may use, in the
 [agentskills.io](https://agentskills.io) format: each skill's name, description and
 `SKILL.md`. When a task matches one, the model reads its `SKILL.md` with the `read` tool,
-then runs the command it describes with `bash`, in the pane's environment. So the
-command must be on the pane's PATH. They come from two places, read before each
+then runs the command it describes with `bash`, under the environment contract (above).
+So the command must be on the login shell's PATH, or the project's. They come from two places, read before each
 request, so a change shows on the next one:
 
-- **`PIER_SKILLS`**: the daemon's skill directories, absolute paths separated by `:`
-  as in `PATH`. Each is one skill (holding `SKILL.md`) or a directory of them. Point it
+- **`skills`** in the configuration: the daemon's skill directories, absolute paths.
+  Each is one skill (holding `SKILL.md`) or a directory of them. Point it
   at a package's `share/skills/<pname>`, where nixpkgs' `installAgentSkills` hook puts
   a package's skills (`share/skills/<pname>/<skill>/SKILL.md`). The daemon reads it
   when it starts, and logs the list.
@@ -337,13 +511,13 @@ request, so a change shows on the next one:
   repository, only its own directory.
 
 When two skills share a name, the project's wins, then the nearer directory, then the
-earlier one in `PIER_SKILLS`. pier reads nothing of classic pi's for skills: not
-`~/.pi/agent/skills`, not `settings.json`, not pi packages. Without `PIER_SKILLS`, only
+earlier one in the list. pier reads nothing of classic pi's for skills: not
+`~/.pi/agent/skills`, not `settings.json`, not pi packages. Without `skills`, only
 projects' skills are offered.
 
-**No trust check.** A project's skills load without asking, as its AGENTS.md does
-(Will, 2026-11-17: "No, let's not ask"). A repository you open can put instructions in
-the prompt either way, and a prompt on skills alone would protect little.
+**No trust check.** A project's skills load without asking, as its AGENTS.md does. A
+repository you open can put instructions in the prompt either way, and a prompt on
+skills alone would protect little.
 agentskills.io suggests gating them on trust, as classic pi does. Isolating what a
 conversation can reach is the place to revisit this.
 
@@ -358,8 +532,8 @@ conversation can reach is the place to revisit this.
   that gap doesn't matter.
 - A project's skills load without asking, as its AGENTS.md does (below, "Skills").
 - Images show only as pi's placeholders (`[Image: [image/png] 64x64]`): Alacritty has
-  no image protocol, and pi-tui shows none under tmux. Claude sees them: it read a PNG
-  and named its colour, by hand on 2026-11-16.
+  no image protocol, and pi-tui shows none under tmux. Claude sees them: by hand, it read
+  a PNG and named its colour.
 
 ## Versions
 
@@ -386,7 +560,7 @@ restore; going back to one older than that means putting the copy in place by ha
 (stop the daemon, copy it over `pier.sqlite`, and delete `pier.sqlite-wal` and
 `pier.sqlite-shm` beside it).
 
-pier doesn't follow the pi that nixpkgs ships (1.5.0 on 2026-11-12). Its packages come
+pier doesn't follow the pi that nixpkgs ships. Its packages come
 from its own lockfile, so nothing ties the two together. What pier shares with classic
 pi is `~/.pi/agent`: settings and credentials.
 

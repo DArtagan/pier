@@ -176,9 +176,8 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
 - **Isolation, for later:** `@earendil-works/pi-env` runs tools on another machine
   through a small Rust daemon over SSH, while the harness and credentials stay local;
   Gondolin runs QEMU or krun micro-VMs. For that work to take up: pier trusts every
-  project, loading its AGENTS.md and skills without asking (Will, 2026-11-17, of
-  skills: "No, let's not ask"), where classic pi gates them on project trust and
-  agentskills.io suggests the same.
+  project, loading its AGENTS.md and skills without asking, where classic pi gates them
+  on project trust and agentskills.io suggests the same.
 
 ## Earendil's direction
 
@@ -296,8 +295,7 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
   In p2, p3 and p4 it's also the relay for remote access, the planned home of backups,
   one of the sign-ins, and a one-click cloud machine. pier's equivalents are the tailnet
   and backing up a SQLite file.
-- **Staying aligned with p4** (Will's decisions of 2026-12-06 are in
-  `docs/principles.md`, sections 2 and 6, and `docs/history.md`):
+- **Staying aligned with p4** (the rules are in `docs/principles.md`, sections 2 and 6):
   - **Read it at every pi update** (`docs/updating.md`, "Earendil's app"), with which
     apps exist, and check the triggers in `docs/vision.md` there: a p4 release; its
     prompt (AGENTS.md) ported; an SSH machine kind; a terminal client. At `cc2a1db91`
@@ -318,16 +316,15 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
     `cleanupSessionResources`.
   - **The web UI**: p4's page is built for phones (Elanor, drawers below 48rem, 48 px
     touch targets), but listens on `127.0.0.1` only, reaches elsewhere through Radius
-    (planned, not built), and has no Claude Code provider (read 2026-12-06). Will,
-    that day: *"If/when I get around to the web UI again, I'll have a fresh comparison
-    done against what's upstream."*
-  - **p4's backup isn't pier's** (read at `bac24f052`, 2026-12-06). p4's `backup`
+    (planned, not built), and has no Claude Code provider (read at `105d49e20`). Before
+    pier's web UI is taken up again, it's compared afresh with what upstream has then.
+  - **p4's backup isn't pier's** (read at `bac24f052`). p4's `backup`
     plugin (about 3,500 lines) is continuous off-site replication: each store's
     outbox (Chord's record of every commit) streams to a target the owner chooses (a
     folder, an account), within 5 seconds of a commit, with a catch-up that wakes idle
     sessions, and `restorePi` rebuilds a whole Pi from it into an empty data directory,
     on a new device. It answers a lost disk or a new machine, which isn't pier's
-    concern (Will, 2026-12-06). Nothing in p4 copies a store before an upgrade, and
+    concern. Nothing in p4 copies a store before an upgrade, and
     its docs don't take up going back to older code: p4 migrates a store in place,
     one version at a time, and refuses one newer than its code (`docs/data.md`).
     It keeps every version's definition and never edits a shipped step, so a store
@@ -337,9 +334,29 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
     process that has it open (p4's server never restores itself; `pier restore`
     refuses while a daemon answers), and a restored store is a whole file put in
     place before anything opens it.
+  - **Configuration and the login shell, as p4 does them** (read at `08a54686f`). pier
+    keeps to p4's shape where it has the same need, and differs only by choice:
+    - **Configuration files:** p4's `pi.json`, like pi's `settings.json`, is read by
+      code of its own, checked against schemas built with `chord` and `pi-schema`, its
+      keys camelCase, its JSON Schema published (`apps/p4/scripts/generate-schemas.ts`,
+      `apps/p4/schemas/`), with no configuration library. pier's `config.yaml` is the
+      same (`src/host/config.ts`, `scripts/generate-schemas.ts`), but for one
+      exception: YAML to write, read as JSON only (YAML's JSON schema).
+      Variables say where p4's files are, never what's in them; so pier's
+      `PIER_CONFIG`, `PIER_SOCKET` and `PIER_STATE_DIR`.
+    - **`pi.shell-env`** (`apps/p4/plugins/shell-env`) reads the login shell's
+      variables for p4's server code (model providers' `"$NAME"` keys), and follows
+      changes to the startup files. It's a plugin of an unpublished app, so pier can't
+      use it: `probeLoginEnvironment` (`src/layer/environment.ts`) copies its way of
+      starting the shell (the variables a terminal starts one with, `-l -i -c` then
+      `-l -c`, the result to a file in a private folder). pier reads once, at the
+      daemon's start, rather than following changes. When pier's layer runs on p4,
+      the plugin is what replaces the probe.
+    - **`pi.secrets`** keeps every stored value from agents. pier's agents' token
+      reaches a tool's environment; `todos/credentials.md` has the comparison.
   - **Not taken from p4:** the things layer, ticks, workspaces, people and groups, the
     inbox and vault, sign-in providers: the multi-user product principle 1 rules out.
-    Two of p4's practices that weren't put to Will, noted for if they're needed: a
+    Two of p4's practices not adopted, noted for if they're needed: a
     "frozen layers" list of what a session may not reshape without asking, and a memory
     budget (p4's is 55 MiB a session worker; pier's daemon, with every conversation in
     one process, has never been measured).

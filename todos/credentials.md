@@ -72,6 +72,19 @@ that doesn't need a password typed.
   never copied", with delivery kinds `pushed` (with an expiry), `signing` (an ssh-agent
   bridged, the key stays on the server) and `server-only`. Workers get only their
   session's providers' tokens, and the server refreshes them.
+- **p4's `pi.secrets`** (`apps/p4/plugins/secrets/README.md`, at `08a5468`, read
+  2026-12-18), as built: values encrypted (AES-256-GCM) in the plugin's own store, each
+  bound to one thing, under one vault key (a protected file outside the data directory
+  and its backups, or macOS Keychain; a recovery key to restore). And: *"Agents never get
+  a stored value: a worker can't reach the secrets, and no credential, token, ciphertext
+  or key reaches a page, a tool result, a prompt, a transcript or a model's context.
+  Server code of a plugin reads a value only to build one request's authorization."*
+  That's principle 6 held strictly, for what p4's server calls itself (model providers,
+  MCP sign-ins). pier's agents' token goes further from it: a tool gets the value, as
+  `GH_TOKEN`, and pier redacts it from what the tool prints. Kept for now (Will,
+  2026-12-18: *"let's keep with our secrets for now but note that finding"*). What would
+  close the gap is principle 6's proxy, which needs a sandbox (principle 11). p4 covers
+  only what its server calls, not what an agent's own `git` or `gh` would.
 - **Claude Code's subprocess scrub** and **Codex's environment policy**
   (`todos/environment.evidence.md`, "Prior art"): both filter variables by name; both say this isn't
   a boundary.

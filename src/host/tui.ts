@@ -125,7 +125,6 @@ export interface TuiOptions {
 	socketPath: string;
 	target: AttachTarget;
 	cwd: string;
-	env: Record<string, string>;
 }
 
 /** Run the client until the user leaves; resolves with the exit code. */
@@ -338,7 +337,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 		const before = conversation.id;
 		const beforeNumber = conversation.number;
 		// Cleared only once it worked, so a failed /resume leaves the transcript as it was.
-		const { created } = await conversation.attach(target, options.cwd, options.env);
+		const { created } = await conversation.attach(target, options.cwd);
 		// Entry ids are unique across conversations, so this only frees the old one's.
 		if (conversation.id !== before) {
 			// The dialogue opens on the latest of these that isn't done, so the key then Enter goes back.
@@ -404,7 +403,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 				// biome-ignore lint/performance/noAwaitInLoops: a retry, each try after the last
 				const next = client.connected ? client : await connectWhenUp(options.socketPath, { signal: left.signal });
 				try {
-					await conversation.reattach(next, options.cwd, options.env);
+					await conversation.reattach(next, options.cwd);
 					client = next;
 					break;
 				} catch (error) {
@@ -574,7 +573,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			}
 			case "quit":
 			case "exit":
-				// Leaving never stops a run: Esc does that (Will, 2026-11-29). /exit is /quit's alias.
+				// Leaving never stops a run: Esc does that, one key for each. /exit is /quit's alias.
 				leaving?.(0);
 				return;
 			default:
@@ -1124,7 +1123,7 @@ function renderLive(live: LiveState, inbox: InboxState | undefined, style: Trans
 			reason === "orphaned"
 				? `the run was given up without its cleanup: its task couldn't run here${detail ? ` (${String(detail)})` : ""}`
 				: reason === "turn_limit"
-					? "the run stopped at its limit of tool rounds (PIER_MAX_TURNS): send a message to go on"
+					? "the run stopped at its limit of tool rounds (tools.maxTurns): send a message to go on"
 					: `the run ended without an answer: ${reason}${detail ? ` (${String(detail)})` : ""}`;
 		components.push(new Text(red(text), 1, 1));
 	}

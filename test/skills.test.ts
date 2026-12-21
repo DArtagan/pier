@@ -1,5 +1,5 @@
 // The skills the model is offered, offline: the directories pier is given and the
-// project's own, in the prompt a faux model receives, and PIER_SKILLS.
+// project's own, in the prompt a faux model receives, and the configuration's skills.
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
 import { createRegistry, Harness, MemoryStorage } from "@earendil-works/pi-durable";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { parseConfig } from "../src/host/config.ts";
 import { skillPaths } from "../src/host/paths.ts";
 import { createSkills, discoverSkills, projectSkillDirs } from "../src/layer/skills.ts";
 
@@ -94,16 +95,14 @@ describe("skills", () => {
 	});
 });
 
-describe("PIER_SKILLS", () => {
-	it("is a list of absolute paths, separated as PATH is", () => {
-		expect(skillPaths({ PIER_SKILLS: "/a/share/skills/ketch::/b/share/skills/gog" })).toEqual([
-			"/a/share/skills/ketch",
-			"/b/share/skills/gog",
-		]);
+describe("the configuration's skills", () => {
+	it("is a list of absolute paths", () => {
+		const config = parseConfig("skills: [/a/share/skills/ketch, /b/share/skills/gog]", "/c.yaml");
+		expect(skillPaths(config)).toEqual(["/a/share/skills/ketch", "/b/share/skills/gog"]);
 		expect(skillPaths({})).toEqual([]);
 	});
 
 	it("refuses a relative path, which the daemon, in its state directory, would misread", () => {
-		expect(() => skillPaths({ PIER_SKILLS: "/a:share/skills/ketch" })).toThrow(/relative path, share\/skills\/ketch/u);
+		expect(() => parseConfig("skills: [/a, share/skills/ketch]", "/c.yaml")).toThrow(/\/skills\/1/u);
 	});
 });

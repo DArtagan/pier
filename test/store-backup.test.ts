@@ -86,7 +86,8 @@ function pier(args: string[], when?: string, then: () => Promise<unknown> = asyn
 				PIER_STATE_DIR: state,
 				PIER_SOCKET: join(dir, "pier.sock"),
 				PI_CLAUDE_CODE_COMMAND: "false",
-				PIER_SKILLS: "",
+				// None of the user's configuration: a file that isn't there is the defaults.
+				PIER_CONFIG: join(dir, "no-config.yaml"),
 			},
 			stdio: ["ignore", "pipe", "pipe"],
 		});

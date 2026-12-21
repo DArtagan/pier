@@ -1,37 +1,35 @@
 # pier's principles
 
-Every piece of work on pier happens within these. They're the principles it has been
-built under and the ones it learned along the way, mostly between 2026-10-28 and
-2026-11-13. A change that would break one needs Will's decision first, recorded here
-when he makes it.
+Every piece of work on pier happens within these: the principles it has been built
+under, and the ones it learned along the way. A change that would break one needs
+Will's decision first; the principle is then changed here, and the decision recorded in
+`docs/history.md`.
 
 Why pier exists is in `docs/vision.md`. Facts about Durable and pi-claude-code that
-these rest on are in `AGENTS.md` and `docs/upstream.md`; the history behind them is in
-`docs/history.md`.
+these rest on are in `AGENTS.md` and `docs/upstream.md`; the decisions behind them, with
+when they were made, are in `docs/history.md`.
 
 ## 1. pier is a thin bridge, not a product
 
 - **Why pier exists:** to use pi on Pi Durable now, from tmux panes on one host, while
-  Earendil builds the real thing. Will's aim (2026-10-28) is to separate the interface
-  from the harness, reach it from terminal, web and phone, isolate agents'
-  environments, and perhaps orchestrate them. Earendil's p4 is designing exactly that
-  (p3, "Pi Roam", until it was replaced by p4 on 2026-12-04; `docs/upstream.md`).
-- **Build the very thin slice** (Will, 2026-11-13). Build only what daily use asks
-  for. Don't build what p4 is centred on (a plugin system, several users, Radius,
-  public exposure) unless Will decides an exception, recorded here with its reason and
-  limits.
-- **Exception: a web UI** (Will, 2026-11-16: *"we do want to build it as what the
-  future Earendil will be making is unclear and I'd like it sooner"*).
+  Earendil builds the real thing. The aim is to separate the interface from the
+  harness, reach it from terminal, web and phone, isolate agents' environments, and
+  perhaps orchestrate them. Earendil's p4 is designing exactly that
+  (`docs/upstream.md`).
+- **Build the very thin slice.** Build only what daily use asks for. Don't build what
+  p4 is centred on (a plugin system, several users, Radius, public exposure) unless Will
+  decides an exception, recorded here with its reason and limits.
+- **Exception: a web UI**, because what Earendil will build is unclear, and it's wanted
+  sooner.
   - It's built on Elanor.
   - It's reachable on this machine and over the tailnet, and the phone is
-    first-class (*"by phone is very important"*).
+    first-class.
   - It brings the sign-in it needs, chosen after a deep dive into the options
     (`todos/web.md`).
   - It doesn't bring several users, public exposure or Radius.
 - **What Earendil covers, pier gives up.** When Earendil ships something that covers
   most of the same ground as a part of pier (p4's web UI, a terminal client, its
-  sessions), deprecate pier's part and remove it, keeping pier as thin as possible
-  (Will, 2026-11-16, of the web UI).
+  sessions), deprecate pier's part and remove it, keeping pier as thin as possible.
 - **Ask of every addition:** is it needed for daily use now? And will it carry over
   to p4, or be cheap to throw away? If neither, it waits.
 - **Prefer less pier.** When an upstream piece does the job, use it and delete pier's
@@ -42,9 +40,9 @@ these rest on are in `AGENTS.md` and `docs/upstream.md`; the history behind them
 
 ## 2. Build so it carries over to p4
 
-- **Target the shape of Earendil's app, never its API** (Will, 2026-12-06: *"Yes, at
-  the moment that approach feels best."*). p3 lived three weeks and its plugin API was
-  replaced wholesale by p4's; pier, built on the layers below the app, didn't break.
+- **Target the shape of Earendil's app, never its API.** p3 lived three weeks and its
+  plugin API was replaced wholesale by p4's; pier, built on the layers below the app,
+  didn't break.
   So pier's layer is made of what every Earendil app has taken as it is (Durable
   extensions, pi-ai providers, Durable documents), and pier builds no adapter for an
   unreleased app's API: a p4 plugin is written when p4 publishes a release, not
@@ -53,25 +51,23 @@ these rest on are in `AGENTS.md` and `docs/upstream.md`; the history behind them
   pier's state in **Durable documents**, never in daemon code. p4 takes Durable's
   tools, sections and hooks as they are, inside a plugin's harness part. They live in
   `src/layer/`, which never imports `src/host/` (`test/layer.test.ts` checks).
-- **Every tool says whether it may rerun** (Will, 2026-12-06: *"Sounds great."*;
-  p4's rule). A tool that only reads declares `replay: "safe"`, so a crash mid-call
+- **Every tool says whether it may rerun**, as p4's do. A tool that only reads declares `replay: "safe"`, so a crash mid-call
   reruns it; one that changes anything keeps Durable's default, so a crash answers the
   model `interrupted` instead of running it twice. Durable's own coding tools declare
   none, so `read` is answered `interrupted` too; that's upstream's choice.
-- **Code mode is decided when the first of Will's tools lands** (Will, 2026-12-06:
-  *"When our first tool lands."*). p4 puts every tool but read, write, edit, bash and
+- **Code mode is decided when the first of Will's tools lands.** p4 puts every tool
+  but read, write, edit, bash and
   subagent behind Durable's code mode. What it is, what it costs, and what's unknown of
   it through Claude Code: `docs/upstream.md`, "Code mode, for that decision".
-- **pier's stored data is versioned** (Will, 2026-12-06: *"Yes please."*; p4's
-  `docs/data.md`). A change to the shape of a document pier stores bumps its
+- **pier's stored data is versioned**, as p4's is (its `docs/data.md`). A change to the shape of a document pier stores bumps its
   `version`, with a `migrate` and a test that opens a store written before it.
   Nothing stored is changed in place:
   - **A shipped version is fixed**, however small the change. Changing what version 1
     means, rather than adding version 2, leaves every existing store at a version 1
     the code no longer reads: p4 dropped a column at version 1 "in place", and every
     store written before then refused to open.
-  - **Every older version stays readable, and a shipped step is never edited**
-    (Will, 2026-12-06: *"yes please"*). Durable calls one `migrate(value,
+  - **Every older version stays readable, and a shipped step is never edited.**
+    Durable calls one `migrate(value,
     fromVersion)` from whatever version was stored, so it's written as steps (1 to 2,
     then 2 to 3, …), each kept as it shipped, and a store at any older version takes
     every step since. Editing a shipped step would leave stores that took the old
@@ -83,9 +79,7 @@ these rest on are in `AGENTS.md` and `docs/upstream.md`; the history behind them
     every host, because updates arrive by system updates with nobody there to do it
     by hand, and `pier restore` puts it back (README, "Going back to an older
     pier"). It's for going back after an upgrade only: backing up the data is the
-    user's concern, not pier's (Will, 2026-12-06: *"Managing the user's disk backups
-    is not our concern. This backup is only for the purpose of ensuring upgrades go
-    smoothly."*).
+    user's concern, not pier's.
 - **Providers are plain pi-ai providers.** Nothing leans on pi's old extension API,
   which p3 called "a catalogue of what users wanted, not a model". p4's model providers
   take a pi-ai `Provider` as their request code.
@@ -135,8 +129,9 @@ these rest on are in `AGENTS.md` and `docs/upstream.md`; the history behind them
   - The web UI's listener is on loopback and the tailnet only, never a public
     interface, and nothing is reachable there without signing in.
   - Its socket and state directories are private.
-  - Each conversation's tools run with the environment of the pane that last attached
-    (Will, 2026-10-29: pass the whole environment, refine later).
+  - Each conversation's tools run with the environment contract's variables only
+    (README, "The environment tools run with"): an allowlist, never a pane's
+    environment.
 - **Use what the environment already has** instead of building equivalents: Nix and
   devenv, systemd (for supervision and the cgroup kill), tmux, SSH.
 - **Few dependencies, all pinned, all fetchable without git or SSH:** tarballs, not
@@ -146,8 +141,10 @@ these rest on are in `AGENTS.md` and `docs/upstream.md`; the history behind them
 
 ## 5. Evidence, not assumption
 
-- **Claims are backed by running things, and say when.** "Verified 2026-11-13" beats an
-  assertion. What wasn't tested is reported as such.
+- **Claims are backed by running things.** A claim says what was run, and on what
+  version: "checked against pi 1.9.0" beats an assertion. What wasn't tested is reported
+  as such. In a spec or a report, say when too; in code and docs, the version is what
+  tells the next reader what to re-check.
 - **Choose the check by what changed:**
 
   | When this changes | Check with |
@@ -179,8 +176,7 @@ Each cost a failure to learn. Detail is in `AGENTS.md`; new work must respect th
   people; pier numbers conversations itself.
 - **Directories:** Claude Code reports its own working directory to the model, so each
   request runs in its conversation's directory.
-- **pier's document kinds are frozen** (Will, 2026-12-06: *"Let's take your suggested
-  middle-way approach."*). Durable finds a document by its kind, and a document stored
+- **pier's document kinds are frozen.** Durable finds a document by its kind, and a document stored
   under an old kind is ignored, without an error, so renaming one silently drops what
   it held: every conversation's number (`pier.numbers`), each fork's parent
   (`pier.fork`), each conversation's environment (`pier.client-env`), its name, done
@@ -189,18 +185,23 @@ Each cost a failure to learn. Detail is in `AGENTS.md`; new work must respect th
   that changes what it holds anyway, and then deliberately: by a new kind, with code
   that carries the old one's data across in one commit at start, or a decision that
   the old data isn't wanted, and a test against a store written before. The one such
-  replacement planned is `pier.client-env`, which `todos/environment.md` removes for its
-  contract. Extension names and prompt section keys aren't frozen: renaming a section
+  replacement so far is `pier.client-env`, removed by the environment contract with
+  nothing carried across (`test/daemon.test.ts` opens a store written before). Extension names and prompt section keys aren't frozen: renaming a section
   key costs one prompt-cache rewrite per conversation, and loses nothing.
 
 ## 7. How work is done
 
 - **Will decides direction.**
-  - Record his decisions verbatim and dated, in the spec they affect.
+  - Record his decisions verbatim and dated in the spec they affect, while it's open;
+    when it lands, the when and what of a lasting one go in `docs/history.md`. Code,
+    the README and the rest of `docs/` say what is and why, never who decided it or
+    when (`AGENTS.md`, "Specs").
   - Mark Claude's proposals as proposals until he agrees.
   - Don't relitigate a decision unless new facts change it. Then present the facts and
-    let him decide again, as with the bridge (indispensable on 2026-10-28, replaced on
-    2026-11-13).
+    let him decide again, as with the bridge: indispensable at first, replaced once
+    pi-claude-code passed the gate.
+  - Where a request differs from what upstream does, say so before building it:
+    differences from upstream are kept to the few he chooses.
 - **Outward-facing actions need his OK each time:** pushing, pull requests,
   releases, upstream issues, anything published. An OK for one push isn't one for the
   next.

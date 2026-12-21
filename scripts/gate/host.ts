@@ -21,8 +21,8 @@ import {
 } from "@earendil-works/pi-durable";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import { CodingTools } from "@earendil-works/pi-durable/tools";
 import { CLAUDE_CODE_PROVIDER, ConversationDirectories, loadClaudeCodeProvider } from "../../src/layer/claude-code.ts";
+import { probeLoginEnvironment, ToolEnvironment } from "../../src/layer/environment.ts";
 import { createPrompt } from "../../src/layer/prompt.ts";
 
 export type Step =
@@ -53,9 +53,13 @@ const models = await ModelRuntime.create({ allowModelNetwork: false, refreshOnCr
 models.registerNativeProvider(await loadClaudeCodeProvider());
 out({ t: "provider", models: models.getModels(CLAUDE_CODE_PROVIDER).map((entry) => entry.id) });
 const registry = createRegistry();
-registry.install(CodingTools);
+// The coding tools as the daemon installs them: bash under the environment contract, so a
+// call gets the login shell's listed variables and nothing of this process's.
+const environment = new ToolEnvironment({ login: await probeLoginEnvironment() });
+registry.install(environment.tools());
 registry.install(ConversationDirectories);
 registry.install(createPrompt());
+registry.install(environment.section());
 
 const harness = await Harness.open(
 	await openNodeSqliteStorage(join(stateDir, "pier.sqlite")),

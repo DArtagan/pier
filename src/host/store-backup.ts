@@ -16,7 +16,7 @@ import { DatabaseSync } from "node:sqlite";
 import { AgentDoc, InboxDoc, LiveDoc, NestedCallDoc, ProviderDoc, UsageDoc } from "@earendil-works/pi-durable";
 import { CURRENT_SQLITE_SCHEMA_VERSION } from "@earendil-works/pi-durable/storage/sqlite";
 import { ConversationMarksDoc } from "../layer/conversation.ts";
-import { ClientEnvDoc, ForkDoc, NumbersDoc } from "./daemon.ts";
+import { ForkDoc, NumbersDoc } from "./daemon.ts";
 
 /** How many copies are kept: the newest, and the one before, for an upgrade that skips a release. */
 const KEEP = 2;
@@ -27,20 +27,13 @@ export const CURRENT_SCHEMA = CURRENT_SQLITE_SCHEMA_VERSION;
 /**
  * The version this pier writes of each kind of document it stores: Durable's (every one
  * its entry exports; `test/store-backup.test.ts` checks none is missing) and pier's own.
+ * Not `pier.client-env`, which piers before the environment contract wrote: this one
+ * neither reads nor writes it, so its stored version never changes.
  */
 export const CURRENT_DOCUMENTS: ReadonlyMap<string, number> = new Map(
-	[
-		AgentDoc,
-		InboxDoc,
-		LiveDoc,
-		NestedCallDoc,
-		ProviderDoc,
-		UsageDoc,
-		ConversationMarksDoc,
-		ClientEnvDoc,
-		ForkDoc,
-		NumbersDoc,
-	].map(({ definition }) => [definition.kind, definition.version]),
+	[AgentDoc, InboxDoc, LiveDoc, NestedCallDoc, ProviderDoc, UsageDoc, ConversationMarksDoc, ForkDoc, NumbersDoc].map(
+		({ definition }) => [definition.kind, definition.version],
+	),
 );
 
 /**
