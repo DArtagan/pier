@@ -177,15 +177,22 @@ commit messages, `docs/upstream.md`, and the report at the end.
     absence by reading what it records.
 - **Update the dependencies with it**: Node, the dev dependencies, the other runtime
   ones. Read their release notes for breaking changes and security fixes. Node follows
-  p4's minimum. When Node's major changes, it changes in `devenv.nix`
-  (`pkgs.nodejs_<n>`), `package.json`'s `engines`, `@types/node` and `AGENTS.md`.
+  pi-roam's minimum (`apps/roam/package.json`'s `engines`; p4 until 2026-12-21). When
+  Node's major changes, it changes in `devenv.nix` (`nodejs_<n>`), `package.json`'s
+  `engines`, `@types/node` and `AGENTS.md`. Node comes from nixos-unstable
+  (`nixpkgs-unstable` in `devenv.yaml`), the rest from rolling, which lagged two
+  security releases behind on 2026-12-29; when rolling's `nodejs_26` catches up,
+  `pkgs.nodejs_26` and one nixpkgs again.
 - **devenv**: try `devenv update`, then `devenv shell -- node --version`. If the
   shell fails to build, `git checkout devenv.lock` and update inputs one at a time
   (`devenv update devenv`, `devenv update git-hooks`, `devenv update nixpkgs`), keeping
   the ones that build. devenv-nixpkgs' rolling branch can break a hook's build:
   convco's (libgit2-sys) fails at rolling `958ba64` (2026-11-16), on 2026-11-23,
-  2026-11-29 and 2026-12-10. A nixpkgs held back for that says so in its commit, and the next update
-  tries again. `devenv update` writes the lock without a final newline, which the
+  2026-11-29 and 2026-12-10; it builds at `b85fb0e` (2026-12-14). A nixpkgs held back
+  for that says so in its commit, and the next update tries again. A newer biome can
+  rename or move a rule pier's `biome.json` names, which stops lint: `biome migrate`
+  shows the change, made by hand (2.6.8 moved `useUnicodeRegex` from nursery to
+  style). `devenv update` writes the lock without a final newline, which the
   end-of-file hook adds, failing the first commit: stage it again.
 - **Run every check inside the devenv shell**, so it runs on its Node:
   `devenv shell -- bash -c 'npm run check && npm run lint && npm run build && npm test'`.

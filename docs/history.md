@@ -148,6 +148,11 @@ existed.
   on 4 of 160 runs, 16 at a time: it listens for Claude Code's exit only once the
   output has ended, and misses an exit that came first. pier gives the refresh a
   30-second deadline.
+- **2026-12-29, pi-claude-code at `53f46bb`, on Node 26.15.1: 40/40** (Claude Code
+  2.1.358, Opus 5.6), the same checks. Its 33 commits since `d5b5e04` include a stable
+  prompt-cache prefix across date reminders and trailing system messages: 96–98% on a
+  second turn, 98% on a first turn in a new process, 99% after 6 minutes idle, against
+  97% for the last two at `d5b5e04`.
 
 **The prompt cache**, measured on 2026-11-13 with a 6-minute idle between two turns:
 

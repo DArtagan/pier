@@ -179,11 +179,16 @@ wrapper that transforms output.
   (`app.message.followUp`) as an action, taking a menu's pick first as Enter does
   (`confirmAutocomplete`); pier binds that action rather than catching the key ahead of
   the editor.
-- **pi-claude-code** is pinned to `d5b5e04` (2026-11-05). `main` has 33 commits since,
-  to `53f46bb` (2026-12-22), none of them to its model list, which stops at Opus 5.5:
-  pier asks Claude Code for the rest (README, "Claude, through Claude Code"). Its model
-  discovery listens for Claude Code's exit only after the output ends, so it can wait
-  for good; pier gives it a deadline.
+- **pi-claude-code** is pinned to `53f46bb` (2026-12-22), its newest commit on
+  2026-12-29. Since `d5b5e04`: replayed turns tagged with the model that answered, so
+  Claude Code keeps their thinking; repeated date reminders dropped and the final cache
+  breakpoint kept off trailing system messages, for a stable prompt-cache prefix;
+  interrupted turns and orphaned tool calls dropped before replay; a 200 stream's
+  server error retryable; aliases for tool names Claude Code can't take. None of it
+  to its model list, which stops at Opus 5.5: pier asks Claude Code for the rest
+  (README, "Claude, through Claude Code"). Its model discovery listens for Claude
+  Code's exit only after the output ends, so it can wait for good; pier gives it a
+  deadline.
 - **pi-ai's Anthropic list** gives Claude Code's models their figures: Opus 5.6 and
   Sonnet 5.6 from 1.11.0. `defaultModelPerProvider` stays on `claude-opus-5-5`, where
   pier's default is 5.6.
