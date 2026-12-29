@@ -21,7 +21,13 @@ import {
 } from "@earendil-works/pi-durable";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import { CLAUDE_CODE_PROVIDER, ConversationDirectories, loadClaudeCodeProvider } from "../../src/layer/claude-code.ts";
+import { defaultModel } from "../../src/host/defaults.ts";
+import {
+	CLAUDE_CODE_PROVIDER,
+	ConversationDirectories,
+	loadClaudeCodeProvider,
+	refreshClaudeCodeModels,
+} from "../../src/layer/claude-code.ts";
 import { probeLoginEnvironment, ToolEnvironment } from "../../src/layer/environment.ts";
 import { createPrompt } from "../../src/layer/prompt.ts";
 
@@ -48,10 +54,16 @@ const conversations: Record<string, ConversationId> = existsSync(statePath)
 const context = BACKGROUND_CONTEXT;
 const out = (line: Record<string, unknown>) => process.stdout.write(`${JSON.stringify(line)}\n`);
 
-const model = { provider: CLAUDE_CODE_PROVIDER, modelId: "claude-opus-5-5" };
+// The daemon's default, and its models as the daemon gets them: Claude Code asked first.
+const model = defaultModel();
 const models = await ModelRuntime.create({ allowModelNetwork: false, refreshOnCreate: false });
 models.registerNativeProvider(await loadClaudeCodeProvider());
-out({ t: "provider", models: models.getModels(CLAUDE_CODE_PROVIDER).map((entry) => entry.id) });
+const unrefreshed = await refreshClaudeCodeModels(models);
+out({
+	t: "provider",
+	models: models.getModels(CLAUDE_CODE_PROVIDER).map((entry) => entry.id),
+	...(unrefreshed === undefined ? {} : { unrefreshed }),
+});
 const registry = createRegistry();
 // The coding tools as the daemon installs them: bash under the environment contract, so a
 // call gets the login shell's listed variables and nothing of this process's.

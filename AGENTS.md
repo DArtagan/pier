@@ -54,7 +54,7 @@ shows exactly what changed, and fails loudly when its text doesn't match.
 ## Working with Pi Durable
 
 - **Experimental, and pinned.** Every `@earendil-works/*` package is pinned exactly,
-  all to one release (1.9.0). It needn't match the pi nixpkgs ships: pier gets its
+  all to one release (1.12.0). It needn't match the pi nixpkgs ships: pier gets its
   packages from its own lockfile (see README, "Versions"). Breaking changes land in
   minor releases (1.5.0 had about two dozen), and in patch releases too (1.6.1 had
   seven in Durable). Bump them together, by
@@ -99,6 +99,12 @@ shows exactly what changed, and fails loudly when its text doesn't match.
   `process.cwd()` is the conversation's directory, which `ConversationDirectories`
   records; install that extension wherever the provider runs. Claude Code runs
   detached, in a process group of its own.
+- Its own model list stops at what it knew when written; `refreshClaudeCodeModels()`
+  asks Claude Code for the rest, as pi does at startup, and the daemon does it before
+  it checks its default. A model's figures come from pi-ai's Anthropic list, so a model
+  newer than pi-ai's gets $0 and a 200k window. Its discovery can wait for good (it
+  listens for Claude Code's exit only after the output ends), so give it a deadline;
+  a fake `claude` must close its output before it exits (`test/fake-claude.ts`).
 
 ## Specs
 

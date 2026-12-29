@@ -4,13 +4,15 @@ import { CLAUDE_CODE_PROVIDER } from "../layer/claude-code.ts";
 import type { Config } from "./config.ts";
 
 /**
- * The model when the configuration names none: Claude Opus through Claude Code, as pi's own
- * default for Anthropic (`defaultModelPerProvider`, `claude-opus-5-5` in pi 1.9.0), on the
- * one provider pier always has. Kept by hand: pi-claude-code's catalog has a `default`
+ * The model when the configuration names none: the newest Claude Opus, through Claude Code,
+ * the one provider pier always has. Ahead of pi's own default for Anthropic
+ * (`defaultModelPerProvider`), which stayed on Opus 5.5 when pi added 5.6, and of
+ * pi-claude-code's own list: the daemon asks Claude Code for its models at startup, and
+ * this one comes from that answer. Kept by hand: pi-claude-code's catalog has a `default`
  * entry, but it's whatever Claude Code's own default is that day, and pier's gate and
  * prompt-cache figures assume a fixed model.
  */
-export const DEFAULT_MODEL = `${CLAUDE_CODE_PROVIDER}/claude-opus-5-5`;
+export const DEFAULT_MODEL = `${CLAUDE_CODE_PROVIDER}/claude-opus-5-6`;
 
 /** The configuration's `model`, as `provider/model` (the model may have slashes of its own); else `DEFAULT_MODEL`. */
 export function defaultModel(config: Config = {}): { provider: string; modelId: string } {

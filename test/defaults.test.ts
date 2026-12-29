@@ -20,9 +20,9 @@ describe("defaultMaxTurns", () => {
 });
 
 describe("defaultModel", () => {
-	it("is Claude Opus through Claude Code, unless model says otherwise", () => {
-		expect(DEFAULT_MODEL).toBe("claude-code/claude-opus-5-5");
-		expect(defaultModel({})).toEqual({ provider: "claude-code", modelId: "claude-opus-5-5" });
+	it("is Claude Opus 5.6 through Claude Code, unless model says otherwise", () => {
+		expect(DEFAULT_MODEL).toBe("claude-code/claude-opus-5-6");
+		expect(defaultModel({})).toEqual({ provider: "claude-code", modelId: "claude-opus-5-6" });
 		expect(defaultModel(config("model: faux/faux-1"))).toEqual({ provider: "faux", modelId: "faux-1" });
 	});
 

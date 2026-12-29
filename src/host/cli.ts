@@ -15,7 +15,7 @@ import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { ModelRuntime, SettingsManager } from "@earendil-works/pi-coding-agent";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import { loadClaudeCodeProvider } from "../layer/claude-code.ts";
+import { CLAUDE_CODE_PROVIDER, loadClaudeCodeProvider, refreshClaudeCodeModels } from "../layer/claude-code.ts";
 import { Credentials } from "../layer/credentials.ts";
 import { BASE_VARIABLES, loginShell, probeLoginEnvironment } from "../layer/environment.ts";
 import { createPrompt } from "../layer/prompt.ts";
@@ -133,6 +133,19 @@ async function daemon(): Promise<number> {
 	const login = await probeLoginEnvironment(shell);
 	const models = await ModelRuntime.create({ allowModelNetwork: false, refreshOnCreate: false });
 	models.registerNativeProvider(await loadClaudeCodeProvider());
+	// Before `startDaemon` checks the model: the default may be one only Claude Code knows yet.
+	const unrefreshed = await refreshClaudeCodeModels(models);
+	const offered = models.getModels(CLAUDE_CODE_PROVIDER).map((entry) => entry.id);
+	log(
+		unrefreshed === undefined
+			? `Claude Code's models: ${offered.join(" ")}`
+			: `Claude Code's models: couldn't ask (${unrefreshed}), so the last answer, or pi-claude-code's own list: ${offered.join(" ")}`,
+	);
+	if (model.provider === CLAUDE_CODE_PROVIDER && !offered.includes(model.modelId)) {
+		throw new Error(
+			`No model ${model.provider}/${model.modelId}: Claude Code doesn't offer it. Update Claude Code (\`claude --version\`), or set another model in ${configFile}`,
+		);
+	}
 	const running = await startDaemon({
 		socketPath: socket,
 		storage: await openNodeSqliteStorage(store),
