@@ -136,6 +136,18 @@ existed.
   The script's store step had also counted 0 conversations on the live store's copy,
   since `pier list` had put a state mark before each number (0.9.0); it now counts all
   50.
+- **2026-12-29, pi 1.12.0 on Node 26.12.1, Opus 5.6: 40/40** (Claude Code 2.1.358),
+  the environment contract's 39 checks and one new: the gate's host asks Claude Code
+  for its models, as the daemon now does, and runs the default from the answer. The
+  first gate on Opus 5.6, which pi-claude-code's own list doesn't have. The cache 96–98%
+  on a second turn, 97% on a first turn in a new process, 97% after 6 minutes idle, as
+  on Opus 5.5. The store stays at schema 3 and `pi.live` 4, so the update is two-way.
+  The update script's store step had listed the copy's conversations on the live
+  daemon, so it counted -1 and called the update one-way; it now uses the copy's socket.
+  Writing the model refresh's tests found pi-claude-code's discovery waiting for good
+  on 4 of 160 runs, 16 at a time: it listens for Claude Code's exit only once the
+  output has ended, and misses an exit that came first. pier gives the refresh a
+  30-second deadline.
 
 **The prompt cache**, measured on 2026-11-13 with a 6-minute idle between two turns:
 
