@@ -29,8 +29,7 @@
 			"nursery": {
 				"noFloatingPromises": "error",
 				"noMisusedPromises": "error",
-				"useExhaustiveSwitchCases": "error",
-				"useUnicodeRegex": "error"
+				"useExhaustiveSwitchCases": "error"
 			},
 			"performance": {
 				"noAwaitInLoops": "error"
@@ -42,7 +41,8 @@
 				"noUnusedTemplateLiteral": "error",
 				"useConsistentTypeDefinitions": "error",
 				"useErrorCause": "error",
-				"useThrowNewError": "error"
+				"useThrowNewError": "error",
+				"useUnicodeRegex": "error"
 			},
 			"suspicious": {
 				"noImportCycles": "error",
@@ -51,5 +51,11 @@
 				"useErrorMessage": "error"
 			}
 		}
-	}
+	},
+	"overrides": [
+		{
+			"includes": ["test/config.test.ts", "test/protocol.test.ts"],
+			"linter": { "rules": { "suspicious": { "useExpect": "off" } } }
+		}
+	]
 }

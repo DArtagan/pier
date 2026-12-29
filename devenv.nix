@@ -1,7 +1,15 @@
 {
   pkgs,
+  inputs,
   ...
 }:
+
+let
+  # Node from nixos-unstable: devenv-nixpkgs' rolling had 26.14.0, behind two security
+  # releases and pi-roam's minimum (26.15.1). Everything else stays on rolling, whose
+  # hooks build. Back to `pkgs.nodejs_26` once rolling catches up.
+  unstable = import inputs.nixpkgs-unstable { inherit (pkgs.stdenv.hostPlatform) system; };
+in
 
 {
   # direnv: the tests evaluate a project's environment as the daemon does.
@@ -12,12 +20,12 @@
 
   languages = {
     nix.enable = true;
-    # Node 26, as package.json's engines, and as p3 runs ("node 26+ all the way", its
-    # decisions, 2026-11-18). The packages, pi's included, come from npm through
-    # package-lock.json, whatever pi version nixpkgs ships (README, "Versions").
+    # Node 26, as package.json's engines, at least pi-roam's minimum (its `engines`).
+    # The packages, pi's included, come from npm through package-lock.json, whatever pi
+    # version nixpkgs ships (README, "Versions").
     javascript = {
       enable = true;
-      package = pkgs.nodejs_26;
+      package = unstable.nodejs_26;
       npm = {
         enable = true;
         install.enable = true;
