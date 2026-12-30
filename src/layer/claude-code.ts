@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { Context as ChordContext } from "@earendil-works/chord/context";
 import type { Provider, SimpleStreamOptions } from "@earendil-works/pi-ai";
+import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import {
 	AgentDoc,
 	CompactionTask,
@@ -35,6 +36,29 @@ export async function loadClaudeCodeProvider(): Promise<Provider> {
 		join(dir, "src/provider.ts"),
 	);
 	return inConversationDirectories(createClaudeCodeProvider());
+}
+
+/**
+ * Ask Claude Code which models it offers, and add them to `models`, as pi does at startup.
+ * pi-claude-code's own list stops at the models it knew when written; Claude Code names
+ * every model the login can run, a new one as soon as Claude Code knows it. The answer is
+ * kept in `models`' store, and restored first, so a refresh that fails still has the last
+ * one. Answers what went wrong, or nothing: a failure leaves the models as they were.
+ *
+ * Within `deadlineMs`: pi-claude-code's discovery listens for Claude Code's exit only once
+ * its output has ended, so an exit that comes first is never heard, and the discovery
+ * waits for good (its own 20-second timer sees the process gone, and does nothing). It
+ * happened to 4 of 160 discoveries run 16 at a time, none of 160 run one by one.
+ */
+export async function refreshClaudeCodeModels(models: ModelRuntime, deadlineMs = 30_000): Promise<string | undefined> {
+	const { aborted, errors } = await models.refresh({
+		providers: [CLAUDE_CODE_PROVIDER],
+		allowNetwork: true,
+		signal: AbortSignal.timeout(deadlineMs),
+	});
+	// An aborted refresh reports no error of its own.
+	if (aborted) return `no answer within ${deadlineMs / 1000} s`;
+	return errors.get(CLAUDE_CODE_PROVIDER)?.message;
 }
 
 // Claude Code tells the model its working directory, as the "primary working directory"

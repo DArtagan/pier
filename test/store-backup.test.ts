@@ -2,8 +2,10 @@
 // `pier restore`, which puts it back after going back to an older pier
 // (src/host/store-backup.ts). Stores at an older schema are made with this Durable's own
 // migrations, stopped short, then given a conversation, so each is what an older pier
-// left. The daemon and `pier restore` run as the real CLI, as systemd starts them, with
-// Claude Code out of reach (PI_CLAUDE_CODE_COMMAND=false): nothing here calls a model.
+// left. The daemon and `pier restore` run as the real CLI, as systemd starts them, with a
+// fake Claude Code that lists the default model and answers nothing else
+// (`fake-claude.ts`), and an agent dir of their own: nothing here calls a model, or
+// writes the user's model list.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -29,17 +31,20 @@ import {
 	restore,
 	schemaOf,
 } from "../src/host/store-backup.ts";
+import { writeFakeClaude } from "./fake-claude.ts";
 
 const cli = resolve(import.meta.dirname, "..", "src", "host", "cli.ts");
 let dir: string;
 let state: string;
 let store: string;
+let claude: string;
 
 beforeEach(async () => {
 	dir = await mkdtemp(join(tmpdir(), "pier-store-backup-"));
 	state = join(dir, "state");
 	await mkdir(state, { mode: 0o700 });
 	store = join(state, "pier.sqlite");
+	claude = await writeFakeClaude(dir);
 });
 afterEach(async () => {
 	await rm(dir, { recursive: true, force: true });
@@ -85,7 +90,9 @@ function pier(args: string[], when?: string, then: () => Promise<unknown> = asyn
 				...process.env,
 				PIER_STATE_DIR: state,
 				PIER_SOCKET: join(dir, "pier.sock"),
-				PI_CLAUDE_CODE_COMMAND: "false",
+				PI_CLAUDE_CODE_COMMAND: claude,
+				// The model list the daemon asks for at startup is kept here, not in ~/.pi/agent.
+				PI_CODING_AGENT_DIR: join(dir, "agent"),
 				// None of the user's configuration: a file that isn't there is the defaults.
 				PIER_CONFIG: join(dir, "no-config.yaml"),
 			},

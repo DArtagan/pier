@@ -8,7 +8,7 @@ versions pier runs; an update replaces what changed (`docs/updating.md`).
 ## Pi Durable, as pier uses it
 
 Read from Durable 1.6.0's source and changelogs (a clone at `v1.6.0`), 2026-11-23, and
-again at `v1.7.0`, 2026-11-29, `v1.8.0`, 2026-12-06, and `v1.9.0`, 2026-12-10. 1.6.1
+again at `v1.7.0`, 2026-11-29, `v1.8.0`, 2026-12-06, `v1.9.0`, 2026-12-10, and `v1.12.0`, 2026-12-29. 1.6.1
 tagged Durable's unions with `kind` and split the transaction form of `submit()` into
 `admit()`; 1.7.0's changes are internal. 1.8.0 stores indexed strings as plain text
 (SQLite schema 3, below), adds a required `flushDir` to `FileSystem` (pier implements
@@ -16,6 +16,12 @@ none), refuses task kinds, document kinds and keys with a lone surrogate or NUL,
 adds a second image processor (`@earendil-works/pi-durable/images/pi-images`). 1.9.0
 gives a retry backoff its start (`from`, beside `at`), stops re-sending the whole prompt
 when sections or tools change order (below), and adds code mode's `api()` lookup.
+1.10.0 adds pending namespaces (`pi.tool` 5); 1.11.0 has `abort()` answer the inputs it
+withdrew, and code mode park while it waits on parked calls; 1.12.0 sizes a compaction
+summary's output from the model's limit (it stopped at 13,107 tokens, thinking
+included), and gives programs up to 1 MiB of `bash`'s output. pier reads none of those
+results, and its redacting `bash` already turns `outputWindow` off, which 1.12.0 asks of a
+wrapper that transforms output.
 
 - **A library, not an app.** A harness: storage, tasks, conversations, extensions,
   compaction. The coding agent (`pi`) doesn't use it, and pi 1.2.0 removed the
@@ -35,8 +41,10 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
     version 4 than 3" (tried 2026-12-10, on a copy). The changelog lists it under
     "Changed", not "Breaking Changes". Since 1.9.0, pier's daemon copies the store before
     either upgrade, and refuses a store with a newer schema or document version.
-  - A task's version (`pi.tool` 4 and `pi.generation` 3 from 1.6.0 to 1.8.0, 3 and 2 in
-    1.5.2): an older Harness leaves a newer task `blocked`, `task_too_old`.
+  - A task's version (`pi.tool` 5 from 1.10.0, 4 from 1.6.0; `pi.generation` 3 from
+    1.6.0, 2 in 1.5.2): an older Harness leaves a newer task `blocked`, `task_too_old`.
+    pier at 1.9.0 lists every conversation of a store 1.12.0 has written (tried
+    2026-12-29, on a copy); a tool call 1.12.0 left mid-run would block there.
 
   Going from 1.6.0 back to 1.5.2 meets only the last (tried 2026-11-24, on a copy).
   pier at 1.5.2 opened a store 1.6.0 had written, listed every conversation, and ran
@@ -171,8 +179,19 @@ when sections or tools change order (below), and adds code mode's `api()` lookup
   (`app.message.followUp`) as an action, taking a menu's pick first as Enter does
   (`confirmAutocomplete`); pier binds that action rather than catching the key ahead of
   the editor.
-- **pi-claude-code** is pinned to `d5b5e04` (2026-11-05), its newest commit on
-  2026-12-10.
+- **pi-claude-code** is pinned to `53f46bb` (2026-12-22), its newest commit on
+  2026-12-29. Since `d5b5e04`: replayed turns tagged with the model that answered, so
+  Claude Code keeps their thinking; repeated date reminders dropped and the final cache
+  breakpoint kept off trailing system messages, for a stable prompt-cache prefix;
+  interrupted turns and orphaned tool calls dropped before replay; a 200 stream's
+  server error retryable; aliases for tool names Claude Code can't take. None of it
+  to its model list, which stops at Opus 5.5: pier asks Claude Code for the rest
+  (README, "Claude, through Claude Code"). Its model discovery listens for Claude
+  Code's exit only after the output ends, so it can wait for good; pier gives it a
+  deadline.
+- **pi-ai's Anthropic list** gives Claude Code's models their figures: Opus 5.6 and
+  Sonnet 5.6 from 1.11.0. `defaultModelPerProvider` stays on `claude-opus-5-5`, where
+  pier's default is 5.6.
 - **Isolation, for later:** `@earendil-works/pi-env` runs tools on another machine
   through a small Rust daemon over SSH, while the harness and credentials stay local;
   Gondolin runs QEMU or krun micro-VMs. For that work to take up: pier trusts every

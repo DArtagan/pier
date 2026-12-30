@@ -60,8 +60,8 @@ const begin = (name: Step) => {
 	summary[name] = [];
 	console.log(`== ${name}`);
 };
-const sh = (command: string, argv: string[], cwd = here): string =>
-	execFileSync(command, argv, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+const sh = (command: string, argv: string[], cwd = here, env: NodeJS.ProcessEnv = process.env): string =>
+	execFileSync(command, argv, { cwd, env, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 /** Like `sh`, but a non-zero exit (diff's, grep's) answers its output rather than throwing. */
 const shAny = (command: string, argv: string[], cwd = here): string => {
 	try {
@@ -77,7 +77,13 @@ const PACKAGES = ["durable", "chord", "ai", "coding-agent", "tui", "schema", "en
 
 function cloneOrPull(dir: string, url: string, branch?: string): void {
 	if (existsSync(dir)) {
-		if (branch === undefined) sh("git", ["-C", dir, "pull", "-q"]);
+		// Fetched and reset, not pulled: a reading may have left the clone detached at an older
+		// commit (p4 "read at" one), and a shallow clone's history may no longer join upstream's,
+		// which `pull` refuses. Nothing is worked on in these clones.
+		if (branch === undefined) {
+			sh("git", ["-C", dir, "fetch", "-q", "origin", "HEAD"]);
+			sh("git", ["-C", dir, "checkout", "-q", "-B", "main", "FETCH_HEAD"]);
+		}
 		return;
 	}
 	sh("git", ["clone", "-q", ...(branch === undefined ? [] : ["--depth", "1", "--branch", branch]), url, dir]);
@@ -476,8 +482,9 @@ async function listWith(
 		if (daemon.exitCode !== null) return -1;
 		try {
 			// A line per family of forks: the state's mark (or a space), then `#<number>`,
-			// and `+<n> forks` for the rest of the family. Older piers began at `#`.
-			return sh("node", ["src/host/cli.ts", "list", "--all"], tree)
+			// and `+<n> forks` for the rest of the family. Older piers began at `#`. On the
+			// copy's socket: without `env`, the list asks the live daemon about the live store.
+			return sh("node", ["src/host/cli.ts", "list", "--all"], tree, env)
 				.split("\n")
 				.filter((line) => /^(?:. )?#\d+/u.test(line))
 				.reduce((sum, line) => sum + 1 + Number(/ {2}\+(\d+) forks?(?: {2}|$)/u.exec(line)?.[1] ?? 0), 0);

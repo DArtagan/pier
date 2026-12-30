@@ -113,6 +113,7 @@ describe("conversation directories", () => {
 });
 
 describe("pi-claude-code", () => {
+	// Its own list, before Claude Code is asked for the rest (`claude-code-models.test.ts`).
 	it("loads and registers its models without starting Claude Code", async () => {
 		const models = await ModelRuntime.create({ modelsPath: null, allowModelNetwork: false, refreshOnCreate: false });
 		models.registerNativeProvider(await loadClaudeCodeProvider());

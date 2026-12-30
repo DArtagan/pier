@@ -18,13 +18,25 @@ jobs:
   # local commit cannot disagree about formatting, lint, types or tests.
   check:
     runs-on: ubuntu-latest
+    # A run takes about two minutes; a stalled fetch otherwise holds the runner for
+    # GitHub's default of six hours.
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v7
+      # The token authenticates Nix's fetches from GitHub (devenv.lock's inputs come
+      # as api.github.com tarballs), which anonymous runners get throttled on.
       - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
       - uses: cachix/cachix-action@v17
         with:
           name: devenv
-      - run: nix profile install nixpkgs#devenv
+      # devenv from the nixpkgs devenv.lock pins, not nixpkgs-unstable's head: it
+      # moves only with the lock, and is one cache.nixos.org has built, where the
+      # head's can be one CI has to build, and fails to.
+      - run: |
+          rev=$(jq -r '.nodes."nixpkgs-src".locked.rev' devenv.lock)
+          nix profile install "github:NixOS/nixpkgs/$rev#devenv"
       - run: devenv test
