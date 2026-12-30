@@ -17,7 +17,6 @@ import {
 } from "@earendil-works/pi-tui";
 import { type ConversationState, STATE_MARKS } from "../layer/conversation.ts";
 import type { ConversationSummary, ModelSummary } from "./protocol.ts";
-import { RESUME } from "./tool-calls.ts";
 
 /** The commands whose argument is picked from a menu; without one, the menu opens. */
 export const PICKED = new Set(["model", "thinking", "resume", "fork", "tree"]);
@@ -533,16 +532,14 @@ export function asPicker(editor: CustomEditor): void {
 }
 
 /**
- * The keys that open the resume dialogue, `/resume`'s menu, on the conversation shown
- * before: Ctrl+R (pi's `app.session.resume`, which has no key of its own in pi), with or
- * without a draft, and ← on an empty editor (one of them is to stay: `todos/navigation.md`).
- * A draft is put aside while the dialogue is open, and given back when it closes: by Esc,
- * by Ctrl+R again, by a pick (the draft stays with the pane, as across `/resume`), or by
- * the editor no longer holding `/resume `.
+ * The key that opens the resume dialogue, `/resume`'s menu, on the conversation shown
+ * before: ← on an empty editor. With a draft, ← moves the cursor in it, so the dialogue
+ * never opens over one. Esc closes it and leaves the editor empty, as it was; so does
+ * anything that takes the editor off `/resume ` (a pick runs it, and clears it).
  */
-export class ResumeKeys {
+export class ResumeKey {
 	readonly #editor: CustomEditor;
-	#draft: string | undefined;
+	#open: boolean = false;
 
 	constructor(editor: CustomEditor) {
 		this.#editor = editor;
@@ -550,45 +547,38 @@ export class ResumeKeys {
 		editor.handleInput = (data: string) => {
 			if (this.#key(data)) return;
 			handle(data);
-			if (this.#draft !== undefined && !editor.getText().startsWith("/resume ")) this.close();
+			if (this.#open && !editor.getText().startsWith("/resume ")) this.#open = false;
 		};
 	}
 
-	/** Whether the dialogue these keys opened is open. */
+	/** Whether the dialogue this key opened is open. */
 	get open(): boolean {
-		return this.#draft !== undefined;
+		return this.#open;
 	}
 
-	/** Open the dialogue, putting the draft aside. */
+	/** Open the dialogue. */
 	openDialogue(): void {
-		if (this.#draft !== undefined) return;
-		this.#draft = this.#editor.getText();
+		if (this.#open) return;
+		this.#open = true;
 		this.#editor.setText("/resume ");
 		openArguments(this.#editor);
 	}
 
-	/** Close the dialogue, giving the draft back. */
+	/** Close the dialogue, leaving the editor empty. */
 	close(): void {
-		const draft = this.#draft;
-		if (draft === undefined) return;
-		this.#draft = undefined;
-		this.#editor.setText(draft);
+		if (!this.#open) return;
+		this.#open = false;
+		this.#editor.setText("");
 	}
 
-	/** Take `data` if it's one of the dialogue's keys. */
+	/** Take `data` if it's the dialogue's key, or Esc while it's open. */
 	#key(data: string): boolean {
-		const keys = getKeybindings();
-		if (keys.matches(data, RESUME)) {
-			if (this.open) this.close();
-			else this.openDialogue();
-			return true;
-		}
-		if (this.open && keys.matches(data, "tui.select.cancel")) {
+		if (this.#open && getKeybindings().matches(data, "tui.select.cancel")) {
 			this.close();
 			return true;
 		}
 		// ← itself, not pi-tui's other cursor-left key (Ctrl+B).
-		if (!this.open && matchesKey(data, "left") && this.#editor.getText() === "") {
+		if (!this.#open && matchesKey(data, "left") && this.#editor.getText() === "") {
 			this.openDialogue();
 			return true;
 		}

@@ -50,7 +50,7 @@ import {
 	dialogueTheme,
 	highlightWhenOpen,
 	openArguments,
-	ResumeKeys,
+	ResumeKey,
 } from "./commands.ts";
 import { Footer, footerState } from "./footer.ts";
 import { type AttachTarget, type BlockedTask, DAEMON_CLOSING, type ModelSummary } from "./protocol.ts";
@@ -79,8 +79,8 @@ const HELP = [
 	"Esc stops the run. Alt+Up takes queued messages back into the editor. Ctrl+C clears the editor.",
 	"Ctrl+O expands tools' output and summaries; Ctrl+T shows or hides thinking.",
 	"/ lists the commands; /model, /thinking, /resume, /fork and /tree open a menu to pick from (↑↓, Enter).",
-	"Ctrl+R, or ← on an empty editor, opens /resume on the last conversation shown here that isn't done: Enter goes back, typing filters.",
-	"  Esc (or Ctrl+R again) closes it, and gives back what was typed. ◆ waiting for you, ● working, ⚠ blocked, ✓ done.",
+	"← on an empty editor opens /resume on the last conversation shown here that isn't done: Enter goes back, typing",
+	"  filters, Esc closes it. ◆ waiting for you, ● working, ⚠ blocked, ✓ done.",
 	"/done files the conversation away until a message is sent in it; /name <name> names it (/name alone lets the model).",
 	"/new  /earlier  /compact [instructions]",
 	"/quit (or /exit), or Ctrl+C on an empty editor, leaves; a run goes on without you, and Esc is what stops it.",
@@ -168,8 +168,8 @@ export async function runTui(options: TuiOptions): Promise<number> {
 		},
 	);
 	asPicker(editor);
-	// After `asPicker`, so a pick is made before the draft comes back.
-	const resumeKeys = new ResumeKeys(editor);
+	// After `asPicker`, so a pick is made before the dialogue counts as closed.
+	const resumeKey = new ResumeKey(editor);
 	const working = new WorkingLine(tui, editor);
 	const components = [transcript, gap, editor, footer];
 	for (const component of components) tui.addChild(component);
@@ -495,9 +495,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 				return;
 			case "done": {
 				const { marked } = await client.request("done", {});
-				status(
-					marked ? "done: filed away until a message is sent in it" : "nothing to mark done: nothing was sent yet",
-				);
+				status(marked ? "done: filed away, until a new message is sent" : "nothing to mark done: nothing was sent yet");
 				return;
 			}
 			case "name": {
@@ -632,13 +630,13 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			suspendTui(tui);
 			return { consume: true };
 		}
-		// In the dialogue Ctrl+R or ← opened, Esc closes it and gives the draft back, rather than stopping the run.
-		if (matchesKey(data, "escape") && (busy() || stuck()) && !resumeKeys.open) {
+		// In the dialogue ← opened, Esc closes it, rather than stopping the run.
+		if (matchesKey(data, "escape") && (busy() || stuck()) && !resumeKey.open) {
 			void client.request("abort", {}).catch(() => {});
 			return { consume: true };
 		}
 		if (matchesKey(data, "ctrl+c") || matchesKey(data, "ctrl+d")) {
-			if (resumeKeys.open) resumeKeys.close();
+			if (resumeKey.open) resumeKey.close();
 			else if (editor.getText() === "") leaving?.(0);
 			else {
 				editor.setText("");

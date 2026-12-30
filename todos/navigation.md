@@ -2,14 +2,11 @@
 
 ## Opening prompt
 
-> **Ready to build.** One choice stays open until the work is done: which of the two
-> keys that open the dialogue stays ("Open questions"); both are built. Read
-> `AGENTS.md`, `docs/principles.md`, then this spec, and build "Plan" in order, on a
-> branch in a worktree, each step with tests that fail without it. The tmux change in
-> dotfiles is made (below); pier's side of it is step 5. Open `navigation.evidence.md`
-> only to re-examine a conclusion. Before building, re-read p4's `docs/sessions.md`
-> ("Read marks") and `plugins/sessions/status.ts` on pi's `main`: the shape to stay
-> close to.
+> **Built and released; one question left.** Steps 1 to 6 shipped in 0.9.0 and 0.9.1,
+> and ← on an empty editor is the one key (Ctrl+R removed). What's left is "Open
+> questions": code mode for the two tools, for Will to decide. Put it to him; once
+> decided, record it in `docs/principles.md` (section 2), and delete this spec and its
+> evidence. What stays true is in the README already.
 
 Written 2026-12-02, revised 2026-12-07. Will's opening: *"There's a new need gradually
 cropping up: the usability of navigating pier conversations. * what conversations are
@@ -19,11 +16,12 @@ conversations"*.
 
 ## Where things stand
 
-**Built on the branch `navigation`** (worktree `.worktrees/navigation`, 2026-12-07),
-steps 1 to 6, not yet merged. The document is `ConversationMarksDoc` in
-`src/layer/conversation.ts`, with the two tools and `stateOf`; the client's side is in
-`src/host/attention.ts` (focus, title, bell, tmux) and `src/host/commands.ts`
-(`arrange`, `ResumeKeys`, `highlightRow`). Protocol 7: requests `read`, `done`, `name`,
+**Released.** Steps 1 to 6 in 0.9.0 (#32); the dialogue's counter, layout and
+"back past done" in 0.9.1 (#34); Ctrl+R removed, leaving ← (branch `left-arrow`). Will
+has used it daily since 2026-12-09, in his own tmux. The document is
+`ConversationMarksDoc` in `src/layer/conversation.ts`, with the two tools and `stateOf`;
+the client's side is in `src/host/attention.ts` (focus, title, bell, tmux) and
+`src/host/commands.ts` (`arrange`, `ResumeKey`, `highlightRow`, `DialogueCounter`). Protocol 7: requests `read`, `done`, `name`,
 an event `marks` (Durable's view holds only its own documents), and `attach` returns the
 title. What stays true is in the README ("What's ongoing", "Names", "In tmux",
 `/resume`). Two choices made in building, not in the plan: a done mark isn't cleared
@@ -39,8 +37,7 @@ tmux's bell flag set while another window had focus, and selecting it cleared `�
 `/name`, `/done`, and a message undoing it, showed in the window's name; Ctrl+R over a
 draft opened on the previous conversation, Esc gave the draft back; ← on an empty
 editor opened it, Enter went back; on `/quit` the window fell back to `fish`. `list` of
-a copy of the store's 30 conversations: 25 ms (was 20 to 38). **Not yet checked:** in
-Will's own tmux, and his choice of key.
+a copy of the store's 30 conversations: 25 ms (was 20 to 38).
 
 Before, pier 0.8.0 (`main` at `784f887`, pi 1.8.0):
 
@@ -121,6 +118,21 @@ Will, 2026-12-07:
   either case, I think having the previous conversation be highlighted when the dialogue
   opens is correct. I like the idea of typing causing filtering - no reason to add
   advanced search syntax yet."* What else was offered is under "Held off".
+
+Will, 2026-12-09, after using 0.9.0 (built in 0.9.1):
+
+- **The counter** counts only the conversations not done; past them, the done ones by
+  themselves. **No gap** between the number and the name. **Going back** passes over
+  a done conversation: *"it's less useful when that's a conversation that's been marked
+  `done`."*
+
+Will, 2026-12-29:
+
+- **The key:** *"I use the left-arrow shortcut all the time. I never use the Ctrl+r
+  one; please remove it and make the left-arrow fully official."* So ← on an empty
+  editor stays, and Ctrl+R, with the code that put a draft aside, is gone. Esc closes
+  the dialogue to an empty editor, as it was.
+- **`/done`'s line:** *"done: filed away, until a new message is sent"*.
 
 ## States
 
@@ -228,16 +240,10 @@ Each step stands on its own:
    option `@pier-conversation` to the number, and unsets it on exit: dotfiles' window
    names read it (below), and it's the whole of pier's tmux machinery. Titles and the
    bell are plain terminal sequences, which any terminal reads.
-6. **The keys** that open the dialogue, both of them (Will, 2026-12-07, below):
-   - **Ctrl+R**, with or without a draft. A draft is put aside when the dialogue opens
-     and given back if it closes without a pick (Esc, or Ctrl+R again); on a pick, it
-     stays with the pane's editor, as a draft does across `/resume` now.
-   - **← on an empty editor.** With a draft, ← moves the cursor as now. No second press
-     is asked for after the editor is cleared; if that proves a nuisance in use, it's
-     added then.
-
-   The help line (`/help`) and the README name both. When Will has chosen, the other is
-   removed, with its lines in both.
+6. **The key** that opens the dialogue: **← on an empty editor.** With a draft, ←
+   moves the cursor as now. No second press is asked for after the editor is cleared;
+   if that proves a nuisance in use, it's added then. (Ctrl+R was built beside it, and
+   removed once Will chose, "Decided".)
 
 ## tmux, in dotfiles
 
@@ -266,23 +272,7 @@ set -g automatic-rename-format '#{?#{@pier-conversation},#{pane_title},#{?pane_i
 
 ## Open questions
 
-1. **Which key opens the dialogue: Ctrl+R or ← on an empty editor.** Will,
-   2026-12-07: *"I'm between Ctrl+R and left-arrow on an empty editor."* Then: *"Let's
-   do both for now, and I'll aim to choose one by the time this spec project is
-   completed."* So both are built (step 6), and the choice is part of "Done when".
-   Both work in any terminal, and are free in pi, pier, sway and Alacritty (evidence,
-   "Keys"). What tells them apart, for the choice:
-
-   | | Ctrl+R | ← on an empty editor |
-   |---|---|---|
-   | A draft in the editor | Works, but the dialogue lives in the editor (it's pi-tui's menu on `/resume `), so the draft has to be put aside and given back when the dialogue closes without a pick | Does nothing: ← moves the cursor in the draft, as now. The draft is never at risk, and there's nothing to stash |
-   | Muscle memory | In Will's shell, Ctrl+R is fzf's history search; in pier it would be conversations. Past messages stay on Up, as now | Claude Code's agent view uses the same key for the same thing |
-   | Mistakes | Hard to hit by accident | Pressed right after clearing the editor, meant as a cursor move; Claude Code asks for a second press then. pier could ask the same, or not |
-   | Leaving it | Esc, or Ctrl+R again | Esc; → could close it too |
-
-   Keeping only ← would also remove the code that puts a draft aside.
-
-2. **Code mode, for these two tools** (raised 2026-12-07, building; not decided). They
+1. **Code mode, for these two tools** (raised 2026-12-07, building; not decided). They
    are pier's first tools of its own, and `docs/principles.md` (section 2) says code
    mode "is decided when the first of Will's tools lands". They're built as direct
    tools, offered to the model in every request, as the spec described them; behind
@@ -343,7 +333,7 @@ opening on the previous conversation does that job.
   undoes it; another that `conversation_name` changes nothing after `/name`. Each fails
   with its fix disabled.
 - Titles, window names and the bell checked by hand in Will's tmux, with real Claude.
-- Ctrl+R and ← on an empty editor each open the dialogue on the previous conversation,
-  in Will's tmux, and Enter goes back to it; Ctrl+R gives a draft back when the dialogue
-  closes without a pick. Will has chosen one of them, and the other is removed.
+- ← on an empty editor opens the dialogue on the previous conversation, in Will's tmux,
+  and Enter goes back to it; Ctrl+R is removed. (Done: Will's daily use, and #39.)
+- Code mode for the two tools decided, and recorded in `docs/principles.md`.
 - What stays true is in `README.md` and `docs/`; this spec and its evidence are deleted.
