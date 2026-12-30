@@ -4,11 +4,13 @@
 
 > Read `AGENTS.md`, `docs/principles.md`, `README.md` ("Use"), then this spec. First
 > check whether Earendil has shipped a terminal client for Roam; if so, compare it and
-> put the comparison to Will before building. Otherwise put the open questions to him,
-> then build the plan in order, on a branch in a worktree. `roam.evidence.md`, "The
+> put the comparison to Will before building. Otherwise build plan steps 1 to 3, on a
+> branch in a worktree, and give them to him to work in: that's what the move waits for.
+> The rest follows as he uses it. `roam.evidence.md`, "The
 > terminal client", says what was tried.
 
-Written 2026-12-29. Step 3 of `todos/roam.md`.
+Written 2026-12-29. Step 2 of `todos/roam.md`, and the first thing Will wants of the move
+(2026-12-30: *"that would let me immediately start using roam as my daily driver"*).
 
 ## Why it's small
 
@@ -56,21 +58,30 @@ sends is worth reading. No licence was found, so read it and don't copy.
 
 ## Plan
 
+To work in:
+
 1. A client library on `/v1`: sign in, list, attach, send, stop, reconnect. Tested on
    `testServer`.
 2. pier's client on it, for one session: the first half of the table.
-3. The menus: `/resume` with states, `/model`, `/thinking`, `/new`, `/name`.
+3. What a day needs: `/new` and starting in a directory, `/resume`, `/model`,
+   `/thinking`, `/name`, and the working state in `/resume`.
+
+Then, as he uses it:
+
 4. Waiting marks, the title and the bell.
 5. Another host, through SSH.
 
 ## Open questions for Will
+
+Neither holds up steps 1 to 3, which start with names alone and Roam's archive.
 
 1. **`#24`.** Roam names sessions by long ids. Options: numbers of our own, per host, kept
    by a plugin; or names alone, with `/resume` to pick. Proposal: names alone, and
    numbers only if he misses them.
 2. **`/done`.** Roam's archive is nearest: it hides a session until it's restored, and a
    message can't be sent to it before that. pier's done conversations stay listed and
-   come back when written to. Proposal: a mark of our own, as a small plugin.
+   come back when written to. Proposal: a mark of our own, as a small plugin, if archiving
+   turns out to be in the way.
 
 ## Risks
 

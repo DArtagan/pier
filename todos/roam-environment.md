@@ -3,12 +3,14 @@
 ## Opening prompt
 
 > Read `AGENTS.md`, `docs/principles.md`, `README.md` ("The environment tools run with"
-> and "Credentials"), then this spec. Build the plan in order on a branch in a worktree, each step with tests that fail without
-> it, on Roam's `testServer` with its test model: no Claude turns are needed. The
-> design's core was tried on 2026-12-29 (`roam.evidence.md`, "A bash of our own");
-> re-run it if Roam's version has moved.
+> and "Credentials"), then this spec. Ask Will what has got in his way since he began
+> working in Roam: it may change the order of the plan. Then build it on a branch in a
+> worktree, each step with tests that fail without it, on Roam's `testServer` with its
+> test model: no Claude turns are needed. The design's core was tried on 2026-12-29
+> (`roam.evidence.md`, "A bash of our own"); re-run it if Roam's version has moved.
 
-Written 2026-12-29. Step 1 of `todos/roam.md`. No plugin that does this was found among
+Written 2026-12-29. Step 4 of `todos/roam.md`: by then Will works in Roam, with the
+stand-ins that spec lists ("Between steps 3 and 4"). They come out when this lands. No plugin that does this was found among
 the roughly 1,350 in a community directory that day (searched for direnv, devenv and
 environment).
 
@@ -50,7 +52,7 @@ values redacted from output. This moves it, and doesn't redesign it.
   session. Switched off and locked in `pi.json` (decided below);
   `todos/roam-agent-terminals.md` is how they come back.
 - **MCP servers run as programs, git for the Changes pane, `"!command"` keys:** the
-  server's variables. The service's clean environment is the guard (`roam.md`, step 2).
+  server's variables. The service's clean environment is the guard (`roam.md`, step 1).
 - **Other machines:** the contract is this machine's. In a session on an SSH host the
   plugin must leave the environment alone, since this host's `PATH` means nothing there.
 
@@ -76,8 +78,8 @@ sections). A Roam plugin may bundle the first and must take the second's pieces 
    say when a project's environment isn't ready.
 3. direnv, with worktrees' `.envrc`.
 4. Credentials: tokens, the SSH agent, redaction. Test that the value is in no store file.
-5. The policy (`pi.json`) that switches off Roam's `bash` and the agents' terminals, and a
-   test that fails if either is back.
+5. The policy (`pi.json`) that switches off Roam's `bash`, as the service's already does
+   the agents' terminals, and a test that fails if either is back.
 6. `scripts/environment/`'s checks, run against Roam: the keep-out list and what a tool
    can still reach.
 

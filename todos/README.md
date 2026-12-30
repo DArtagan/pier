@@ -18,25 +18,26 @@ so it's removed rather than left to rot. Git keeps every deleted spec:
 
 **[roam.md](roam.md) — moving to Pi Roam: the order, and what it takes**
 Decided by Will on 2026-12-29, after Roam's first release: pier becomes his Roam plugins,
-his Nix module and a terminal client. **Start here.** It orders the next three specs, and
-holds the service and the daemon's retirement. What was tried is in `roam.evidence.md`.
+his Nix module and a terminal client. **Start here.** It orders the next three specs, so
+that Will works in Roam as soon as he can, and holds the first step, the service, and the
+last, the daemon's retirement. What was tried is in `roam.evidence.md`.
+
+**[roam-terminal.md](roam-terminal.md) — the terminal client, on Roam**
+Step 2. pier's client drove a Roam session through a bridge. Without `/fork` and `/tree`,
+which wait for upstream (Will, 2026-12-29).
+
+**[roam-conversations.md](roam-conversations.md) — pier's conversations, into Roam**
+Step 3, asked for by Will on 2026-12-29. Tried on a copy: 88 of 88 imported.
 
 **[roam-environment.md](roam-environment.md) — the environment contract and credentials, as a Roam plugin**
-Step 1. Roam gives an agent's commands the server's whole environment and reads no
-project's direnv. The core of the design is tried, and Will's questions are answered:
-ready to build.
+Step 4, once Will works in Roam (his order, 2026-12-30). Roam gives an agent's commands
+the server's whole environment and reads no project's direnv. The core of the design is
+tried.
 
 **[roam-agent-terminals.md](roam-agent-terminals.md) — agents' terminals in Roam, under the contract**
 Asked for by Will on 2026-12-29, for later: the shells an agent keeps open are switched off
 until they run with the same variables and credential rules as `bash`. Needs the plugin
 above first.
-
-**[roam-terminal.md](roam-terminal.md) — the terminal client, on Roam**
-Step 3. pier's client drove a Roam session through a bridge. Without `/fork` and `/tree`,
-which wait for upstream (Will, 2026-12-29).
-
-**[roam-conversations.md](roam-conversations.md) — pier's conversations, into Roam**
-Step 4, asked for by Will on 2026-12-29. Tried on a copy: 88 of 88 imported.
 
 **[tailnet-https.md](tailnet-https.md) — HTTPS on the tailnet, for Roam's page**
 What the phone needs: by a tailnet name, Roam answers only over HTTPS. Replaces the spec

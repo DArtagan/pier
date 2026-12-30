@@ -103,7 +103,7 @@ the agents didn't open. `list` tells who opened each, and a `beforeTool` hook ca
   waiting for output, reading a screen and surviving restarts would be built twice.
 - **Rewriting `open`'s command** to start a clean shell: the login shell runs first, with
   the server's variables, and it depends on typing into a prompt.
-- **A clean server environment alone:** worth having (`roam.md`, step 2), but it brings
+- **A clean server environment alone:** worth having (`roam.md`, step 1), but it brings
   no direnv or grants, and the startup files add to it.
 - **Asking upstream for a setting:** the simplest in the end. Raising anything upstream is
   on hold by Will's decision (`todos/upstream.md`); issue 13484 asks for plugins to open

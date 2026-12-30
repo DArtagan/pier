@@ -98,9 +98,10 @@ In order, verbatim. Later ones that replace earlier ones say so.
   2026-12-21, as an alpha: the event `docs/vision.md` had waited for. Asked whether to
   move, Claude read it and tried it: pi-claude-code ran behind a small provider plugin,
   pier's client drew a Roam session through a bridge, and pier's conversations could be
-  imported (`todos/roam.evidence.md`). The plan was to port the environment contract and
-  credentials first, run Roam beside pier, then move the terminal client, and retire the
-  daemon last. Will: *"Yes please."* With it:
+  imported (`todos/roam.evidence.md`). Asked to go ahead, Will: *"Yes please."* Claude had
+  put the environment contract and credentials first. Will put the terminal client and
+  his conversations before them (2026-12-30): *"that would let me immediately start using
+  roam as my daily driver - and then building on and improving it as I use it."* With it:
   - pier's own web UI, decided on 2026-11-16, is given up for Roam's page. Its spec, and
     the wire format's, which fed it, are in git history
     (`git log --diff-filter=D -- todos/web.md todos/wire-format.md`).

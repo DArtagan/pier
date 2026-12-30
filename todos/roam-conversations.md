@@ -7,7 +7,8 @@
 > him, build the plan, and run it on a copy of the store into a throwaway Pi first.
 > Only ever read pier's live store, and never print a conversation's text.
 
-Written 2026-12-29. Step 4 of `todos/roam.md`. Will, that day: *"I would like to port my
+Written 2026-12-29. Step 3 of `todos/roam.md`, before the environment plugin (Will,
+2026-12-30). Will, on 2026-12-29: *"I would like to port my
 conversations from pier to pi-roam, if possible."*
 
 ## It works
@@ -53,8 +54,10 @@ message.
 1. **All of them, or those not done?** Proposal: all, with pier's done ones archived.
 2. **One project per directory** in Roam, so sessions sit under their repository?
    Proposal: yes, with worktrees under their repository's.
-3. **When?** Proposal: once, when he moves to the Roam client for good. Conversations
-   carried on in pier after an import would differ from their copies.
+3. **What about those still going on in pier** after the import, for `/fork` or the agents'
+   SSH key? Their copies in Roam would fall behind. Proposal: import once, when the Roam
+   client is good enough to work in, and let a later run bring in only conversations
+   started in pier since.
 
 ## Done when
 
