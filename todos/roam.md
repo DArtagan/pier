@@ -4,10 +4,21 @@
 
 > Read `AGENTS.md`, `docs/vision.md` and `docs/principles.md`, then this spec. It holds
 > the order of the move and the step that has no spec of its own (step 1, the service).
-> Find the first step not done and open its spec. Put that step's open questions to
-> Will before building. Record his answers verbatim and dated. Open
+> Take the step Will names, else the first not done, and open its spec. Put that step's
+> open questions to Will before building. Record his answers verbatim and dated. Open
 > `roam.evidence.md` only to re-examine a conclusion; re-run its check first if Roam's
 > version has moved.
+
+**Where it stands (2026-12-30).** Step 1 is half done, and step 2 can start:
+
+- **Done:** the Claude Code plugin (#42), in the release PR for 0.11.0 (#43). `main` built as
+  dotfiles' package that day, the plugin in it at
+  `lib/node_modules/pier/roam/claude-code`.
+- **Next in step 1, in dotfiles, once 0.11.0 is released:** pier's version bumped; Roam's
+  package and user service, for both hosts; its `pi.json`; GitHub through the token's file;
+  then Will switches the agents' terminal tools off on each host. Its questions are
+  answered. `direnv exec` from a Roam session is still to be tried.
+- **Step 2** has nothing built, and doesn't wait for that: `roam-terminal.md`.
 
 Written 2026-12-29. Pi Roam, which was p4, had its first public release on 2026-12-21,
 as an alpha (`@earendil-works/pi-roam` on npm). What it is: `docs/upstream.md`, "Pi Roam".
