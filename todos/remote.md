@@ -2,6 +2,13 @@
 
 ## Opening prompt
 
+> **On hold: pier is moving onto Pi Roam** (`todos/roam.md`, 2026-12-29). What's decided
+> here about the hosts still binds: each runs its own conversations, reached over SSH,
+> shown together. How it's built changes: the Roam client reaches another host's Roam
+> through an SSH tunnel (`todos/roam-terminal.md`, plan step 5), in place of `pier
+> proxy`. When that step is reached, move what it needs from here, and delete this
+> file. The text below is from before.
+>
 > **Not ready to build yet.** Will, 2026-11-24: *"I'm going to start by first
 > implementing the environment work, and then using that to refresh the remote.md spec
 > - before beginning work on it."* So first `todos/environment.md` is built; then this
@@ -37,7 +44,7 @@ Will, 2026-11-17:
 - **sshd on the steamdeck:** *"sshd on the deck is acceptable."*
 - **SSH is the transport:** *"We can start with SSH as the transport for now - it's a
   strong protocol and the authentication comes built-in."* No network listener of
-  pier's own for this; `todos/web.md`'s listener is a separate piece.
+  pier's own for this.
 - **Across hosts, and new conversations remotely:** *"Let's show conversations across
   hosts - when we can see multiple hosts. More to the point, I would appreciate the
   ability to start a new conversation on a remote host. Maybe there's a `pier --connect`
@@ -228,8 +235,7 @@ Proposals are Claude's, until Will agrees.
    - **iii. The daemons, directly** (no SSH): each daemon listens on the tailnet, and an
      introduction exchanges keys or a token, as p3's pairing codes do, or relies on
      Tailscale's identity of the peer (`tailscale whois`). A listener and a sign-in of
-     pier's own, which Will deferred ("SSH as the transport for now"); `todos/web.md`'s
-     listener would be its natural home.
+     pier's own, which Will deferred ("SSH as the transport for now").
 
    **What iii would take** (Will's question, 2026-11-18). Checked that day: `tailscale
    whois` works on headscale, but names every device's user as `will`, the iPhone and
@@ -466,8 +472,7 @@ Proposals are Claude's, until Will agrees.
      drawn in the browser. For pier the useful part is the separation: "attach to the
      host" and "a shell there" are separate requests on the same remembered host. A
      `pier shell <host>` would only be `ssh <host>`, so it isn't worth building for
-     model A. It becomes worth it in C, or in the web UI (`todos/web.md`), where no
-     `ssh` is at hand.
+     model A. It becomes worth it in C, or in a web UI, where no `ssh` is at hand.
    - **Skills when tools run elsewhere.** pier offers a skill by its path, and the
      model reads `SKILL.md` with the `read` tool, which runs where the tools run. In
      model A that's the conversation's own host, where the skills are, so nothing

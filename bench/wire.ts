@@ -1,5 +1,5 @@
 // Prints what a conversation watch sends for one faux tool turn, as JSON lines, with
-// byte counts, for the wire format report (todos/wire-format.md): the view, then the
+// byte counts, to compare one pi release's wire format with the next's: the view, then the
 // folded operations of each delivery. (Durable 1.5 removed the agent event stream this
 // used to compare against.)
 //   node bench/wire.ts [--late]

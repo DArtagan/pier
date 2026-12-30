@@ -36,7 +36,7 @@ with three aims:
   ```
 
   In order, each step a section below names:
-  - **upstream**: clones `v<old>`, `v<new>`, pi's `main` (for p4) and pi-claude-code into
+  - **upstream**: clones `v<old>`, `v<new>`, pi's `main` (for Roam) and pi-claude-code into
     `$KEEP/upstream`, or pulls them; maps what changed in the packages pier imports
     (`touched.txt`); counts pi-claude-code's commits since its pin.
   - **changelogs**: every package's entries from `<old>` to `<new>` in
@@ -114,31 +114,27 @@ commit messages, `docs/upstream.md`, and the report at the end.
   package; the script runs it. A new by-path import goes in `pi-dist.ts`'s list.
 - **pi-claude-code's commits** since the pinned one (`git -C pcc log --oneline <pin>..`)
   and its `ARCHITECTURE.md`. It isn't released; it's a commit pinned as a tarball.
-- **Earendil's app**, on `main`: p4 since 2026-11-30 (p3 was removed on 2026-12-04).
-  The last read's commit is in `docs/upstream.md`. First check which apps exist: an
-  app can be replaced by another between two reads, as p3 was. p4 moves faster than p3
-  did (1,389 commits in its first six days), so read its docs, not its log:
+- **Pi Roam** (`apps/roam`), released with the packages under one version. The last
+  read's commit is in `docs/upstream.md`. It has no changelog of its own (at 1.12.0) and
+  hundreds of commits a week, so read what plugins import, and its docs, not its log:
 
   ```bash
   cd pi-main
-  ls apps; git log --format='%h %ci %s' --diff-filter=D <last read>..HEAD -- 'apps/*/package.json'
-  git log --oneline <last read>..HEAD -- apps/p4 | wc -l
-  git diff --stat <last read>..HEAD -- apps/p4/docs
-  git diff <last read>..HEAD -- apps/p4/docs/README.md apps/p4/docs/process.md
+  git diff --stat <last read>..HEAD -- apps/roam/src/api 'apps/roam/plugins/*/contract*.ts'
+  git diff --stat <last read>..HEAD -- apps/roam/docs
   # The plugins added and gone; the trailing slash lists the folder's contents, not the folder.
-  diff <(git ls-tree --name-only <last read> apps/p4/plugins/ | xargs -n1 basename) <(ls apps/p4/plugins)
-  grep -A2 '"engines"' apps/p4/package.json
+  diff <(git ls-tree --name-only <last read> apps/roam/plugins/ | xargs -n1 basename) <(ls apps/roam/plugins)
+  grep -A2 '"engines"' apps/roam/package.json
+  grep -n "ERNDL-1632" -r apps/roam/docs
   ```
 
-  `things-decisions.md` is numbered, newest last: read the items added since the last
-  read. `target-api.md` is 119k tokens; read by section (§25, open points; §26, what
-  changed; §27, the order), never whole. Then the plugins that build what pier does:
-  the harness, providers, environments, the prompt (instructions and skills), the
-  transcript and the coding tools. A doc can stay unchanged while a plugin builds it
-  otherwise (p3's skills, 2026-11-29). Look for what changes pier's course, and for what
-  pier should follow now, such as p4's Node. Commit messages carry the reasons the docs
-  leave out; the removal of p3 said only "p4 replaces it", and its why was in the
-  decisions.
+  `target-api.md` is far too long to read whole: read it by section. Then the plugins
+  pier's own lean on: the harness, providers, environments, the coding tools and
+  sessions. Look for what changes pier's course, and check by name:
+  - **forks and the session tree** (ERNDL-1632), which pier's `/fork` and `/tree` wait for;
+  - **a terminal client** of Earendil's, which would replace pier's;
+  - **sandboxes, and anything that reads a project's environment** (direnv);
+  - **Radius** becoming needed for something that works without it now.
 - **The other dependencies**: the script's `deps.txt` lists what's outdated, with each
   one's newest release notes, and Node's releases on the shell's major, security ones
   marked: read the notes for breaking changes and security fixes, and note a security
@@ -273,7 +269,7 @@ In order, cheapest first; stop and fix at the first failure.
   `npm install --package-lock-only`, which rewrites the lock alone and leaves
   `node_modules` (and a running gate) as it is; commit; then put them back.
 - **`docs/upstream.md`**: brought up to date, so it says what's true of the versions
-  pier now runs, and the commit p4 was read at. Replace what changed rather than
+  pier now runs, and the commit Roam was read at. Replace what changed rather than
   adding a dated layer on top; keep history only where it makes a point (a store that
   can't go back to an older version).
 - **README, `AGENTS.md`, `docs/principles.md`**: the pinned version, and every claim

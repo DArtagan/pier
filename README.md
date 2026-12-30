@@ -246,7 +246,7 @@ tools:
 ```
 
 **YAML to write, JSON to check.** The file is YAML for people, and holds JSON only, as
-upstream's configuration files do (pi's `settings.json`, p4's `pi.json`): it's read with
+upstream's configuration files do (pi's `settings.json`, Roam's `pi.json`): it's read with
 YAML's JSON schema, so a bare word is a string unless it's `true`, `false`, `null` or a
 number (`yes`, `0x10` and dates stay strings), and a tag, an anchor or alias, a key that
 isn't a string, or a repeated key stops the daemon. What's read is checked against
@@ -305,7 +305,7 @@ daemon's own, not the pane's. An allowlist, never a denylist (`src/layer/environ
   shell (`-l -c`), each within 15 s. It starts with only what a terminal starts one
   with (`HOME USER LOGNAME SHELL PATH TERM LANG TMPDIR ZDOTDIR XDG_CONFIG_HOME`), and
   writes its environment to a file in a private folder, so a greeting or a prompt in a
-  startup file isn't mistaken for it. As p4's `pi.shell-env` plugin does. Then it's
+  startup file isn't mistaken for it. As Roam's `pi.shell-env` plugin does. Then it's
   kept to `HOME USER LOGNAME SHELL PATH LANG LC_* TZ TZDIR TMPDIR LOCALE_ARCHIVE NIX_PATH
   NIX_PROFILES NIX_USER_PROFILE_DIR TERMINFO_DIRS XDG_DATA_DIRS XDG_CONFIG_DIRS`, and
   `TERM=dumb`. A change to the profile reaches tools at the daemon's next start. Not
@@ -400,7 +400,7 @@ and out of the transcript; only isolation would stop a deliberate use.
 
 ## Layout
 
-- `src/layer/` is what carries over to Earendil's app (`docs/vision.md`), and never imports the
+- `src/layer/` is what carries over to Earendil's Pi Roam (`docs/vision.md`), and never imports the
   host:
   - `claude-code.ts` loads Earendil's
     [pi-claude-code](https://github.com/earendil-works/pi-claude-code), the provider that
@@ -412,7 +412,7 @@ and out of the transcript; only isolation would stop a deliberate use.
     (above);
   - `credentials.ts` is what they may act as elsewhere: tokens, SSH keys in an agent of
     the daemon's, their grants and their redaction (above).
-- `src/host/` is what's thrown away when Earendil's app takes over: `daemon.ts` runs the Harness and
+- `src/host/` is what goes when pier has moved onto Roam, but for the terminal client's drawing: `daemon.ts` runs the Harness and
   serves it on the socket, `protocol.ts` is what goes over it (the daemon checks each
   request against its schemas), `client.ts` and `tui.ts` are the client (`commands.ts`
   its slash commands and their menus), and `cli.ts` is `pier` (`config.ts` the daemon's
@@ -438,7 +438,7 @@ and out of the transcript; only isolation would stop a deliberate use.
 - `todos/` holds specs for work not yet done, each with the evidence it rests on beside
   it (`<name>.evidence.md`); `todos/README.md` says how they're written.
 - `docs/` describes pier as it is now; `docs/README.md` lists what's there:
-  - `docs/vision.md` says what pier is for, and how it changes as Earendil's app does.
+  - `docs/vision.md` says what pier is for, and how it changes as Pi Roam does.
   - `docs/principles.md` holds the principles all work on pier keeps to.
   - `docs/releasing.md` says how release-please makes versions.
   - `docs/updating.md` says how to move pier to a new pi release, and its dependencies
