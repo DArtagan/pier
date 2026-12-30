@@ -41,7 +41,7 @@ import {
 } from "@earendil-works/pi-tui";
 import { ConversationDone, ConversationName, type ConversationState } from "../layer/conversation.ts";
 import { BELL, Focus, followFocus, paneTitle, readToSend, ringsFor, shownState, tellTmux } from "./attention.ts";
-import { AttachedConversation, connectWhenUp, DaemonError, PierClient } from "./client.ts";
+import { AttachedConversation } from "./client.ts";
 import { color, editorBorder } from "./colors.ts";
 import {
 	asPicker,
@@ -52,6 +52,7 @@ import {
 	openArguments,
 	ResumeKey,
 } from "./commands.ts";
+import { type Backend, type Connection, Refused, whenUp } from "./connection.ts";
 import { Footer, footerState } from "./footer.ts";
 import { type AttachTarget, type BlockedTask, DAEMON_CLOSING, type ModelSummary } from "./protocol.ts";
 import { type Run, runEndingAt, runLine } from "./run-line.ts";
@@ -74,21 +75,26 @@ const bold = sgr(1, 22);
 const red = sgr(31, 39);
 const yellow = sgr(33, 39);
 
-const HELP = [
-	"Enter sends; while Claude works, it steers. Alt+Enter queues a follow-up instead.",
-	"Esc stops the run. Alt+Up takes queued messages back into the editor. Ctrl+C clears the editor.",
-	"Ctrl+O expands tools' output and summaries; Ctrl+T shows or hides thinking.",
-	"/ lists the commands; /model, /thinking, /resume, /fork and /tree open a menu to pick from (↑↓, Enter).",
-	"← on an empty editor opens /resume on the last conversation shown here that isn't done: Enter goes back, typing",
-	"  filters, Esc closes it. ◆ waiting for you, ● working, ⚠ blocked, ✓ done.",
-	"/done files the conversation away until a message is sent in it; /name <name> names it (/name alone lets the model).",
-	"/new  /earlier  /compact [instructions]",
-	"/quit (or /exit), or Ctrl+C on an empty editor, leaves; a run goes on without you, and Esc is what stops it.",
-	"Ctrl+Z suspends pier to the shell, as job control does; `fg` brings it back. A run goes on meanwhile.",
-	"Fullscreen: PageUp/PageDown scroll, Ctrl+Home/Ctrl+End go to the top/bottom, Ctrl+Up/Ctrl+Down jump",
-	"between your messages, Ctrl+Shift+F searches, and a mouse selection is copied. `pier --tui-mode regular`",
-	"keeps the terminal's own scrollback instead.",
-].join("\n");
+const help = (roam: boolean) =>
+	[
+		"Enter sends; while Claude works, it steers. Alt+Enter queues a follow-up instead.",
+		"Esc stops the run. Alt+Up takes queued messages back into the editor. Ctrl+C clears the editor.",
+		"Ctrl+O expands tools' output and summaries; Ctrl+T shows or hides thinking.",
+		roam
+			? "/ lists the commands; /model, /thinking and /resume open a menu to pick from (↑↓, Enter)."
+			: "/ lists the commands; /model, /thinking, /resume, /fork and /tree open a menu to pick from (↑↓, Enter).",
+		"← on an empty editor opens /resume on the last conversation shown here that isn't done: Enter goes back, typing",
+		"  filters, Esc closes it. ◆ waiting for you, ● working, ⚠ blocked, ✓ done.",
+		roam
+			? "/done archives the session in Roam, until it's restored on Roam's page; /name <name> names it."
+			: "/done files the conversation away until a message is sent in it; /name <name> names it (/name alone lets the model).",
+		"/new  /earlier  /compact [instructions]",
+		"/quit (or /exit), or Ctrl+C on an empty editor, leaves; a run goes on without you, and Esc is what stops it.",
+		"Ctrl+Z suspends pier to the shell, as job control does; `fg` brings it back. A run goes on meanwhile.",
+		"Fullscreen: PageUp/PageDown scroll, Ctrl+Home/Ctrl+End go to the top/bottom, Ctrl+Up/Ctrl+Down jump",
+		"between your messages, Ctrl+Shift+F searches, and a mouse selection is copied. `pier --tui-mode regular`",
+		"keeps the terminal's own scrollback instead.",
+	].join("\n");
 
 /** Every thinking level pi-ai has; the daemon clamps one to what the model supports. */
 const THINKING_LEVELS: readonly ModelThinkingLevel[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
@@ -122,16 +128,22 @@ export interface TuiOptions {
 	 * hidden; Ctrl+T toggles it). Without them, pi's defaults.
 	 */
 	settings?: SettingsManager;
-	socketPath: string;
+	/** What holds the conversations: pier's daemon, or Roam. */
+	backend: Backend;
 	target: AttachTarget;
+	/** Open the resume dialogue at the start. */
+	resume?: boolean;
 	cwd: string;
 }
 
 /** Run the client until the user leaves; resolves with the exit code. */
 export async function runTui(options: TuiOptions): Promise<number> {
 	// Replaced when the connection drops and comes back (`reconnect`, below).
-	let client = await PierClient.connect(options.socketPath);
+	const { backend } = options;
+	let client: Connection = await backend.connect();
 	const conversation = new AttachedConversation(client);
+	/** The conversation's number as people see it: none (`null`) where they know it by its name alone. */
+	const shownNumber = () => (backend.numbered ? conversation.number : null);
 	// Aborted when the user leaves, which stops reconnecting.
 	const left = new AbortController();
 	initTheme();
@@ -251,10 +263,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 				: { kind: "idle" },
 		);
 		const state = shownState({ view, marks: conversation.marks, busy: busy(), blocked: stuck() });
-		footer.update(
-			footerState(view, windowOf(view)),
-			statusText(conversation.number, shownName(), state, client.connected),
-		);
+		footer.update(footerState(view, windowOf(view)), statusText(shownNumber(), shownName(), state, client.connected));
 		tell(state);
 		markRead();
 		tui.requestRender();
@@ -273,7 +282,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	let told: { conversation: number | undefined; state: ConversationState | undefined; title: string } | undefined;
 	/** Tell the pane's title, and ring when a run ends or blocks while the pane has no focus. */
 	const tell = (state: ConversationState | undefined) => {
-		const shownTitle = paneTitle(conversation.number, shownName(), state);
+		const shownTitle = paneTitle(shownNumber(), shownName(), state);
 		const same = told?.conversation === conversation.number;
 		if (same && focus.focused === false && ringsFor(told?.state, state)) terminal.write(BELL);
 		if (told?.title !== shownTitle) terminal.setTitle(shownTitle);
@@ -326,7 +335,17 @@ export async function runTui(options: TuiOptions): Promise<number> {
 		for (const task of fresh) toldBlocked.add(task.id);
 		if (fresh.length > 0) notify(yellow(blockedNotice(fresh)));
 	};
+	/** The conversation whose entries `rendered` holds. */
+	let renderedOf = conversation.id;
 	conversation.subscribe((next) => {
+		// Entry ids are a conversation's own in Roam, where each has a store: until `attach` is done
+		// and clears these, another conversation's 8 would be drawn in place of this one's.
+		if (conversation.id !== renderedOf) {
+			renderedOf = conversation.id;
+			rendered.clear();
+			style.clear();
+			notices.length = 0;
+		}
 		view = next;
 		tellBlocked();
 		render();
@@ -337,13 +356,12 @@ export async function runTui(options: TuiOptions): Promise<number> {
 		const before = conversation.id;
 		const beforeNumber = conversation.number;
 		// Cleared only once it worked, so a failed /resume leaves the transcript as it was.
-		const { created } = await conversation.attach(target, options.cwd);
-		// Entry ids are unique across conversations, so this only frees the old one's.
+		const { created, note } = await conversation.attach(target, options.cwd);
 		if (conversation.id !== before) {
 			// The dialogue opens on the latest of these that isn't done, so the key then Enter goes back.
 			if (beforeNumber !== undefined)
 				paneHistory = [beforeNumber, ...paneHistory.filter((each) => each !== beforeNumber)].slice(0, 20);
-			void tellTmux(conversation.number);
+			void tellTmux(backend.numbered ? conversation.number : "roam");
 			rendered.clear();
 			style.clear();
 			toldBlocked.clear();
@@ -358,7 +376,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			if (created || forkedFrom !== undefined) {
 				notices.push({
 					after: undefined,
-					component: new Text(dim(`new conversation #${conversation.number}${forked}`), 1, 0),
+					component: new Text(dim(note ?? `new conversation #${conversation.number}${forked}`), 1, 0),
 				});
 			}
 			// The daemon says what's blocked before its reply, so before the clearing above.
@@ -377,12 +395,14 @@ export async function runTui(options: TuiOptions): Promise<number> {
 		if (!client.connected) {
 			// Keep it for when the daemon is back, unless something else was typed since.
 			if (editor.getText() === "") editor.setText(text);
-			notify(yellow("not connected to the daemon yet; send it again once it's back"));
+			notify(yellow(`not connected to ${backend.name} yet; send it again once it's back`));
 			return;
 		}
 		try {
 			await client.request("submit", { text, whenBusy });
 		} catch (error) {
+			// It wasn't taken: back to the editor, unless something else was typed since.
+			if (editor.getText() === "") editor.setText(text);
 			notify(red(errorText(error)));
 		}
 	};
@@ -401,20 +421,20 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			render();
 			for (;;) {
 				// biome-ignore lint/performance/noAwaitInLoops: a retry, each try after the last
-				const next = client.connected ? client : await connectWhenUp(options.socketPath, { signal: left.signal });
+				const next = client.connected ? client : await whenUp(() => backend.connect(), { signal: left.signal });
 				try {
 					await conversation.reattach(next, options.cwd);
 					client = next;
 					break;
 				} catch (error) {
 					// The daemon refused it (the conversation is gone): reconnecting won't help.
-					if (error instanceof DaemonError) throw error;
+					if (error instanceof Refused) throw error;
 					// Dropped again mid-attach, as when the daemon was still closing.
 					next.close();
 				}
 			}
 			watchConnection(client);
-			status(`reconnected to #${conversation.number}`);
+			status(backend.numbered ? `reconnected to #${conversation.number}` : "reconnected");
 			render();
 			// The view can arrive before `client` is the new connection, which `fillGaps` waits for.
 			fillGaps();
@@ -428,11 +448,12 @@ export async function runTui(options: TuiOptions): Promise<number> {
 				recovering = false;
 			});
 	};
-	const watchConnection = (watched: PierClient) => {
+	const watchConnection = (watched: Connection) => {
 		void watched.closed.then(() => {
-			if (watched === client) recover("lost the daemon");
+			if (watched === client) recover(`lost ${backend.name}`);
 		});
 		watched.onEvent((event) => {
+			if (watched === client && event.event === "notice") notify(yellow(event.text));
 			// "the daemon is closing" is followed by the connection closing, which `closed` sees.
 			if (watched === client && event.event === "ended" && event.reason !== DAEMON_CLOSING) {
 				recover(`the view stopped (${event.reason})`);
@@ -441,15 +462,22 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	};
 
 	/** The models the daemon can run, asked once per connection. */
-	let modelList: { client: PierClient; models: Promise<readonly ModelSummary[]> } | undefined;
+	let modelList:
+		| { client: Connection; conversation: number | undefined; models: Promise<readonly ModelSummary[]> }
+		| undefined;
 	const models = (): Promise<readonly ModelSummary[]> => {
-		if (modelList?.client !== client) {
+		// Roam's are a session's own: a provider may be given in one project alone.
+		const of = backend.numbered ? undefined : conversation.number;
+		if (modelList?.client !== client || modelList.conversation !== of) {
 			const asked = client.request("models", {}).then((result) => result.models);
-			modelList = { client, models: asked };
-			// Asked again next time.
-			asked.catch(() => {
+			modelList = { client, conversation: of, models: asked };
+			// Asked again next time, if it failed, or there were none yet.
+			const forget = () => {
 				if (modelList?.models === asked) modelList = undefined;
-			});
+			};
+			asked.then((found) => {
+				if (found.length === 0) forget();
+			}, forget);
 		}
 		return modelList.models;
 	};
@@ -478,6 +506,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			conversations: async () => (await client.request("list", { limit: 200 })).conversations,
 			userMessages,
 			cwd: options.cwd,
+			backend,
 			highlight: highlightWhenOpen(editor, () => tui.requestRender()),
 			counted: (notDone, total) => counter.counted(notDone, total),
 		}),
@@ -486,15 +515,25 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	const command = async (line: string) => {
 		const [name, ...rest] = line.slice(1).split(/\s+/u);
 		const argument = rest.join(" ").trim();
+		if (name !== undefined && backend.without.has(name)) {
+			notify(red(`${backend.name} has no /${name} yet`));
+			return;
+		}
 		switch (name) {
 			case "help":
-				notify(dim(HELP));
+				notify(dim(help(!backend.numbered)));
 				return;
 			case "new":
 				await attach({ kind: "new" });
 				return;
 			case "done": {
-				const { marked } = await client.request("done", {});
+				const { marked, archived } = await client.request("done", {});
+				if (archived === true) {
+					const gone = shownName() ?? "the session";
+					await attach({ kind: "new" });
+					status(`archived “${gone}”; Roam's page restores it`);
+					return;
+				}
 				status(marked ? "done: filed away, until a new message is sent" : "nothing to mark done: nothing was sent yet");
 				return;
 			}
@@ -503,7 +542,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 				status(
 					named.name === undefined
 						? "your name for it is cleared: the model may name it"
-						: `named “${named.name}”; the model won't rename it`,
+						: `named “${named.name}”${backend.numbered ? "; the model won't rename it" : ""}`,
 				);
 				return;
 			}
@@ -512,7 +551,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 				if (argument === "") return pick(name);
 				const number = /^#?(\d+)$/u.exec(argument)?.[1];
 				if (number === undefined) {
-					notify(red(`/${name} takes a conversation's number`));
+					notify(red(backend.numbered ? `/${name} takes a conversation's number` : `/${name}: pick one from its menu`));
 					return;
 				}
 				return attach({ kind: "number", number: Number(number) });
@@ -585,7 +624,10 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	 */
 	const dequeue = async () => {
 		// Silent, either way: the editor filling up, or not, says what happened.
-		const { texts } = await client.request("dequeue", {});
+		takeBack((await client.request("dequeue", {})).texts);
+	};
+	/** Put messages back into the editor, before what's typed there. */
+	const takeBack = (texts: readonly string[]) => {
 		if (texts.length === 0) return;
 		editor.setText([...texts, editor.getText()].filter((text) => text.trim() !== "").join("\n\n"));
 		// The daemon's answer comes after the key's frame: draw what it brought now.
@@ -632,7 +674,10 @@ export async function runTui(options: TuiOptions): Promise<number> {
 		}
 		// In the dialogue ← opened, Esc closes it, rather than stopping the run.
 		if (matchesKey(data, "escape") && (busy() || stuck()) && !resumeKey.open) {
-			void client.request("abort", {}).catch(() => {});
+			void client
+				.request("abort", {})
+				.then(({ texts }) => takeBack(texts ?? []))
+				.catch(() => {});
 			return { consume: true };
 		}
 		if (matchesKey(data, "ctrl+c") || matchesKey(data, "ctrl+d")) {
@@ -661,6 +706,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 	try {
 		await attach(options.target);
 		watchConnection(client);
+		if (options.resume === true) resumeKey.openDialogue();
 	} catch (error) {
 		notify(red(errorText(error)));
 		leaving?.(1);
@@ -1179,7 +1225,7 @@ export function blockedNotice(tasks: readonly BlockedTask[]): string {
 
 /** The footer's first words: which conversation, its name and state, and whether the daemon is there. */
 export function statusText(
-	number: number | undefined,
+	number: number | undefined | null,
 	name: string | undefined,
 	state: ConversationState | undefined,
 	connected: boolean,

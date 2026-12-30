@@ -8,6 +8,12 @@
 	"bin": {
 		"pier": "dist/host/cli.js"
 	},
+	"imports": {
+		"#claude-code-models": {
+			"types": "./src/layer/roam/claude-code-models.d.ts",
+			"default": "./roam/claude-code/contract.ts"
+		}
+	},
 	"files": [
 		"dist",
 		"roam/*/*",
@@ -18,12 +24,12 @@
 		"node": ">=26"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.build.json && npm run bundle:roam",
+		"build": "tsc -p tsconfig.build.json && node scripts/roam/bundle-api.ts && npm run bundle:roam",
 		"bundle:roam": "node scripts/roam/bundle.ts",
 		"check": "tsc --noEmit && tsc -p roam",
 		"lint": "biome check src test scripts bench roam vitest.config.ts",
 		"test": "vitest run",
-		"test:roam": "npm run bundle:roam && node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-force-exit --test-timeout=70000 'roam/*/test/*.test.ts'",
+		"test:roam": "npm run bundle:roam && node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-force-exit --test-timeout=70000 'roam/*/test/*.test.ts' 'test/roam/*.test.ts'",
 		"gate": "node scripts/gate/run.ts",
 		"gate:roam": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register scripts/roam/gate.ts",
 		"generate:schemas": "node scripts/generate-schemas.ts",

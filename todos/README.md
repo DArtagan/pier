@@ -23,8 +23,8 @@ that Will works in Roam as soon as he can, and holds the first step, the service
 last, the daemon's retirement. What was tried is in `roam.evidence.md`.
 
 **[roam-terminal.md](roam-terminal.md) — the terminal client, on Roam**
-Step 2. pier's client drove a Roam session through a bridge. Without `/fork` and `/tree`,
-which wait for upstream (Will, 2026-12-29).
+Step 2. Built, as `pier roam`, for Will to work in. Left: what he finds, and another host
+through SSH. Without `/fork` and `/tree`, which wait for upstream (Will, 2026-12-29).
 
 **[roam-conversations.md](roam-conversations.md) — pier's conversations, into Roam**
 Step 3, asked for by Will on 2026-12-29. Tried on a copy: 88 of 88 imported.

@@ -9,7 +9,7 @@
 > `roam.evidence.md` only to re-examine a conclusion; re-run its check first if Roam's
 > version has moved.
 
-**Where it stands (2026-12-30).** Step 1 is half done, and step 2 can start:
+**Where it stands (2026-12-30).** Step 1 is half done, and step 2 is built:
 
 - **Done:** the Claude Code plugin (#42), in the release PR for 0.11.0 (#43). `main` built as
   dotfiles' package that day, the plugin in it at
@@ -18,7 +18,8 @@
   package and user service, for both hosts; its `pi.json`; GitHub through the token's file;
   then Will switches the agents' terminal tools off on each host. Its questions are
   answered. `direnv exec` from a Roam session is still to be tried.
-- **Step 2** has nothing built, and doesn't wait for that: `roam-terminal.md`.
+- **Step 2** is built, as `pier roam`, and waits for step 1's service for Will to work in it:
+  `roam-terminal.md`.
 
 Written 2026-12-29. Pi Roam, which was p4, had its first public release on 2026-12-21,
 as an alpha (`@earendil-works/pi-roam` on npm). What it is: `docs/upstream.md`, "Pi Roam".
@@ -60,13 +61,13 @@ Still binding, from 2026-11-17: every host runs its own conversations
 | Step | Spec | Done when |
 |---|---|---|
 | 1. Roam as a service beside pier, with Claude | here, below | Will can use it from a browser on thenixbeast |
-| 2. The terminal client on Roam | `roam-terminal.md`, plan steps 1 to 3 | Will can work in it in a tmux pane |
+| 2. The terminal client on Roam | `roam-terminal.md` | Will can work in it in a tmux pane |
 | 3. The conversations | `roam-conversations.md` | pier's are in Roam, and checked |
 | | **From here Roam is Will's daily driver** | |
 | 4. The environment and credentials plugin | `roam-environment.md` | A Roam session's commands run under pier's contract |
 | 5. pier's daemon retires | here, below | The host code is deleted |
 
-After step 3, what daily use asks for comes first, the rest of `roam-terminal.md`'s plan
+After step 3, what daily use asks for comes first, what's left in `roam-terminal.md`
 included. Step 4 is the largest thing known to be missing by then.
 
 `tailnet-https.md` stands apart: the phone and other hosts' browsers need it, and no

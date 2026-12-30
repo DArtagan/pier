@@ -10,6 +10,7 @@ import {
 	arrange,
 	asPicker,
 	backTo,
+	byName,
 	type CommandSource,
 	commandCompletions,
 	DialogueCounter,
@@ -449,6 +450,52 @@ describe("the editor's history", () => {
 		target.handleInput(KEYS.up);
 		target.handleInput(KEYS.up);
 		expect(target.getText()).toBe("another conversation");
+	});
+});
+
+describe("conversations known by their names alone, as Roam's are", () => {
+	const names: ConversationSummary[] = [
+		{ id: 1 as never, number: 1, cwd: "/work", name: "Heron work", busy: false, state: "waiting" },
+		{ id: 2 as never, number: 2, cwd: "/elsewhere", name: "Heron work, again", busy: false },
+		{ id: 3 as never, number: 3, cwd: "/work", busy: false },
+	];
+	const backend = {
+		numbered: false,
+		without: new Set(["fork", "tree"]),
+		descriptions: { done: "Archive this session" },
+	};
+
+	it("show no number, and aren't found by one, though the pick sends it", async () => {
+		const { editor: target, sent } = editor({ ...source, backend, conversations: async () => names });
+		await type(target, "/resume ");
+		expect(menu(target)).toContain("◆ Heron work");
+		expect(menu(target)).not.toContain("#");
+		await type(target, "again");
+		target.handleInput(KEYS.enter);
+		await settle();
+		expect(sent).toEqual(["/resume 2"]);
+		await type(target, "/resume 2");
+		expect(target.isShowingAutocomplete()).toBe(false);
+	});
+
+	it("have the commands their backend has, as it describes them", async () => {
+		const { editor: target } = editor({ ...source, backend }, 20);
+		await type(target, "/");
+		expect(menu(target)).toContain("Archive this session");
+		expect(menu(target)).not.toContain("fork");
+		expect(menu(target)).not.toContain("tree");
+	});
+
+	it("are listed, and found by the words of a name: the whole of it first", () => {
+		expect(listLines(names, true, false)).toEqual([
+			"◆ Heron work  /work",
+			"  Heron work, again  /elsewhere",
+			"  (empty)  /work",
+		]);
+		const found = (words: string) => byName(names, words).map((each) => each.number);
+		expect(found("heron WORK")).toEqual([1]);
+		expect(found("work her")).toEqual([1, 2]);
+		expect(found("osprey")).toEqual([]);
 	});
 });
 

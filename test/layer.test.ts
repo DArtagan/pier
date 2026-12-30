@@ -16,7 +16,7 @@ function specifiers(source: string): string[] {
 }
 
 describe("the layer", () => {
-	const files = readdirSync(layer).filter((name) => name.endsWith(".ts"));
+	const files = readdirSync(layer, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".ts"));
 
 	it("has files to check", () => {
 		expect(files.length).toBeGreaterThan(0);

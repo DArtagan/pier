@@ -193,11 +193,14 @@ export interface ModelSummary {
 interface Results {
 	hello: { version: number; pid: number };
 	/** `title`: its first message, cut short, as `list` gives it; none before the first. */
-	attach: { conversation: ConversationId; number: number; created: boolean; title?: string };
+	// `note`, `texts` and `archived` are Roam's (roam.ts): the daemon sends none of them.
+	/** `note`: what to say of a new one, in place of its number. */
+	attach: { conversation: ConversationId; number: number; created: boolean; title?: string; note?: string };
 	detach: Record<string, never>;
 	submit: { submission: SubmissionId };
 	dequeue: { texts: string[] };
-	abort: Record<string, never>;
+	/** `texts`: the queued messages the stop withdrew, for the editor. */
+	abort: { texts?: string[] };
 	compact: { task: TaskId };
 	configure: { thinkingLevel?: ModelThinkingLevel };
 	models: { models: ModelSummary[] };
@@ -206,8 +209,8 @@ interface Results {
 	list: { conversations: ConversationSummary[] };
 	entries: { entries: EntryRecord[]; next?: Cursor };
 	read: Record<string, never>;
-	/** False when there's nothing to mark: nothing was sent in it yet. */
-	done: { marked: boolean };
+	/** False when there's nothing to mark: nothing was sent in it yet. `archived`: it takes no message now, so the client leaves it. */
+	done: { marked: boolean; archived?: boolean };
 	/** The name as stored; none when cleared. */
 	name: { name?: string };
 }

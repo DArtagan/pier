@@ -165,6 +165,42 @@ The socket and the storage are where "Where pier keeps its state" (below) says;
 Those three say where; what the daemon runs with is its configuration's (below), and no
 variable overrides it.
 
+## On Pi Roam
+
+```bash
+pier roam                     # in a directory: continue its newest session, or start one
+pier roam new
+pier roam resume [<words>]    # the session whose name has them; without, the resume dialogue
+pier roam list [--all]
+```
+
+The same client on this host's [Pi Roam](https://github.com/earendil-works/pi), in place of
+pier's daemon: Roam's sessions, drawn and worked in as above. It finds the default Pi by its
+data directory (`PIER_ROAM_DIR` names another, as `pi-roam --dir` does), and signs in as its
+owner over the private socket there, as `pi-roam` does. The sign-in is kept in
+`roam-tokens.json` in pier's state directory, readable by you alone. It never starts Roam.
+
+What's different from pier's own conversations:
+
+- **A session has a name and no number.** Its first message names it, `/name` renames it, and
+  the agent may too.
+- **A new one is made with its first message**, in the project whose folder is this directory
+  or the nearest above it, or in none. Until then nothing is in Roam, whatever `/model` and
+  `/thinking` were set to.
+- **`/done` archives it:** it's hidden, and takes no message, until it's restored on Roam's
+  page. While a run goes it's refused, since archiving would stop it.
+- **Esc gives back what was queued**, into the editor.
+- **No `/fork` or `/tree`**, which Roam doesn't have yet, and nothing shows as blocked, which
+  Roam doesn't tell.
+- **What Roam asks a person** (an approval, a question) is answered on its page; the client
+  says when it waits for that.
+- `/model` lists Claude Code's models and those of pi's own providers, not those of another
+  plugin's provider.
+
+The tools, their environment, the prompt and the skills are Roam's: none of what follows
+applies to its sessions. The client and the server must be of the same Roam version
+(`package.json` pins the client's).
+
 ## Where pier keeps its state
 
 Each host's daemon keeps its own, in two directories. The daemon makes either one
@@ -179,6 +215,7 @@ $XDG_STATE_HOME/pier/               the state ($PIER_STATE_DIR; default ~/.local
 ├── pier.sqlite                     every conversation on this host: Durable's store
 ├── pier.sqlite-wal, -shm           SQLite's write-ahead log and its index, while it's open
 ├── pier.sqlite.schema-<n>.bak      a copy from before an upgrade (below); at most two
+├── roam-tokens.json                0600; the client's sign-in to Pi Roam, if `pier roam` was used
 └── pier.sqlite.replaced.bak        the store `pier restore` replaced; at most one
 ```
 
@@ -411,11 +448,15 @@ and out of the transcript; only isolation would stop a deliberate use.
   - `environment.ts` is the environment contract: the variables tool calls run with
     (above);
   - `credentials.ts` is what they may act as elsewhere: tokens, SSH keys in an agent of
-    the daemon's, their grants and their redaction (above).
+    the daemon's, their grants and their redaction (above);
+  - `roam/` is a client of Pi Roam: signing in, its sessions, and a session's conversation.
+    `api.ts` is all it takes of Roam's `/v1`, which the build bundles
+    (`scripts/roam/bundle-api.ts`), as Roam is a development dependency.
 - `src/host/` is what goes when pier has moved onto Roam, but for the terminal client's drawing: `daemon.ts` runs the Harness and
   serves it on the socket, `protocol.ts` is what goes over it (the daemon checks each
   request against its schemas), `client.ts` and `tui.ts` are the client (`commands.ts`
-  its slash commands and their menus), and `cli.ts` is `pier` (`config.ts` the daemon's
+  its slash commands and their menus; `connection.ts` what it needs of the daemon or of Roam,
+  and `roam.ts` Roam's side of that), and `cli.ts` is `pier` (`config.ts` the daemon's
   configuration, `defaults.ts` the model it runs).
 - `roam/` holds pier's plugins for Pi Roam, which pier is moving onto (`todos/roam.md`), one
   folder each, with its tests:
@@ -431,7 +472,8 @@ and out of the transcript; only isolation would stop a deliberate use.
     outside any terminal: what works, what's kept out (`contract-check.mjs`), and what
     a tool can still reach as you (`authority-check.mjs`);
   - `roam/`, for the Roam plugins: `bundle.ts` makes pi-claude-code fit for one, and
-    `gate.ts` runs the plugin against the real Claude Code in a real Roam server;
+    `gate.ts` runs the plugin against the real Claude Code in a real Roam server; and
+    `bundle-api.ts`, for `pier roam`;
   - `generate-schemas.ts`, which writes `schemas/` (`npm run generate:schemas`).
 - `schemas/` holds the configuration file's JSON Schema, generated, and shipped in the
   package (above, "Configuration").
@@ -462,7 +504,7 @@ npm test              # offline unit tests (also a pre-commit hook)
 npm run check         # typecheck (also a pre-commit hook)
 npm run build         # compile src/ to dist/, which the package's `pier` runs, and bundle:roam
 npm run bundle:roam   # pi-claude-code's bundles for the Roam plugin
-npm run test:roam     # the Roam plugins' offline tests, in a real Roam server
+npm run test:roam     # the Roam plugins' and `pier roam`'s offline tests, in a real Roam server
 devenv test           # all of these
 npm run gate          # the gate: about twenty Opus turns on your Claude Code login
 npm run gate:roam     # the Roam plugin's: about ten; needs Node 26.15.1

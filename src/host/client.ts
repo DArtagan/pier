@@ -1,6 +1,5 @@
 // A client of the daemon: requests over the socket, and the attached conversation's
 // transcript, kept by applying the daemon's view operations.
-import { setTimeout as sleep } from "node:timers/promises";
 import type { Context } from "@earendil-works/chord/context";
 import { applyImmutable } from "@earendil-works/chord/delta";
 import {
@@ -11,6 +10,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { WebSocket } from "ws";
 import type { ConversationMarks } from "../layer/conversation.ts";
+import { type Backend, type Connection, type ConnectionEvent, Refused, whenUp } from "./connection.ts";
 import {
 	type AttachTarget,
 	type BlockedTask,
@@ -22,9 +22,20 @@ import {
 } from "./protocol.ts";
 
 /** The daemon answered a request with an error, as opposed to the connection failing. */
-export class DaemonError extends Error {}
+export class DaemonError extends Refused {}
 
-export class PierClient {
+/** pier's daemon on `socketPath`, for the terminal client. */
+export function daemonBackend(socketPath: string): Backend {
+	return {
+		name: "the daemon",
+		numbered: true,
+		without: new Set(),
+		descriptions: {},
+		connect: () => PierClient.connect(socketPath),
+	};
+}
+
+export class PierClient implements Connection {
 	readonly #socket: WebSocket;
 	readonly #pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
 	readonly #listeners = new Set<(event: Event) => void>();
@@ -132,23 +143,8 @@ function parseServerMessage(text: string): ServerMessage | undefined {
  * it restarts, until `signal` aborts. A daemon that answers and refuses (a protocol of
  * another version) isn't retried: that rejects with its `DaemonError`.
  */
-export async function connectWhenUp(
-	socketPath: string,
-	options: { signal?: AbortSignal; firstDelayMs?: number; maxDelayMs?: number } = {},
-): Promise<PierClient> {
-	const maxDelayMs = options.maxDelayMs ?? 2000;
-	let delayMs = options.firstDelayMs ?? 250;
-	for (;;) {
-		options.signal?.throwIfAborted();
-		try {
-			// biome-ignore lint/performance/noAwaitInLoops: a retry, each try after the last
-			return await PierClient.connect(socketPath);
-		} catch (error) {
-			if (error instanceof DaemonError) throw error;
-		}
-		await sleep(delayMs, undefined, { signal: options.signal });
-		delayMs = Math.min(delayMs * 2, maxDelayMs);
-	}
+export function connectWhenUp(socketPath: string, options: Parameters<typeof whenUp>[1] = {}): Promise<PierClient> {
+	return whenUp(() => PierClient.connect(socketPath), options);
 }
 
 /**
@@ -157,7 +153,7 @@ export async function connectWhenUp(
  * window drops are kept, and older ones can be loaded.
  */
 export class AttachedConversation {
-	#client: PierClient;
+	#client: Connection;
 	#unlisten: () => void;
 	readonly #listeners = new Set<(view: TranscriptView) => void>();
 	#transcript: ConversationTranscript;
@@ -172,7 +168,7 @@ export class AttachedConversation {
 	#blocked: readonly BlockedTask[] = [];
 	#marks: ConversationMarks = {};
 
-	constructor(client: PierClient) {
+	constructor(client: Connection) {
 		this.#client = client;
 		this.#transcript = this.#newTranscript();
 		this.#unlisten = client.onEvent((event) => this.#receive(event));
@@ -212,7 +208,7 @@ export class AttachedConversation {
 		return this.#marks;
 	}
 
-	async attach(target: AttachTarget, cwd: string): Promise<{ created: boolean }> {
+	async attach(target: AttachTarget, cwd: string): Promise<{ created: boolean; note?: string }> {
 		// The same conversation resumes its transcript; the view of another starts a new one
 		// (`#receive`), so one that fails to attach leaves this as it was.
 		const resuming = target.kind === "id" && target.id === this.#transcriptOf;
@@ -222,7 +218,7 @@ export class AttachedConversation {
 		this.#id = result.conversation;
 		this.#number = result.number;
 		this.#title = result.title;
-		return { created: result.created };
+		return { created: result.created, ...(result.note === undefined ? {} : { note: result.note }) };
 	}
 
 	/**
@@ -230,7 +226,7 @@ export class AttachedConversation {
 	 * one dropped (or the same one, after its view ended), resuming the transcript: the
 	 * daemon sends only what was missed, or its newest entries and a gap.
 	 */
-	async reattach(client: PierClient, cwd: string): Promise<void> {
+	async reattach(client: Connection, cwd: string): Promise<void> {
 		const id = this.#id;
 		if (id === undefined) throw new Error("Not attached to a conversation yet");
 		if (client !== this.#client) {
@@ -279,7 +275,7 @@ export class AttachedConversation {
 		});
 	}
 
-	#receive(event: Event): void {
+	#receive(event: ConnectionEvent): void {
 		if (event.conversation !== this.#id && event.event !== "view") return;
 		switch (event.event) {
 			case "view":
@@ -293,6 +289,13 @@ export class AttachedConversation {
 				this.#blocked = [];
 				this.#marks = {};
 				break;
+			case "changed":
+				// One from a conversation whose first view hasn't come would go into another's transcript.
+				if (event.conversation !== this.#transcriptOf) return;
+				this.#view = event.view;
+				break;
+			case "notice":
+				return;
 			case "marks":
 				this.#marks = event.marks;
 				break;

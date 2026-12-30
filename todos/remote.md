@@ -5,7 +5,7 @@
 > **On hold: pier is moving onto Pi Roam** (`todos/roam.md`, 2026-12-29). What's decided
 > here about the hosts still binds: each runs its own conversations, reached over SSH,
 > shown together. How it's built changes: the Roam client reaches another host's Roam
-> through an SSH tunnel (`todos/roam-terminal.md`, plan step 5), in place of `pier
+> through an SSH tunnel (`todos/roam-terminal.md`, "What's left"), in place of `pier
 > proxy`. When that step is reached, move what it needs from here, and delete this
 > file. The text below is from before.
 >
