@@ -176,13 +176,13 @@ commit messages, `docs/upstream.md`, and the report at the end.
     test of upstream's behaviour can't be disabled in pier, so check it catches the
     absence by reading what it records.
 - **Update the dependencies with it**: Node, the dev dependencies, the other runtime
-  ones. Read their release notes for breaking changes and security fixes. Node follows
-  pi-roam's minimum (`apps/roam/package.json`'s `engines`; p4 until 2026-12-21). When
-  Node's major changes, it changes in `devenv.nix` (`nodejs_<n>`), `package.json`'s
-  `engines`, `@types/node` and `AGENTS.md`. Node comes from nixos-unstable
-  (`nixpkgs-unstable` in `devenv.yaml`), the rest from rolling, which lagged two
-  security releases behind on 2026-12-29; when rolling's `nodejs_26` catches up,
-  `pkgs.nodejs_26` and one nixpkgs again.
+  ones. Read their release notes for breaking changes and security fixes. Node's major
+  follows pi-roam's (`apps/roam/package.json`'s `engines`; p4 until 2026-12-21); its
+  release is whichever devenv's nixpkgs has, even a few behind, unless a reason is
+  compelling: a release that breaks pier, or a fix to something pier's Node does
+  (it serves a local socket and runs no TLS; Claude Code has its own runtime). When
+  Node's major changes, it changes in `devenv.nix` (`pkgs.nodejs_<n>`),
+  `package.json`'s `engines`, `@types/node` and `AGENTS.md`.
 - **devenv**: try `devenv update`, then `devenv shell -- node --version`. If the
   shell fails to build, `git checkout devenv.lock` and update inputs one at a time
   (`devenv update devenv`, `devenv update git-hooks`, `devenv update nixpkgs`), keeping

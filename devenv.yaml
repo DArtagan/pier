@@ -6,6 +6,3 @@ inputs:
         follows: nixpkgs
   nixpkgs:
     url: github:cachix/devenv-nixpkgs/rolling
-  # Node alone, when rolling lags behind the Node that pi's app requires (devenv.nix).
-  nixpkgs-unstable:
-    url: github:NixOS/nixpkgs/nixos-unstable
