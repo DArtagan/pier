@@ -233,13 +233,19 @@ describe("a session on Claude Code", () => {
 		assert.notEqual(folder, homedir());
 	});
 
-	it("is answered from the nearest folder that's there, once its own is removed", async () => {
+	it("asks Claude nothing once its folder is removed, and goes on when it's back", async () => {
 		await start();
 		await models();
 		const at = await session();
+		// Its Claude Code is warm, and would answer without being started again.
+		await ask(at, "hello");
 		await rm(folder, { recursive: true });
-		const answer = await ask(at, "where are you?");
-		assert.equal(textOf(answer), `cwd=${dir} model=opus`);
+		const refused = await ask(at, "where are you?");
+		assert.equal(refused.stopReason, "error");
+		assert.ok(refused.errorMessage?.includes(`this session's folder is gone: ${folder}.`), refused.errorMessage);
+		assert.equal(textOf(refused), "");
+		await mkdir(folder);
+		assert.equal(textOf(await ask(at, "and now?")), `cwd=${folder} model=opus`);
 	});
 
 	it("is on the model pi.json names, when it names none", async () => {

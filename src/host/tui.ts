@@ -531,8 +531,16 @@ export async function runTui(options: TuiOptions): Promise<number> {
 				const { marked, archived } = await client.request("done", {});
 				if (archived === true) {
 					const gone = shownName() ?? "the session";
-					await attach({ kind: "new" });
-					status(`archived “${gone}”; opening it from /resume brings it back`);
+					const filed = `archived “${gone}”; opening it from /resume brings it back`;
+					try {
+						await attach({ kind: "new" });
+						status(filed);
+					} catch (error) {
+						// None can be made here, as in a worktree since removed: another is for the user to pick.
+						status(filed);
+						notify(yellow(errorText(error)));
+						resumeKey.openDialogue();
+					}
 					return;
 				}
 				status(marked ? "done: filed away, until a new message is sent" : "nothing to mark done: nothing was sent yet");

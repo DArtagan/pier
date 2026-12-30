@@ -107,8 +107,9 @@ Found 2026-12-29 and 2026-12-30, building pier's and Roam's use of it at `53f46b
   - Its cleanup for a session starts closing Claude Code and doesn't wait
     (`registerSessionResourceCleanup`, `void closeClaudeProcesses(…)`). A host that ends just
     after leaves a folder in `/tmp` with the system prompt in it, one for each time.
-- **The workarounds.** A request gets the nearest directory that's there (`standing`, in
-  `src/layer/claude-code.ts` and `roam/claude-code/runtime.ts`). A deadline around the
+- **The workarounds.** A request whose directory is gone ends with an error, as the directory
+  is asked for (`src/layer/claude-code.ts`, `roam/claude-code/runtime.ts`); a start that fails
+  otherwise still waits. A deadline around the
   discovery (`refreshClaudeCodeModels`;
   `roam/claude-code/server.ts`), and in the Roam plugin a temporary folder of its own, which
   it removes (`runtime.ts`). pier's daemon has only the first two.

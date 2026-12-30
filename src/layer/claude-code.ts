@@ -80,18 +80,24 @@ function scopeCwd(): void {
 	if (cwdScoped) return;
 	cwdScoped = true;
 	const real = process.cwd.bind(process);
-	process.cwd = () => scope.getStore() ?? real();
+	process.cwd = () => {
+		const directory = scope.getStore();
+		return directory === undefined ? real() : present(directory);
+	};
 }
 
 /**
- * `path`, or the nearest folder above it that's there, for a conversation whose own is gone,
- * as a removed worktree is. Workaround: pi-claude-code doesn't notice that Claude Code can't
- * start in a folder that isn't there, and waits for its answer for good.
+ * `directory`, if it's there. If it's gone, as a removed worktree is, this throws, as Node's own
+ * `process.cwd()` does, and pi-claude-code, which asks at each request, ends it with the
+ * error: nothing reaches Claude. No other directory stands in for it: what a conversation may
+ * use follows from its directory (docs/principles.md, section 4). Unchecked, the request
+ * would wait for good, since pi-claude-code doesn't notice that Claude Code can't start there.
  */
-function standing(path: string): string {
-	let at = path;
-	while (!statSync(at, { throwIfNoEntry: false })?.isDirectory() && dirname(at) !== at) at = dirname(at);
-	return at;
+function present(directory: string): string {
+	if (statSync(directory, { throwIfNoEntry: false })?.isDirectory()) return directory;
+	throw new Error(
+		`this conversation's directory is gone: ${directory}. Nothing was sent to Claude, and no other directory is used instead. Once it's back, send a message to go on.`,
+	);
 }
 
 /** `provider`, with each request run in its conversation's directory. Exported for the tests. */
@@ -99,7 +105,7 @@ export function inConversationDirectories(provider: Provider): Provider {
 	scopeCwd();
 	const within = <T>(options: SimpleStreamOptions | undefined, run: () => T): T => {
 		const directory = options?.sessionId === undefined ? undefined : directories.get(options.sessionId);
-		return directory === undefined ? run() : scope.run(standing(directory), run);
+		return directory === undefined ? run() : scope.run(directory, run);
 	};
 	return new Proxy(provider, {
 		get(target, key) {

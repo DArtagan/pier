@@ -17,6 +17,7 @@ import {
 	loadClaudeCodeProvider,
 } from "../src/layer/claude-code.ts";
 import { createPrompt } from "../src/layer/prompt.ts";
+import { writeFakeClaude } from "./fake-claude.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -79,9 +80,7 @@ describe("prompt", () => {
 
 describe("conversation directories", () => {
 	it("runs each request with process.cwd() at its conversation's directory, and nothing else", async () => {
-		const dirs = [await mkdtemp(join(tmpdir(), "pier-cwd-a-")), await mkdtemp(join(tmpdir(), "pier-cwd-b-"))] as const;
-		// A worktree since removed: Claude Code can't start in it, so it gets the nearest folder that's there.
-		const gone = join(dirs[1], ".worktrees", "merged");
+		const dirs = [await mkdtemp(join(tmpdir(), "pier-cwd-a-")), await mkdtemp(join(tmpdir(), "pier-cwd-b-"))];
 		const seen: string[] = [];
 		const faux = fauxProvider();
 		const answer = async () => {
@@ -90,14 +89,14 @@ describe("conversation directories", () => {
 			seen.push(process.cwd());
 			return fauxAssistantMessage("ok");
 		};
-		faux.setResponses([answer, answer, answer]);
+		faux.setResponses([answer, answer]);
 		const models = createModels();
 		models.setProvider(inConversationDirectories(faux.provider));
 		const registry = createRegistry();
 		registry.install(ConversationDirectories);
 		const harness = await Harness.open(new MemoryStorage(), { models, registry }, context);
 		try {
-			for (const cwd of [...dirs, gone]) {
+			for (const cwd of dirs) {
 				// biome-ignore lint/performance/noAwaitInLoops: the directories are expected in this order
 				const conversation = await harness.createConversation(
 					{ ownership: { kind: "ownerless" }, agent: { model: { provider: "faux", modelId: "faux-1" }, cwd } },
@@ -109,8 +108,39 @@ describe("conversation directories", () => {
 			await harness.close(context);
 			await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
 		}
-		expect(seen).toEqual([...dirs, dirs[1]]);
+		expect(seen).toEqual(dirs);
 		expect(dirs).not.toContain(process.cwd());
+	});
+
+	it("ends a request in a directory that's gone, with why, and asks Claude nothing", async () => {
+		// pi-claude-code itself, with a fake Claude Code that has a login and fails any request.
+		const home = await mkdtemp(join(tmpdir(), "pier-cwd-gone-"));
+		const command = process.env.PI_CLAUDE_CODE_COMMAND;
+		process.env.PI_CLAUDE_CODE_COMMAND = await writeFakeClaude(home);
+		const cwd = join(home, "worktree");
+		const models = createModels();
+		models.setProvider(await loadClaudeCodeProvider());
+		const registry = createRegistry();
+		registry.install(ConversationDirectories);
+		const harness = await Harness.open(new MemoryStorage(), { models, registry }, context);
+		try {
+			const model = { provider: CLAUDE_CODE_PROVIDER, modelId: "claude-opus-5-5" };
+			const conversation = await harness.createConversation(
+				{ ownership: { kind: "ownerless" }, agent: { model, cwd } },
+				context,
+			);
+			await (await conversation.submit({ type: "input", content: "hi" }, context)).wait(context);
+			const { items } = await conversation.entries({ order: "descending" }, 1, undefined, context);
+			expect(items[0]?.model?.[0]).toMatchObject({
+				stopReason: "error",
+				errorMessage: expect.stringContaining(`this conversation's directory is gone: ${cwd}.`),
+			});
+		} finally {
+			await harness.close(context);
+			if (command === undefined) delete process.env.PI_CLAUDE_CODE_COMMAND;
+			else process.env.PI_CLAUDE_CODE_COMMAND = command;
+			await rm(home, { recursive: true, force: true });
+		}
 	});
 });
 

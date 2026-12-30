@@ -3,7 +3,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** The text of pi-claude-code's inert-mcp.mjs, which the bundler writes in. */
@@ -64,19 +64,21 @@ const directory = new AsyncLocalStorage<string>();
  * `process.cwd` to pi-claude-code, which starts Claude Code there, and Claude Code tells the
  * model: the directory of the conversation the request is for (`inDirectory`). Outside a
  * request, such as when it's asked for its models, the home directory: never the server's.
+ *
+ * If the conversation's is gone, as a removed worktree is, this throws, as Node's own does, and
+ * pi-claude-code, which asks at each request, ends it with the error: nothing reaches Claude.
+ * No other folder stands in for it: what a session may use follows from its folder. Unchecked,
+ * the request would wait for good, since pi-claude-code doesn't notice that Claude Code can't
+ * start there.
  */
-export const requestDirectory = (): string => directory.getStore() ?? homedir();
-
-/**
- * Run `run` with `path` as pi-claude-code's working directory; if it's gone, as a removed
- * worktree is, the nearest folder above it. pi-claude-code doesn't notice that Claude Code
- * can't start in a folder that isn't there, and waits for its answer for good.
- */
-export const inDirectory = <T>(path: string, run: () => T): T => directory.run(standing(path), run);
-
-/** `path`, or the nearest folder above it that's there. */
-function standing(path: string): string {
-	let at = path;
-	while (!statSync(at, { throwIfNoEntry: false })?.isDirectory() && dirname(at) !== at) at = dirname(at);
-	return at;
+export function requestDirectory(): string {
+	const path = directory.getStore();
+	if (path === undefined) return homedir();
+	if (statSync(path, { throwIfNoEntry: false })?.isDirectory()) return path;
+	throw new Error(
+		`this session's folder is gone: ${path}. Nothing was sent to Claude, and no other folder is used instead. Once it's back, send a message to go on.`,
+	);
 }
+
+/** Run `run` with `path` as pi-claude-code's working directory. */
+export const inDirectory = <T>(path: string, run: () => T): T => directory.run(path, run);

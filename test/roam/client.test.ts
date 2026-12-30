@@ -208,11 +208,12 @@ describe("a new session", () => {
 		assert.match(note ?? "", /no project/u);
 	});
 
-	it("works in the nearest folder that's there, from a worktree since removed", async () => {
+	it("is refused from a worktree since removed, never made in a folder above it", async () => {
 		await rm(join(project, ".worktrees"), { recursive: true });
-		const { note } = await shown.attach({ kind: "new" }, join(project, ".worktrees", "branch"));
-		assert.equal(agent().cwd, project);
-		assert.match(note ?? "", /the project Heron/u);
+		await assert.rejects(
+			shown.attach({ kind: "new" }, join(project, ".worktrees", "branch")),
+			/no new session here: this folder is gone/u,
+		);
 	});
 
 	it("is one, whose messages are in order, when two are sent at once", async () => {

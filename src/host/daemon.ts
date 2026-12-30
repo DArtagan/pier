@@ -517,6 +517,8 @@ class ConversationAccess {
 			const newest = (await this.list({ cwd, limit: 1 }, { empty: true }))[0];
 			if (newest !== undefined) return this.#open({ kind: "id", id: newest.id }, cwd);
 		}
+		// A client may outlive its directory, a worktree since removed. No other stands in for it.
+		if (!existsSync(cwd)) throw new Error(`no new conversation here: this directory is gone (${cwd})`);
 		const empty = await this.#reuseEmpty(cwd, current);
 		if (empty !== undefined) return { ...empty, created: true, held: true };
 		let number = 0;

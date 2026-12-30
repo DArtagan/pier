@@ -189,7 +189,8 @@ What's different from pier's own conversations:
   `/thinking` were set to.
 - **`/done` archives it.** `/resume` and `pier roam list --all` keep it, last, as done (✓), and
   opening it brings it back: Roam shows nothing of an archived session, so it can't be read and
-  stay done. Its directory isn't shown, which Roam doesn't tell. While a run goes `/done` is
+  stay done. In a directory that's gone, where no new session can be made, the client opens
+  `/resume` instead. Its directory isn't shown, which Roam doesn't tell. While a run goes `/done` is
   refused, since archiving would stop it.
 - **Esc gives back what was queued**, into the editor.
 - **No `/fork` or `/tree`**, which Roam doesn't have yet, and nothing shows as blocked: such a
@@ -547,8 +548,9 @@ Things a host must know, all found by the gate:
   conversation's directory before its requests, and the provider pier loads runs each
   request in a scope where `process.cwd()` answers it (`src/layer/claude-code.ts`).
   A provider option upstream would replace that. When that directory is gone, as a removed
-  worktree's is, Claude Code is started in the nearest one above it that's there:
-  pi-claude-code would wait for good on a start that failed.
+  worktree's is, the request ends with an error that says so, and nothing is sent; no other
+  directory is used in its place, and no new conversation starts there. Once it's back, the
+  conversation goes on.
 - **It spawns Claude Code detached**, as Durable spawns tools, so only a control-group
   kill reaps them if the host dies.
 - **The prompt cache** survives an idle conversation for up to an hour: every entry is

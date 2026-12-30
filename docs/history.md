@@ -178,10 +178,12 @@ existed.
   on a second turn, and 99% after 6 minutes idle and after a compaction. The gate missed
   that a stopping worker left a folder in `/tmp` holding the system prompt: found by
   looking there, and now one of the offline tests.
-- **2026-12-30, a request in a directory that's gone gets the nearest one above:** 39/39, and
-  the plugin's 16/16 without the idle's two (Claude Code 2.1.358). pi-claude-code waited for
-  good there. Will found it, replying in a session whose directory had been deleted; no test
-  or gate had tried it.
+- **2026-12-30, a request in a directory that's gone:** pi-claude-code waited for good there.
+  Will found it, replying in a session whose directory had been deleted; no test or gate had
+  tried it. Claude's first fix used the nearest directory above, and passed both gates. Will
+  turned it down: with environments and credentials, *"this could potentially leak badly"*. Such
+  a request is refused instead, and the rule is in `docs/principles.md`, section 4: 39/39, and
+  the plugin's 16/16, without the idle's checks (Claude Code 2.1.358).
 
 **The prompt cache**, measured on 2026-11-13 with a 6-minute idle between two turns:
 

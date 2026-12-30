@@ -4,7 +4,7 @@
 // (the folders of 90 sessions took 30 ms) and starts no session's worker; opening a
 // conversation does.
 import { realpath } from "node:fs/promises";
-import { dirname, sep } from "node:path";
+import { sep } from "node:path";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
 import type { ConversationView, EntryId, EntryRecord } from "@earendil-works/pi-durable";
 import { WebSocket } from "ws";
@@ -275,7 +275,7 @@ export class RoamClient {
 	 * it, else Global.
 	 */
 	async place(cwd: string): Promise<RoamPlace> {
-		const folder = await standing(cwd);
+		const folder = await placed(cwd);
 		return this.#ask(async (ctx) => {
 			const machine = await this.#machine(ctx);
 			const projects = await Promise.all(
@@ -498,15 +498,16 @@ class SignedOut extends RoamRefused {}
 export type Providers = ReadonlyMap<string, { readonly kind: string; readonly name: string }>;
 
 /**
- * `cwd` as Roam spells a folder, its links resolved; or the nearest above it that's there, as for
- * a client still running in a worktree that was removed.
+ * `cwd` as Roam spells a folder, its links resolved. Refused if it's gone, as for a client still
+ * running in a worktree that was removed: a session's folder is the one its owner is in, and
+ * never another in its place (docs/principles.md, section 4).
  */
-async function standing(cwd: string): Promise<string> {
+async function placed(cwd: string): Promise<string> {
 	try {
 		return await realpath(cwd);
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code !== "ENOENT" || dirname(cwd) === cwd) throw error;
-		return standing(dirname(cwd));
+		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+		throw new RoamRefused(`no new session here: this folder is gone (${cwd})`, { cause: error });
 	}
 }
 
