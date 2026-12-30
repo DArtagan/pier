@@ -117,7 +117,8 @@ the agents didn't open. `list` tells who opened each, and a `beforeTool` hook ca
 2. The variables from the environment plugin, with direnv for the folder.
 3. The hook that keeps agents out of windows they didn't open. Tested by trying each tool.
 4. Credentials for terminals, opt-in, with redaction of what the tools return.
-5. The policy changes: Roam's terminal tools on, sessions starting on our machine.
+5. The switch back: the environment plugin's block lifted, Roam's terminal tools on in
+   Settings, sessions starting on our machine.
 6. `scripts/environment/`'s keep-out checks, run in a terminal.
 
 If step 1 shows that the machine covers `bash` well, consider whether the environment

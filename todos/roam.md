@@ -97,34 +97,25 @@ What was checked (evidence, "Running it"): the npm package runs on NixOS on Nix'
 - **A clean environment for the unit.** Roam's own `bash`, terminals, MCP programs and
   git get the server's variables. Until step 4 that's the only guard (above), and after
   it, the one for what the plugin doesn't cover.
-- **The agents' terminal tools off**, by policy in `pi.json`, as decided
-  (`roam-environment.md`): without the plugin they'd differ little from `bash`, but an
-  agent could type into Will's windows.
+- **The agents' terminal tools off**, as decided (`roam-environment.md`): without the
+  plugin they'd differ little from `bash`, but an agent could type into Will's windows.
+  **Not by `pi.json`:** Roam 1.12.0 refuses a value or a lock for `pi.terminals.tools`
+  (`pi-roam config check`, 2026-12-30). Until step 4 they're switched off by hand, once per
+  host: Global's Settings, Agent tools, Terminal tools. Roam keeps that, and a session's own
+  agents can't switch them back. `plugins.off` would take people's terminals too.
 - **Configuration from Nix:** Roam reads `~/.config/pi/server/default/` and never writes
   there.
-- **Claude:** a provider plugin. pier's pinned pi-claude-code worked unmodified behind
-  one of about 60 lines (evidence, "Claude"). It needs, beyond that: the models Claude
-  Code lists, a login status, and the working directory (Claude is told the server's,
-  the gap `ConversationDirectories` works around in pier).
-
+- **Claude:** the provider plugin is built: `roam/claude-code/`, its README, and
+  `npm run gate:roam`. pier's package carries it (`npm run build`), so dotfiles names
+  `<pier>/lib/node_modules/pier/roam/claude-code` as a plugin source. It takes `claude` from
+  `PI_CLAUDE_CODE_COMMAND`, as pier's service sets it. `pi.json` makes Opus 5.6 the default
+  (the README has the lines). **Left out for now:** a face of its own in Settings, so the
+  plan and why Claude Code can't be asked are in the provider's state, and not on the page.
 - **GitHub:** the agents' git config gets a credential helper that reads the agents' token
   from its file, so `git push` works in every project and the value is in no variable.
   `gh` needs it in a variable, so it goes through a small wrapper that sets it for `gh`
   alone. pier grants that token everywhere already, so what's lost until step 4 is the
   redaction, and the record of which calls had it.
-
-### What the provider plugin carries over
-
-Everything pier does around pi-claude-code today, from its source unmodified, at pier's
-pin:
-
-- the models Claude Code lists, asked at start with a deadline, the last list kept for
-  when it can't answer; Opus 5.6 with thinking `high` for new sessions;
-- the session's own directory told to Claude, not the server's;
-- the login's status, and a clear word when it's logged out;
-- the plan's limits on each answer, and the guard against usage credits;
-- the one-hour prompt cache, with Roam's own cache warming kept off;
-- warm Claude Code processes, released when the session idles or the plugin reloads.
 
 ## Step 5: retiring the daemon
 

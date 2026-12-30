@@ -142,8 +142,8 @@ commit messages, `docs/upstream.md`, and the report at the end.
 
 ## 2. Change
 
-- **Bump every `@earendil-works/*` package together**, to the same exact version, in
-  `package.json`, then `npm install`. Check that there's one copy of each:
+- **Bump every `@earendil-works/*` package together**, `pi-roam` among them, to the same
+  exact version, in `package.json` and `roam/*/package.json`, then `npm install`. Check that there's one copy of each:
 
   ```bash
   npm ls | grep earendil
@@ -234,7 +234,10 @@ In order, cheapest first; stop and fix at the first failure.
    Claude: a daemon resumes every run the copy caught mid-way, and an update done in
    pier itself is one (tried 2026-11-29: the run's generation failed at once, "Claude
    Code status check failed", and its bash call was interrupted, in the copy only).
-4. **The gate**, `npm run gate`, in the devenv shell: required for a pi bump, a
+4. **The Roam plugin's gate**, `npm run gate:roam`, on the Node Roam needs, for the same
+   changes as the gate below. `PIER_GATE_IDLE_MINUTES=6` adds the idle.
+
+   **The gate**, `npm run gate`, in the devenv shell: required for a pi bump, a
    provider bump, or a Node bump (`docs/principles.md`, section 5). About fifteen
    minutes, on Will's subscription. It runs on its own state directory and agent dir,
    so start it in the background as soon as the tests pass, and write the docs while

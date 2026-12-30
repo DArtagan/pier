@@ -69,5 +69,6 @@
     npm run check
     npm run build
     npm test
+    npm run test:roam
   '';
 }

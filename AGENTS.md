@@ -41,6 +41,10 @@ shows exactly what changed, and fails loudly when its text doesn't match.
   measures the prompt cache; `PIER_GATE_IDLE_MINUTES=0` skips it). Run it when the
   provider, pi's version, or how pier drives the Harness changes, not as a matter of
   routine. It runs on an agent dir of its own (`PI_CODING_AGENT_DIR`).
+- `npm run test:roam`: the Roam plugins in `roam/`, offline, in Roam's own test server
+  (`node:test`, not vitest). `npm run gate:roam`: the Claude Code plugin against the real
+  Claude Code, about ten Opus turns, on Node 26.15.1 or newer. Run it when pi-claude-code's
+  commit, Roam's version or that plugin changes.
 - **Larger changes go on a branch in a worktree under `.worktrees/`** (gitignored):
   `git worktree add -b <branch> .worktrees/<branch> main`. It's on GitHub as
   `DArtagan/pier`; merge through a pull request, where CI runs `devenv test`.
@@ -106,6 +110,17 @@ shows exactly what changed, and fails loudly when its text doesn't match.
   newer than pi-ai's gets $0 and a 200k window. Its discovery can wait for good (it
   listens for Claude Code's exit only after the output ends), so give it a deadline;
   a fake `claude` must close its output before it exits (`test/fake-claude.ts`).
+
+## Working on Roam plugins
+
+- A plugin imports Roam's `/v1` API alone. Its build refuses Chord, Durable's own tools,
+  `import()`, `import.meta` and `process`-relative files, so an npm package that uses them
+  is bundled first (`scripts/roam/bundle.ts` says how, for pi-claude-code).
+- A session, or a project under default settings that name a model, is refused until the
+  model's provider has listed it: tests wait for the list first.
+- `apply` reloads a plugin whose built code changed: a comment alone changes nothing.
+- `testServer` can't load a plugin from inside this repository, which has Roam in its
+  `node_modules`: tests copy it to a folder of its own.
 
 ## Specs
 
