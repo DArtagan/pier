@@ -44,7 +44,7 @@ protocol of pier's to look after.
 | `/resume`, its states | the sessions' summaries: `run`, `answeredAt`, and the read mark `pi.sessions.read-at` |
 | `/name` | the workspace's name. In Roam the first message names a session; whether the model may rename it is to check |
 | `pier` in a directory | sessions by their location's folder |
-| `/fork`, `/tree` | left out by Will's decision until upstream builds them. pier's own stay until the daemon goes |
+| `/fork`, `/tree` | left out by Will's decision until upstream builds them |
 
 Not looked into: how Roam shows a task Durable can't run (pier's "blocked").
 
@@ -70,10 +70,6 @@ sends is worth reading. No licence was found, so read it and don't copy.
 
 ## What to know before starting
 
-- **Two clients live side by side** until step 5 of `roam.md`: Will still needs pier's own, for
-  `/fork` and the agents' SSH key. So the drawing is shared, and what differs between the two
-  goes behind an interface that both clients of a conversation answer: `client.ts`'s
-  `AttachedConversation` and the requests `tui.ts` makes are its outline.
 - **`@earendil-works/pi-roam` is a development dependency**, and pier's Nix package leaves
   those out. The client needs its contracts at run time: either it becomes a dependency
   (the whole of Roam, React and all, in pier's package), or what's needed is bundled, as
@@ -114,8 +110,8 @@ Then, as he uses it:
 The first two come before building; the others hold up nothing, since steps 1 to 3 start
 with names alone and Roam's archive.
 
-1. **What's it called?** `pier` has to go on meaning pier's own for now. Proposal: `pier roam`
-   (with `new`, `resume`, `list`), which becomes plain `pier` when the daemon retires.
+1. **What's it called?** Proposal: `pier roam` (with `new`, `resume`, `list`) while it's being
+   built, and plain `pier` once Will works in it.
 2. **Which session does it open in a directory?** pier continues the newest conversation
    there. In Roam a session also belongs to a project, and one can be started from the page
    in any folder. Proposal: the newest session whose folder is this one, whatever its
