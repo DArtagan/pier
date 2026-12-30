@@ -38,7 +38,7 @@ In order, verbatim. Later ones that replace earlier ones say so.
     then leaves; `/exit` waits for it; `/detach` leaves it running. Replaced on
     2026-11-29 (below, "Stopping and leaving").
   - On the transport: *"I don't know enough to make a decision here - please describe
-    out the option space for me."* Laid out in `todos/wire-format.md`.
+    out the option space for me."* Laid out in `todos/wire-format.md`, since deleted.
 - **pier, or Earendil's Pi Roam?** Will asked on 2026-11-13 whether to wait a month
   for p3, and how to build so tools and UIs migrate upstream. Claude's answer: wait,
   or build only a thin local slice. Will: *"Let's build the very thin slice."*
@@ -46,7 +46,7 @@ In order, verbatim. Later ones that replace earlier ones say so.
   Earendil's own pi-claude-code? And it would give us future compatibility."* After it
   passed the gate: *"Yes, switch and drop."*
 - **A web UI** as an exception to the thin slice (2026-11-16): recorded in
-  `docs/principles.md`, section 1, and `todos/web.md`.
+  `docs/principles.md`, section 1, and `todos/web.md`. Given up on 2026-12-29, below.
 - **The terminal client's order** (2026-11-16): robustness, rendering, then pi's
   habits; done 2026-11-17 ("The terminal client, for daily use", below).
 - **Packaging** (2026-11-16): a daemon on thenixbeast and the Steam Deck, started at
@@ -94,6 +94,20 @@ In order, verbatim. Later ones that replace earlier ones say so.
     and reading p4 as its own commit. Then: *"I'd like to ensure that we continue to
     consider and improve that script over time."* Each update ends by reviewing it
     (`docs/updating.md`, section 6).
+- **pier moves onto Pi Roam** (2026-12-29). Earendil released Roam, which was p4, on
+  2026-12-21, as an alpha: the event `docs/vision.md` had waited for. Asked whether to
+  move, Claude read it and tried it: pi-claude-code ran behind a small provider plugin,
+  pier's client drew a Roam session through a bridge, and pier's conversations could be
+  imported (`todos/roam.evidence.md`). The plan was to port the environment contract and
+  credentials first, run Roam beside pier, then move the terminal client, and retire the
+  daemon last. Will: *"Yes please."* With it:
+  - pier's own web UI, decided on 2026-11-16, is given up for Roam's page. Its spec, and
+    the wire format's, which fed it, are in git history
+    (`git log --diff-filter=D -- todos/web.md todos/wire-format.md`).
+  - `/fork` and `/tree` wait for upstream: *"We can leave /fork and /tree out for now. I use
+    it occassionally, but can probably wait for upstream's implementation."*
+  - The conversations come along: *"I would like to port my conversations from pier to
+    pi-roam, if possible."* Until then they were to be treated as disposable.
 
 ## The gate
 

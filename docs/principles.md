@@ -11,61 +11,52 @@ when they were made, are in `docs/history.md`.
 
 ## 1. pier is a thin bridge, not a product
 
-- **Why pier exists:** to use pi on Pi Durable now, from tmux panes on one host, while
-  Earendil builds the real thing. The aim is to separate the interface from the
-  harness, reach it from terminal, web and phone, isolate agents' environments, and
-  perhaps orchestrate them. Earendil's p4 is designing exactly that
-  (`docs/upstream.md`).
+- **Why pier exists:** to use pi on Pi Durable from tmux panes, until Earendil's Pi Roam
+  does it well enough. The aim is to separate the interface from the harness, reach it
+  from terminal, web and phone, isolate agents' environments, and perhaps orchestrate
+  them. Roam is built for that (`docs/upstream.md`), and pier is moving onto it
+  (`todos/roam.md`).
 - **Build the very thin slice.** Build only what daily use asks for. Don't build what
-  p4 is centred on (a plugin system, several users, Radius, public exposure) unless Will
-  decides an exception, recorded here with its reason and limits.
-- **Exception: a web UI**, because what Earendil will build is unclear, and it's wanted
-  sooner.
-  - It's built on Elanor.
-  - It's reachable on this machine and over the tailnet, and the phone is
-    first-class.
-  - It brings the sign-in it needs, chosen after a deep dive into the options
-    (`todos/web.md`).
-  - It doesn't bring several users, public exposure or Radius.
+  Roam is centred on (a web UI, a plugin system, several users, Radius, public exposure)
+  unless Will decides an exception, recorded here with its reason and limits.
 - **What Earendil covers, pier gives up.** When Earendil ships something that covers
-  most of the same ground as a part of pier (p4's web UI, a terminal client, its
-  sessions), deprecate pier's part and remove it, keeping pier as thin as possible.
+  most of the same ground as a part of pier (its sessions, a terminal client),
+  deprecate pier's part and remove it, keeping pier as thin as possible.
 - **Ask of every addition:** is it needed for daily use now? And will it carry over
-  to p4, or be cheap to throw away? If neither, it waits.
+  to Roam, or be cheap to throw away? If neither, it waits.
 - **Prefer less pier.** When an upstream piece does the job, use it and delete pier's
   own:
   - pi-claude-code replaced pier's bridge shim.
   - Durable's `ConversationTranscript` keeps the client's transcript.
   - pi-tui and pi's themes draw the terminal client.
 
-## 2. Build so it carries over to p4
+## 2. Build so it carries over to Pi Roam
 
-- **Target the shape of Earendil's app, never its API.** p3 lived three weeks and its
-  plugin API was replaced wholesale by p4's; pier, built on the layers below the app,
-  didn't break.
-  So pier's layer is made of what every Earendil app has taken as it is (Durable
-  extensions, pi-ai providers, Durable documents), and pier builds no adapter for an
-  unreleased app's API: a p4 plugin is written when p4 publishes a release, not
-  before.
+- **Keep what depends on Roam's API thin.** Roam is an alpha, and Earendil has replaced
+  the plugin API of an app before; what pier had built on the layers below didn't
+  break. So the substance goes in code that knows nothing of Roam (Durable
+  extensions, pi-ai providers, plain functions), and a Roam plugin is a small wrapper
+  around it, against the released `/v1` API only, pinned to the version it was tested
+  on.
 - **Agent behaviour goes in Durable extensions** (prompt sections, tools, hooks), and
-  pier's state in **Durable documents**, never in daemon code. p4 takes Durable's
-  tools, sections and hooks as they are, inside a plugin's harness part. They live in
+  pier's state in **Durable documents**, never in daemon code. Roam takes Durable's
+  tools, sections and hooks as they are, but a plugin's build refuses an import of
+  Durable's own tools: it gets them from Roam's `/v1/worker`. They live in
   `src/layer/`, which never imports `src/host/` (`test/layer.test.ts` checks).
-- **Every tool says whether it may rerun**, as p4's do. A tool that only reads declares `replay: "safe"`, so a crash mid-call
+- **Every tool says whether it may rerun**, as Roam's do. A tool that only reads declares `replay: "safe"`, so a crash mid-call
   reruns it; one that changes anything keeps Durable's default, so a crash answers the
   model `interrupted` instead of running it twice. Durable's own coding tools declare
   none, so `read` is answered `interrupted` too; that's upstream's choice.
-- **Code mode is decided when the first of Will's tools lands.** p4 puts every tool
-  but read, write, edit, bash and
-  subagent behind Durable's code mode. What it is, what it costs, and what's unknown of
+- **Code mode is decided when the first of Will's tools lands.** Roam puts almost every
+  tool but read, write, edit and bash behind Durable's code mode. What it is, what it costs, and what's unknown of
   it through Claude Code: `docs/upstream.md`, "Code mode, for that decision".
-- **pier's stored data is versioned**, as p4's is (its `docs/data.md`). A change to the shape of a document pier stores bumps its
+- **pier's stored data is versioned**, as Roam's is (its `docs/data.md`). A change to the shape of a document pier stores bumps its
   `version`, with a `migrate` and a test that opens a store written before it.
   Nothing stored is changed in place:
   - **A shipped version is fixed**, however small the change. Changing what version 1
     means, rather than adding version 2, leaves every existing store at a version 1
-    the code no longer reads: p4 dropped a column at version 1 "in place", and every
-    store written before then refused to open.
+    the code no longer reads: Earendil once dropped a column at version 1 "in place",
+    and every store written before then refused to open.
   - **Every older version stays readable, and a shipped step is never edited.**
     Durable calls one `migrate(value,
     fromVersion)` from whatever version was stored, so it's written as steps (1 to 2,
@@ -81,13 +72,14 @@ when they were made, are in `docs/history.md`.
     pier"). It's for going back after an upgrade only: backing up the data is the
     user's concern, not pier's.
 - **Providers are plain pi-ai providers.** Nothing leans on pi's old extension API,
-  which p3 called "a catalogue of what users wanted, not a model". p4's model providers
-  take a pi-ai `Provider` as their request code.
+  which Earendil called "a catalogue of what users wanted, not a model". Roam's model
+  providers take a pi-ai `Provider` as their request code.
 - **Clients render Durable's own view:** state, not events. The protocol is an
-  envelope around it, and the transport a thin adapter under it.
-- **Expect to throw away** the daemon, the socket, the envelope, the CLI, the terminal
-  client, the web UI and the SQLite file. Treat conversations as disposable; moving
-  them to p4 would take a conversion.
+  envelope around it, and the transport a thin adapter under it. Roam serves the same
+  view, which is why the terminal client can move.
+- **Expect to throw away** the daemon, the socket, the envelope, the CLI and the store's
+  backups. The conversations are kept: they move to Roam through Durable's API
+  (`todos/roam-conversations.md`).
 
 ## 3. Upstream first, and current
 
@@ -111,8 +103,8 @@ when they were made, are in `docs/history.md`.
 - **pier's versions are its own.** It builds from its own lockfile, not from the pi
   nixpkgs ships.
 - **Watch Earendil's direction.** Before building a new piece, read what's new in
-  `apps/p4/docs/` on pi's `main` (its README, process, decisions). Record what changes
-  pier's course in `docs/upstream.md`.
+  `apps/roam/docs/` on pi's `main`, and look for a plugin that does it already. Record
+  what changes pier's course in `docs/upstream.md`.
 - **Read the source, from a tagged clone.** npm ships `dist/` only. Verify against code
   and changelogs; don't assume from names or old docs.
 
@@ -121,13 +113,13 @@ when they were made, are in `docs/history.md`.
 - **Local first.**
   - Data lives in one SQLite file on the host, which Will backs up.
   - Other hosts and the phone reach pier over SSH and the tailnet.
-  - No hosted service sits in the path: not Radius, which Pi Roam leans on for remote
-    access, backups and sign-in.
+  - No hosted service sits in the path: not Radius, which Pi Roam offers for remote
+    access and works without.
   - Claude comes through Claude Code, on Will's subscription.
-- **One daemon per host, one storage.**
-  - Terminal clients connect over a Unix socket, guarded by file permissions.
-  - The web UI's listener is on loopback and the tailnet only, never a public
-    interface, and nothing is reachable there without signing in.
+- **One server per host, with that host's conversations.**
+  - pier's terminal clients connect over a Unix socket, guarded by file permissions.
+  - Roam's listener is on loopback, reached from the tailnet through a proxy at most,
+    never on a public interface, and nothing is reachable there without signing in.
   - Its socket and state directories are private.
   - Each conversation's tools run with the environment contract's variables only
     (README, "The environment tools run with"): an allowlist, never a pane's

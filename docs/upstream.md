@@ -200,143 +200,65 @@ wrapper that transforms output.
 
 ## Earendil's direction
 
-- **p2** (`apps/p2` in the pi repo, read at v1.5.2, 2026-11-12): "a self-hosted Pi Durable
-  UI built from independent Chord plugins". A web UI and a TUI, a worker process and
-  store per session (170–290 MiB each), owner sign-in, remote access through a tunnel
-  or Radius. Its README: "p2 is a prototype. It will be gone soon. … Do not build on
-  it."
-- **p3, "Pi Roam"**, p2's successor, **removed on 2026-12-04** (`14a5a08fe`, Mario:
-  "p4 (apps/p4) replaces it; the team's p3 work is ported"). Its code and docs are in
-  git history; `203feefb9` is the last commit with `apps/p3`. It lived three weeks
-  (from 2026-11-14), never published a release, and froze on 2026-11-30, when p4
-  began. How it ended, read from its docs and p4's on 2026-12-06:
-  - **Why it went.** Not a failure of its base: p4 starts as "a verbatim copy of p3's
-    base, runner and control plugins, test harness, skeleton bench and release
-    scripts, so the next commits show every change against p3" (`614cf8d33`). What
-    changed is the API plugins are written to. From 2026-11-23 the team redesigned
-    the model around things, kinds, workspaces and ticks (decisions 1–143), then on
-    2026-11-27 Mario rewrote the plugin API to a "target API" (decisions 144–155: no
-    settings concept, no generated stores, per-kind agent tools behind code mode, a
-    kind as a Chord contract). Rather than migrate p3's 19 plugins in place, the new API
-    got a new app, and each plugin was ported to it as its own Linear item. Data was
-    never migrated: "until Monday 2026-11-30 stored data may be wiped" (decision 144),
-    and p3's renames each started from fresh data.
-  - **What p3 settled that p4 keeps:** one Pi per person; a server and a worker
-    process per session; a base with only what must exist before plugins load;
-    plugins trusted, an agent with a shell as strong as the machine's user; sign-in
-    without Radius; Node 26.3.1 or newer.
-  - **The dates didn't hold.** "Dec 1 Pi Roam, Dec 18 Org Devices, February hosted"
-    (2026-11-13): on 1 December p3 was frozen and p4 a day old, and neither is
-    published.
-  - **What it teaches pier** (the rules it led to are in `docs/principles.md`,
-    section 2):
-    - *Earendil's apps are disposable, and so are their APIs.* p3's was declared
-      changeable without notice (decision 71) and then replaced. pier, built on the
-      layers below the app, didn't break; so pier targets the app's shape, never its
-      API.
-    - *The process topology survived; the model above it didn't.* Server, worker per
-      session, runner and command went into p4 unchanged; settings, families and
-      generated stores didn't. pier's daemon and socket are its part most like
-      Earendil's; its conversations, numbers and forks are the least likely to carry
-      over.
-    - *A rename is a data loss unless it's a migration.* p3 and p4 renamed every
-      built-in name in place three times, each time starting from empty data, and p4
-      now counts a name as stored data.
-    - *Dates aren't plans.* Earendil's own rule was "no deadline planning from agents'
-      estimates" (2026-11-14), and its dates slipped anyway. pier's vision keys its
-      steps to events (a release, a web UI covering pier's), and checks them at each
-      pi update rather than on a date.
-- **p4**, p3's replacement (`apps/p4/` on `main`, read at `105d49e20`, 2026-12-06, and
-  at `cc2a1db91`, 2026-12-10, 738 commits later; read through its docs):
-  - **The same aim and shape as p3:** "One Pi per person: a server on your machine with
-    a worker per session, and the command `p4` that runs it, built on Chord and
-    Durable, to the target API". Data in `~/.pi/p4/<name>`, sessions without a folder
-    in `~/p4-work`, the server on port 8799, the `p4` command over a private socket
-    (the OS user is the trust boundary). Runs on POSIX only for now. Node 26.3.1 or
-    newer, on pi 1.9.0; `pi-codemode`, `pi-env`, `pi-images` and `pi-telemetry` among
-    its dependencies. Nothing on npm: still `0.0.1` and private, though its Linear
-    project is now "Pi first release", one issue per feature. A macOS and a Windows app (`apps/p4-mac`,
-    `apps/p4-windows`) bundle it, with a Node of their own.
+- **Pi Roam** (`apps/roam`, `@earendil-works/pi-roam`), Earendil's app, first released on
+  2026-12-21 as an alpha. Read at 1.12.0 and at `6549fef83`, 2026-12-29, through its
+  docs and the plugins pier's own work leans on. It was p4 until its release, and p3
+  before that; both are in pi's git history. pier is moving onto it (`todos/roam.md`).
+  - **What it is:** "One Pi per person": a server on the person's machine, a worker
+    process and a store per session, a web page, and the command `pi-roam`. MIT, on
+    npm, under the packages' version. Node 26.15.1 or newer. macOS and Windows apps
+    wrap the page; on Linux it's the browser. Several Pis can run on one machine
+    (`--pi <name>`), and each keeps its own sessions: there's no list across Pis
+    without Radius, and syncing sessions between them was rejected.
+  - **What it's for:** "a small operating system for agents": apps that people and agents
+    use together, coding being the one built in. Mario, at the release: it's "(currently)
+    not aiming for the terminal". Armin, asked for a TUI: "There will be!", undated.
   - **Everything is a thing.** A kind declares state, methods and ticks as one Chord
-    contract; workspaces (a Pi, the coding app, a project, a session) hold things and
-    people; a tick given to a party (a person, a group, the agents, one session's agent)
-    decides what they may do. The session's agent is itself a thing on the server; the
-    transcript stays on the worker.
-  - **Agent behaviour is a harness part per kind** (`thingHarness(self, Kind, part)`):
-    tools, prompt sections, Durable hooks and tasks, an `env` for machine kinds,
-    `providers` for model provider kinds. Behind it are Durable's own pieces
-    (`defineExtension`, `section`, `hook`, `defineTool`), so pier's layer extensions
-    are the right raw material, but each would need wrapping as a kind.
-  - **Code mode is the default.** The harness installs Durable's code mode first, with
-    every kind's tools deferred behind it (the model looks them up with `api()`, since
-    Durable 1.9.0, and calls them from scripts); only read, write, edit, bash and
-    subagent are `direct`. A tool is named `<noun>__<verb>` (decision 226), which
-    scripts reach as `tools.<noun>.<verb>()`.
-  - **Model providers are things implementing `ModelProviderV1`**, one kind per pi-ai
-    built-in provider. A plugin adds its own kind with request code
-    (`ModelProviderCode`, in `/v1/worker`), model definitions (`ModelDefinitions`) and,
-    if it signs in, a credential flow. The test faux provider
-    (`src/api/v1/faux-model-provider/`, 170 lines) is a complete example of the shape
-    pi-claude-code would take. Claude Code isn't mentioned anywhere.
-  - **Built (2026-12-10):** 29 built-in plugins, `admin` gone (decision 232, "Super
-    Admin removed"). Since 2026-12-06: **the prompt** (`plugins/prompt`): instructions,
-    one text people write (`workspace_instructions`, decision 225), and **AGENTS.md
-    files** at the session's location (decisions 227, 238, 244–246): walked from `/` to
-    the working folder as pi does, in each folder the first of `AGENTS.override.md`,
-    `AGENTS.md`, `AGENTS.MD`, `CLAUDE.md`, `CLAUDE.MD`, with a global file at
-    `~/.pi/p4/AGENTS.md` for now, in pi's own `project_context` format ("Project-specific
-    instructions and guidelines:", each file in `<project_instructions path=…>`), one
-    prompt section per file, keyed by its path, read again when a watcher reports; no
-    section at all when there's no file, which Durable 1.9.0's appending made possible.
-    **SSH hosts** (`plugins/ssh`, 2026-12-08): a machine kind, host-key trust, keys in
-    the vault through a private ssh-agent, pi-env's daemon deployed to the remote;
-    `target-api.md` §25 item 4 is closed. **Subagents** (2026-12-10), **terminals**
-    (2026-12-10: kept shells, the agents' `terminal__*` tools, a pane in the page),
-    files, MCP and mentions. **Still planned:** skills (`SkillsKind`, §18), export and
-    import, pluggable vaults. No terminal client: "terminals" are shells the page and
-    the agents drive, not a client; p4's interfaces are the page and the desktop apps.
-  - **Its rules of work** (`docs/process.md`): "Complete and solid, never 'for later':
-    no stubs, no TODOs"; Chord's primitives, never hand-made ones; every stored change
-    a version bump with a migration and a test that opens the old store; each item
-    reviewed by two fresh agents (design, correctness) and then by people; the frozen
-    layers (the API, Chord, Durable, the base, the things layer) change only with
-    Mario's yes.
-  - **Its data cutover:** p4's tables changed in place until its first deploy ("p3-base
-    switching from p3 to p4"); since the plugin renames of 2026-12-05 and 12-06, every
-    change bumps a version. That is p4's first sign of stability: data it writes now
-    is meant to be kept.
-  - **Sign-in** is a registry of providers (`SignInProviders`) and an owner link;
-    home's "About Radius" card is copy only, with no action. Radius is still the
-    planned way to reach a Pi from elsewhere, and `pi-env agent` (1.8.0) makes a
-    machine a Radius relay host.
+    contract; workspaces (a Pi, a project, a session) hold things and people; a tick
+    decides what a party may do. A plugin gives the agent tools, sections and hooks,
+    which are Durable's own (`thingHarness`, `HarnessPlugins`), and imports Roam only
+    through `/v1`. Its build refuses Chord and Durable's tools imported directly.
+  - **Code mode is the default:** read, write, edit and bash are direct, and nearly every
+    other tool is behind it.
+  - **What pier has and Roam has too:** AGENTS.md files, skills (`.agents/skills` among
+    them), SSH hosts, subagents, read marks, crash recovery, a login-shell probe (for
+    model keys only), and upgrades by versioned migrations.
+  - **What it lacks for Will:**
+    - *the environment contract:* `bash` on its own machine gets the server's whole
+      environment, and nothing reads direnv;
+    - *credentials for agents:* its vault never gives one a value;
+    - *Claude Code:* only through others' plugins. A `ModelProvider` kind takes a pi-ai
+      `Provider` as it is, and pi-claude-code runs behind one unchanged. Claude is then
+      told the server's directory, not the session's;
+    - *a terminal client;*
+    - *forks and the session tree:* planned as ERNDL-1632. Built today are a subagent
+      that starts with a copy of the conversation, and a handoff to a fresh context;
+    - *a run that goes on by itself after its worker alone crashes:* it went on when
+      somebody opened the session (one trial). After a server restart it does by itself.
+  - **Its conversations are Durable's:** `AgentConversation`'s view is Durable's
+    `ConversationView`, and its entries can be appended through Durable's API, so pier's
+    client can draw them and pier's conversations can move there.
+  - **No sandbox:** agents have the machine user's rights, as in pier. Mario's plugin runs
+    sessions in Gondolin micro-VMs.
+  - **Reaching it:** it listens on loopback. By another name it answers only as HTTPS,
+    from behind a proxy; Radius is the built-in way in from elsewhere.
+  - **Its configuration** is JSON files it never writes to, with a system-wide policy in
+    `/etc/pi`, both meant for Nix among others.
+- **Its plugins** are many and days old: a community directory listed about 1,350 on
+  2026-12-29. Mario's own cover schedules, approvals of commands, Gondolin and voice. A
+  plugin runs with the user's rights, so each is read before it's installed.
 - **Radius**, Earendil's hosted service: a paid model gateway, web search, shared
-  artifacts and an MCP server, closed source (radius.earendil.com/docs, 2026-11-13).
-  In p2, p3 and p4 it's also the relay for remote access, the planned home of backups,
-  one of the sign-ins, and a one-click cloud machine. pier's equivalents are the tailnet
-  and backing up a SQLite file.
-- **Staying aligned with p4** (the rules are in `docs/principles.md`, sections 2 and 6):
-  - **Read it at every pi update** (`docs/updating.md`, "Earendil's app"), with which
-    apps exist, and check the triggers in `docs/vision.md` there: a p4 release; its
-    prompt (AGENTS.md) ported; an SSH machine kind; a terminal client. At `cc2a1db91`
-    (2026-12-10) the middle two are built, unreleased; no release, no terminal client.
-  - **Keep the layer in p4's shape** as Will's tools are added: each a Durable
-    `defineTool` in `src/layer/`, with a `replay` setting, nothing reaching
-    `src/host/`. Code mode is decided with the first tool ("Code mode, for that
-    decision", below).
-  - **pi-claude-code as a p4 model provider**, when p4 publishes a release (not
-    before: `docs/principles.md`, section 2): a kind implementing `ModelProviderV1`
-    with request code (`ModelProviderCode`, `/v1/worker`) and model definitions
-    (`ModelDefinitions`, `/v1/server`), on the pattern of p4's faux provider
-    (`apps/p4/src/api/v1/faux-model-provider/`, 170 lines). Of pier's workarounds, the
-    per-request working directory would come with it: p4's workers are forked with
-    no `cwd`, so they run in the server's directory, and the session's folder reaches
-    the tools (`NodeExecutionEnv`), not the provider. The idle release of Claude Code
-    processes may not: p4's worker closes Durable after 5 minutes idle, which calls
-    `cleanupSessionResources`.
-  - **The web UI**: p4's page is built for phones (Elanor, drawers below 48rem, 48 px
-    touch targets), but listens on `127.0.0.1` only, reaches elsewhere through Radius
-    (planned, not built), and has no Claude Code provider (read at `105d49e20`). Before
-    pier's web UI is taken up again, it's compared afresh with what upstream has then.
+  artifacts and an MCP server, closed source (radius.earendil.com/docs). For Roam it's an
+  optional relay for remote access ("Roaming", free during the alpha), with backups,
+  storage and compute planned. pier's equivalents are the tailnet and backing up a SQLite
+  file.
+- **Staying aligned with Roam** (the rules are in `docs/principles.md`, sections 2 and 6;
+  in what follows, read before the release, Roam is still called p4):
+  - **Read it at every pi update** (`docs/updating.md`, "Pi Roam"), and check the events
+    in `docs/vision.md` there.
+  - **Keep the layer in its shape** as Will's tools are added: each a Durable
+    `defineTool`, with a `replay` setting, nothing reaching `src/host/`. Code mode is
+    decided with the first tool ("Code mode, for that decision", below).
   - **p4's backup isn't pier's** (read at `bac24f052`). p4's `backup`
     plugin (about 3,500 lines) is continuous off-site replication: each store's
     outbox (Chord's record of every commit) streams to a target the owner chooses (a
@@ -365,20 +287,17 @@ wrapper that transforms output.
       `PIER_CONFIG`, `PIER_SOCKET` and `PIER_STATE_DIR`.
     - **`pi.shell-env`** (`apps/p4/plugins/shell-env`) reads the login shell's
       variables for p4's server code (model providers' `"$NAME"` keys), and follows
-      changes to the startup files. It's a plugin of an unpublished app, so pier can't
+      changes to the startup files. It's a plugin of an app, so pier's daemon can't
       use it: `probeLoginEnvironment` (`src/layer/environment.ts`) copies its way of
       starting the shell (the variables a terminal starts one with, `-l -i -c` then
       `-l -c`, the result to a file in a private folder). pier reads once, at the
-      daemon's start, rather than following changes. When pier's layer runs on p4,
-      the plugin is what replaces the probe.
+      daemon's start, rather than following changes. It follows named variables only, so
+      whether it can replace the probe in a Roam plugin is still to see.
     - **`pi.secrets`** keeps every stored value from agents. pier's agents' token
       reaches a tool's environment; `todos/credentials.md` has the comparison.
-  - **Not taken from p4:** the things layer, ticks, workspaces, people and groups, the
-    inbox and vault, sign-in providers: the multi-user product principle 1 rules out.
-    Two of p4's practices not adopted, noted for if they're needed: a
-    "frozen layers" list of what a session may not reshape without asking, and a memory
-    budget (p4's is 55 MiB a session worker; pier's daemon, with every conversation in
-    one process, has never been measured).
+  - **Memory:** Roam's budget is 55 MiB a session worker, and one measured 60 with a
+    provider loaded, beside a server of 156. pier's daemon, with every conversation in
+    one process, was at 283 MiB in daily use.
 
 ## Code mode, for that decision
 
