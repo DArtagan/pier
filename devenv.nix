@@ -12,9 +12,9 @@
 
   languages = {
     nix.enable = true;
-    # Node 26, as package.json's engines, and as p3 runs ("node 26+ all the way", its
-    # decisions, 2026-11-18). The packages, pi's included, come from npm through
-    # package-lock.json, whatever pi version nixpkgs ships (README, "Versions").
+    # Node 26, as package.json's engines: whichever 26 devenv's nixpkgs has. The
+    # packages, pi's included, come from npm through package-lock.json, whatever pi
+    # version nixpkgs ships (README, "Versions").
     javascript = {
       enable = true;
       package = pkgs.nodejs_26;

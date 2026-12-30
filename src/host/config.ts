@@ -10,7 +10,7 @@
 // `schemas/pier-config.schema.json` (`npm run generate:schemas`), as p4 publishes
 // `pi.json`'s. Keys are camelCase, as upstream's.
 //
-//   model: claude-code/claude-opus-5-5   # provider/model, for new conversations
+//   model: claude-code/claude-opus-5-6   # provider/model, for new conversations
 //   thinking: high                       # one of pi's thinking levels
 //   skills: [/nix/store/…/share/skills/ketch]   # absolute paths
 //   tools:
@@ -92,7 +92,7 @@ export const ConfigSchema = obj({
 	model: opt(
 		str({
 			pattern: "^[^/]+/.+$",
-			description: "The model new conversations run with, as provider/model. Default claude-code/claude-opus-5-5.",
+			description: "The model new conversations run with, as provider/model. Default claude-code/claude-opus-5-6.",
 		}),
 	),
 	/** The thinking level new conversations run with. */
@@ -177,7 +177,7 @@ function yamlAsJson(text: string, path: string): unknown {
 		throw new Error(`${path} isn't YAML pier reads: ${why}${where}`);
 	};
 	// YAML's JSON schema flags a plain scalar it can't resolve; pier reads it as a string, as
-	// people write YAML (`model: claude-code/claude-opus-5-5`). Every other error is real.
+	// people write YAML (`model: claude-code/claude-opus-5-6`). Every other error is real.
 	const error = document.errors.find((found) => found.code !== "TAG_RESOLVE_FAILED");
 	if (error !== undefined) refuse(error.message.split("\n")[0] ?? error.code, error.pos);
 	visit(document, {

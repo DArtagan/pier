@@ -7,7 +7,7 @@ Like a pier: it stays put, and boats tie up and cast off.
 **Status:** a deliberately thin slice, in daily use: a daemon, a Unix socket, and a
 terminal client drawn with pi's own components. Claude runs on a Durable Harness
 through Claude Code, with your Claude subscription, and survives a crash mid-tool, Esc,
-compaction and forks (pi 1.9.0). See [`todos/`](todos/) for what's next.
+compaction and forks (pi 1.12.0). See [`todos/`](todos/) for what's next.
 
 ## Use
 
@@ -233,7 +233,7 @@ No file means the defaults.
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/DArtagan/pier/main/schemas/pier-config.schema.json
-model: claude-code/claude-opus-5-5   # provider/model, for new conversations
+model: claude-code/claude-opus-5-6   # provider/model, for new conversations
 thinking: high                       # one of pi's thinking levels
 skills:                              # skill directories, absolute (below, "Skills")
   - /nix/store/…-ketch/share/skills/ketch
@@ -470,6 +470,16 @@ Code only talks to the model; Durable runs the tools. It's a plain pi-ai provide
 registered with `ModelRuntime.registerNativeProvider()`, so it needs nothing from pi's
 extension API. Its models are `claude-code/<model>`.
 
+**Its models are what your Claude Code offers.** pi-claude-code's own list stops at the
+models it knew when it was written, so the daemon asks Claude Code which it offers each
+time it starts, as pi does, and logs them ("Claude Code's models: …"). A new model
+arrives with a Claude Code that knows it, at the daemon's next start. Each takes its
+name, price and context window from pi's own list of Anthropic's models, so a model pi
+doesn't know yet is listed with a price of $0 and a 200k window. The answer is kept in
+`~/.pi/agent/models-store.json`, for when Claude Code can't be asked. The default,
+`claude-code/claude-opus-5-6`, needs Claude Code 2.1.354 or later; with an older one
+the daemon won't start, and says to update it, or to set another `model`.
+
 Things a host must know, all found by the gate:
 
 - **Release each conversation's warm Claude Code process.** pi-claude-code keeps one
@@ -537,7 +547,7 @@ conversation can reach is the place to revisit this.
 
 ## Versions
 
-pi's packages are pinned exactly in `package.json`, all to one release (1.9.0). Pi
+pi's packages are pinned exactly in `package.json`, all to one release (1.12.0). Pi
 Durable is experimental, and breaking changes land in minor and even patch releases,
 so bump them together and deliberately, as `docs/updating.md` says.
 

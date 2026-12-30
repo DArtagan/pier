@@ -179,6 +179,14 @@ const usageOf = (result: Line | undefined): string => {
 				"Report the line count, and the last line bash printed, word for word.",
 		),
 	]);
+	const provider = run.lines.find((line) => line.t === "provider");
+	const offered = (provider?.models as string[] | undefined) ?? [];
+	check(
+		group,
+		"Claude Code asked for its models, the default among them",
+		provider?.unrefreshed === undefined && offered.includes("claude-opus-5-6"),
+		String(provider?.unrefreshed ?? offered.join(" ")),
+	);
 	const used = run.lines.filter((line) => line.t === "tool_start").map((line) => String(line.tool));
 	const bash = run.lines
 		.filter((line) => line.t === "tool_end" && line.tool === "bash")
