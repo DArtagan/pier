@@ -116,8 +116,8 @@ Found 2026-12-29 and 2026-12-30, building pier's and Roam's use of it at `53f46b
 Found 2026-12-30, at 1.12.0 (`todos/roam.md`, `todos/roam-agent-terminals.md`).
 
 - **The gaps.**
-  - `pi.json` can set and lock the coding tools' switches, and refuses the same for every
-    other set of agent tools: the kinds `toolSwitches` makes declare no `policy`. So the
+  - `pi.json` can set and lock the coding tools' switches, and refuses the same for the sets
+    of agent tools served by `serveToolSwitches`, which declares no `policy`. So the
     agents' terminal tools can't be off by configuration.
   - Nothing can set the environment a terminal, or the built-in `bash`, starts with.
 - **The workarounds.** A switch turned by hand on each host; a `bash` of our own, and later a
