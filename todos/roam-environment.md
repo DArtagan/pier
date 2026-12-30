@@ -47,7 +47,8 @@ values redacted from output. This moves it, and doesn't redesign it.
 **What bypasses it**, each to be closed or written down:
 
 - **The agents' terminals** (`pi.terminals.tools`): shells kept by pi-env, outside any
-  tool of ours. Switched off and locked in `pi.json`.
+  tool of ours. An agent can also read and type into the windows a person opened in the
+  session. Switched off and locked in `pi.json`, if Will agrees (below).
 - **MCP servers run as programs, git for the Changes pane, `"!command"` keys:** the
   server's variables. The service's clean environment is the guard (`roam.md`, step 2).
 - **Other machines:** the contract is this machine's. In a session on an SSH host the
@@ -84,15 +85,18 @@ Carry over with it, as Roam settings the plugin gives (`HarnessSettings`):
 `toolExecution: "sequential"` (a `bash` batched with an edit must run after it) and
 pier's limit on a run's turns. Roam lets one plugin own each; check that none does.
 
-## Open questions for Will
+## Decided
 
-1. **Where do the plugins live?** Proposal: this repository, in `roam/<plugin>/`, sharing
-   `src/layer/`. A repository of their own would separate them cleanly, and split the
-   shared code.
-2. **The configuration's format.** Roam's convention is a JSON file per plugin beside
-   `pi.json`, checked and reported by Roam. pier's is YAML by his choice, to write by
-   hand. Proposal: Roam's, since Nix writes it.
-3. **May the agents' terminals go?** They let an agent keep a dev server or a REPL
+Will, 2026-12-29:
+
+- **Where the plugins live:** *"This repo."* In `roam/<plugin>/`, sharing `src/layer/`.
+- **The configuration's format:** *"JSON is fine then."* Roam's convention: a JSON file per
+  plugin beside `pi.json`, which Roam checks and reports on, and Nix writes. pier's own
+  stays YAML.
+
+## Open question for Will
+
+1. **May the agents' terminals go?** They let an agent keep a dev server or a REPL
    running, which pier's agents never had. Proposal: off, until they can run under the
    contract. People's own terminals in the page stay.
 
