@@ -79,7 +79,9 @@ describe("prompt", () => {
 
 describe("conversation directories", () => {
 	it("runs each request with process.cwd() at its conversation's directory, and nothing else", async () => {
-		const dirs = [await mkdtemp(join(tmpdir(), "pier-cwd-a-")), await mkdtemp(join(tmpdir(), "pier-cwd-b-"))];
+		const dirs = [await mkdtemp(join(tmpdir(), "pier-cwd-a-")), await mkdtemp(join(tmpdir(), "pier-cwd-b-"))] as const;
+		// A worktree since removed: Claude Code can't start in it, so it gets the nearest folder that's there.
+		const gone = join(dirs[1], ".worktrees", "merged");
 		const seen: string[] = [];
 		const faux = fauxProvider();
 		const answer = async () => {
@@ -88,14 +90,14 @@ describe("conversation directories", () => {
 			seen.push(process.cwd());
 			return fauxAssistantMessage("ok");
 		};
-		faux.setResponses([answer, answer]);
+		faux.setResponses([answer, answer, answer]);
 		const models = createModels();
 		models.setProvider(inConversationDirectories(faux.provider));
 		const registry = createRegistry();
 		registry.install(ConversationDirectories);
 		const harness = await Harness.open(new MemoryStorage(), { models, registry }, context);
 		try {
-			for (const cwd of dirs) {
+			for (const cwd of [...dirs, gone]) {
 				// biome-ignore lint/performance/noAwaitInLoops: the directories are expected in this order
 				const conversation = await harness.createConversation(
 					{ ownership: { kind: "ownerless" }, agent: { model: { provider: "faux", modelId: "faux-1" }, cwd } },
@@ -107,7 +109,7 @@ describe("conversation directories", () => {
 			await harness.close(context);
 			await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
 		}
-		expect(seen).toEqual(dirs);
+		expect(seen).toEqual([...dirs, dirs[1]]);
 		expect(dirs).not.toContain(process.cwd());
 	});
 });

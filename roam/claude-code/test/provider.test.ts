@@ -233,6 +233,15 @@ describe("a session on Claude Code", () => {
 		assert.notEqual(folder, homedir());
 	});
 
+	it("is answered from the nearest folder that's there, once its own is removed", async () => {
+		await start();
+		await models();
+		const at = await session();
+		await rm(folder, { recursive: true });
+		const answer = await ask(at, "where are you?");
+		assert.equal(textOf(answer), `cwd=${dir} model=opus`);
+	});
+
 	it("is on the model pi.json names, when it names none", async () => {
 		const model = { provider: { thing: ClaudeModels.name }, model: OPUS, thinking: "high" };
 		await start({ kinds: { "pi.sessions.defaults": { value: { model } } } });

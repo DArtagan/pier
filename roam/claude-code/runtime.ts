@@ -1,9 +1,9 @@
 // What pi-claude-code's source finds in place of what a Roam plugin doesn't have, or has to
 // do otherwise (scripts/roam/bundle.ts puts these names there, and this file in each bundle).
 import { AsyncLocalStorage } from "node:async_hooks";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** The text of pi-claude-code's inert-mcp.mjs, which the bundler writes in. */
@@ -67,5 +67,16 @@ const directory = new AsyncLocalStorage<string>();
  */
 export const requestDirectory = (): string => directory.getStore() ?? homedir();
 
-/** Run `run` with `path` as pi-claude-code's working directory. */
-export const inDirectory = <T>(path: string, run: () => T): T => directory.run(path, run);
+/**
+ * Run `run` with `path` as pi-claude-code's working directory; if it's gone, as a removed
+ * worktree is, the nearest folder above it. pi-claude-code doesn't notice that Claude Code
+ * can't start in a folder that isn't there, and waits for its answer for good.
+ */
+export const inDirectory = <T>(path: string, run: () => T): T => directory.run(standing(path), run);
+
+/** `path`, or the nearest folder above it that's there. */
+function standing(path: string): string {
+	let at = path;
+	while (!statSync(at, { throwIfNoEntry: false })?.isDirectory() && dirname(at) !== at) at = dirname(at);
+	return at;
+}

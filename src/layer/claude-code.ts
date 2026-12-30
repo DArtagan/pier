@@ -3,6 +3,7 @@
 // provider, so it needs no shim on Durable. It ships TypeScript, which Node won't strip
 // under node_modules, so it's loaded with jiti, as pi loads it.
 import { AsyncLocalStorage } from "node:async_hooks";
+import { statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { Context as ChordContext } from "@earendil-works/chord/context";
@@ -82,12 +83,23 @@ function scopeCwd(): void {
 	process.cwd = () => scope.getStore() ?? real();
 }
 
+/**
+ * `path`, or the nearest folder above it that's there, for a conversation whose own is gone,
+ * as a removed worktree is. Workaround: pi-claude-code doesn't notice that Claude Code can't
+ * start in a folder that isn't there, and waits for its answer for good.
+ */
+function standing(path: string): string {
+	let at = path;
+	while (!statSync(at, { throwIfNoEntry: false })?.isDirectory() && dirname(at) !== at) at = dirname(at);
+	return at;
+}
+
 /** `provider`, with each request run in its conversation's directory. Exported for the tests. */
 export function inConversationDirectories(provider: Provider): Provider {
 	scopeCwd();
 	const within = <T>(options: SimpleStreamOptions | undefined, run: () => T): T => {
 		const directory = options?.sessionId === undefined ? undefined : directories.get(options.sessionId);
-		return directory === undefined ? run() : scope.run(directory, run);
+		return directory === undefined ? run() : scope.run(standing(directory), run);
 	};
 	return new Proxy(provider, {
 		get(target, key) {

@@ -97,17 +97,22 @@ is made, and kept"; `captures/cwd/`).
 
 Found 2026-12-29 and 2026-12-30, building pier's and Roam's use of it at `53f46bb`.
 
-- **The gaps.** Two, both in how it follows a process's end:
+- **The gaps.** Three, all in how it follows a process's end:
+  - A request whose Claude Code can't start never ends, as in a directory that's gone (a
+    removed worktree): the spawn's error is kept, and nothing reads it while the request
+    waits for output. Every time, not by chance.
   - Its model discovery listens for Claude Code's exit only once the output has ended. An
     exit that came first is never heard, and the discovery waits for good (4 of 160, run 16
     at a time).
   - Its cleanup for a session starts closing Claude Code and doesn't wait
     (`registerSessionResourceCleanup`, `void closeClaudeProcesses(…)`). A host that ends just
     after leaves a folder in `/tmp` with the system prompt in it, one for each time.
-- **The workarounds.** A deadline around the discovery (`refreshClaudeCodeModels`;
+- **The workarounds.** A request gets the nearest directory that's there (`standing`, in
+  `src/layer/claude-code.ts` and `roam/claude-code/runtime.ts`). A deadline around the
+  discovery (`refreshClaudeCodeModels`;
   `roam/claude-code/server.ts`), and in the Roam plugin a temporary folder of its own, which
-  it removes (`runtime.ts`). pier's daemon has only the first.
-- **The change.** Listen for the exit from the start; and a `closeClaudeProcesses()` that the
+  it removes (`runtime.ts`). pier's daemon has only the first two.
+- **The change.** Fail the request on the spawn's error; listen for the exit from the start; and a `closeClaudeProcesses()` that the
   package exports, for a host to wait on.
 - **Where.** `earendil-works/pi-claude-code`.
 
