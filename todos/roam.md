@@ -21,6 +21,15 @@ as an alpha (`@earendil-works/pi-roam` on npm). What it is: `docs/upstream.md`, 
   gets him working in Roam comes first, and what isn't needed for that waits. Claude's
   first order had the environment plugin at the head.
 
+- **The Claude provider** (Will, 2026-12-30): *"A small plugin around pi-claude-code: sounds
+  good. Ideally one that carries through all the functionality we have today."*
+- **GitHub, until step 4** (Will, 2026-12-30): *"Sure, let's use the existing token file."* A
+  git credential helper reads it, below.
+- **Both hosts, kept in sync** (Will, 2026-12-30): *"Whichever route constrains the amount
+  of custom work we need to do. If it turns out to be more simple to keep all hosts in
+  sync, that's fine with me."* It is: dotfiles' `pier.nix` is one module both hosts
+  import, and Roam's sits beside it.
+
 Will, 2026-12-29:
 
 - **The direction**, as Claude proposed it, with `/fork` and `/tree` left out: *"Yes
@@ -66,7 +75,7 @@ until the plugin is there:
   allowed by hand, which pier did itself.
 - **The service's own environment** is the only filter: the login shell's base variables and
   `GIT_CONFIG_GLOBAL`, with no `SSH_AUTH_SOCK`, no display and no session bus.
-- **GitHub:** a question for Will, below. **The agents' SSH key** (vulcanus, mini-nas):
+- **GitHub:** the token's file, through git (below). **The agents' SSH key** (vulcanus, mini-nas):
   that work stays in pier.
 - **No redaction:** a secret a command prints goes into the transcript.
 
@@ -98,20 +107,24 @@ What was checked (evidence, "Running it"): the npm package runs on NixOS on Nix'
   Code lists, a login status, and the working directory (Claude is told the server's,
   the gap `ConversationDirectories` works around in pier).
 
-### Open questions for Will
+- **GitHub:** the agents' git config gets a credential helper that reads the agents' token
+  from its file, so `git push` works in every project and the value is in no variable.
+  `gh` needs it in a variable, so it goes through a small wrapper that sets it for `gh`
+  alone. pier grants that token everywhere already, so what's lost until step 4 is the
+  redaction, and the record of which calls had it.
 
-1. **Whose Claude provider?** Claude's proposal: a plugin of our own around
-   pi-claude-code, pinned as pier pins it. The alternative is Daniel Griesser's
-   `ultimate.claude-code`: the most complete (it shows the plan's usage and fixes
-   replay faults), but a changed copy of pi-claude-code by a third party, which would
-   run Will's login. Read, not run.
-2. **GitHub, before the plugin.** Proposal: the agents' git config gets a credential helper
-   that reads the agents' token from its file, so `git push` works in every project and
-   the value is in no variable. pier grants that token everywhere already, so what's lost
-   is the redaction, and the record of which calls had it. `gh` needs the token in a
-   variable, so it would go through a small wrapper that sets it for `gh` alone. The
-   alternative is to push from pier or by hand until step 4.
-3. **One host or both** to start with? The proposal is thenixbeast alone.
+### What the provider plugin carries over
+
+Everything pier does around pi-claude-code today, from its source unmodified, at pier's
+pin:
+
+- the models Claude Code lists, asked at start with a deadline, the last list kept for
+  when it can't answer; Opus 5.6 with thinking `high` for new sessions;
+- the session's own directory told to Claude, not the server's;
+- the login's status, and a clear word when it's logged out;
+- the plan's limits on each answer, and the guard against usage credits;
+- the one-hour prompt cache, with Roam's own cache warming kept off;
+- warm Claude Code processes, released when the session idles or the plugin reloads.
 
 ## Step 5: retiring the daemon
 
