@@ -39,6 +39,10 @@ Asked for by Will on 2026-12-29, for later: the shells an agent keeps open are s
 until they run with the same variables and credential rules as `bash`. Needs the plugin
 above first.
 
+**[roam-later.md](roam-later.md) — Roam: noted for later**
+What was left out or noticed while building, none of it holding up the move: a list to pick
+from once Will works in Roam, not a plan.
+
 **[tailnet-https.md](tailnet-https.md) — HTTPS on the tailnet, for Roam's page**
 What the phone needs: by a tailnet name, Roam answers only over HTTPS. Replaces the spec
 for a web UI of pier's own.

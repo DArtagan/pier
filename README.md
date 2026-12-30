@@ -417,6 +417,10 @@ and out of the transcript; only isolation would stop a deliberate use.
   request against its schemas), `client.ts` and `tui.ts` are the client (`commands.ts`
   its slash commands and their menus), and `cli.ts` is `pier` (`config.ts` the daemon's
   configuration, `defaults.ts` the model it runs).
+- `roam/` holds pier's plugins for Pi Roam, which pier is moving onto (`todos/roam.md`), one
+  folder each, with its tests:
+  - `claude-code/`, Claude through pi-claude-code, with what pier's daemon does around it
+    (its README).
 - `scripts/` holds the tools pier's upkeep runs:
   - `gate/`, the gate: real Claude Code turns against a Durable Harness, each step in
     its own process so it can be killed;
@@ -426,6 +430,8 @@ and out of the transcript; only isolation would stop a deliberate use.
   - `environment/`, tool commands run as the environment contract does (above),
     outside any terminal: what works, what's kept out (`contract-check.mjs`), and what
     a tool can still reach as you (`authority-check.mjs`);
+  - `roam/`, for the Roam plugins: `bundle.ts` makes pi-claude-code fit for one, and
+    `gate.ts` runs the plugin against the real Claude Code in a real Roam server;
   - `generate-schemas.ts`, which writes `schemas/` (`npm run generate:schemas`).
 - `schemas/` holds the configuration file's JSON Schema, generated, and shipped in the
   package (above, "Configuration").
@@ -454,9 +460,12 @@ and out of the transcript; only isolation would stop a deliberate use.
 direnv allow          # once; or `devenv shell`. Installs node_modules and the git hooks.
 npm test              # offline unit tests (also a pre-commit hook)
 npm run check         # typecheck (also a pre-commit hook)
-npm run build         # compile src/ to dist/, which the package's `pier` runs
-devenv test           # both
+npm run build         # compile src/ to dist/, which the package's `pier` runs, and bundle:roam
+npm run bundle:roam   # pi-claude-code's bundles for the Roam plugin
+npm run test:roam     # the Roam plugins' offline tests, in a real Roam server
+devenv test           # all of these
 npm run gate          # the gate: about twenty Opus turns on your Claude Code login
+npm run gate:roam     # the Roam plugin's: about ten; needs Node 26.15.1
 ```
 
 The gate prints a PASS/FAIL line per check and leaves its state directory in `/tmp`: the

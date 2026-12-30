@@ -173,6 +173,11 @@ existed.
   97% for the last two at `d5b5e04`, on either Node. Under the full suite's load the
   fake `claude` sometimes lost its `auth status` answer, exiting straight after the
   write, and pi-claude-code then asked it nothing; it now exits once the write is done.
+- **2026-12-30, the Roam plugin for Claude Code: 18/18** (`npm run gate:roam`, Roam 1.12.0 on
+  Node 26.15.1, pi-claude-code at `53f46bb`, Claude Code 2.1.358, Opus 5.6). The cache 98%
+  on a second turn, and 99% after 6 minutes idle and after a compaction. The gate missed
+  that a stopping worker left a folder in `/tmp` holding the system prompt: found by
+  looking there, and now one of the offline tests.
 
 **The prompt cache**, measured on 2026-11-13 with a 6-minute idle between two turns:
 

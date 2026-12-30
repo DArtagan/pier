@@ -12,6 +12,7 @@
 			"!**/.direnv",
 			"!**/.worktrees",
 			"!captures",
+			"!roam/*/pi-claude-code.*.js",
 			"!schemas"
 		]
 	},
@@ -56,6 +57,16 @@
 		{
 			"includes": ["test/config.test.ts", "test/protocol.test.ts"],
 			"linter": { "rules": { "suspicious": { "useExpect": "off" } } }
+		},
+		{
+			"includes": ["roam/*/test/**"],
+			"linter": {
+				"rules": {
+					"performance": { "noAwaitInLoops": "off" },
+					"style": { "noNonNullAssertion": "off" },
+					"suspicious": { "useExpect": "off" }
+				}
+			}
 		}
 	]
 }

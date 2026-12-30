@@ -1,0 +1,11 @@
+{
+	"name": "pier-roam-claude-code",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Claude's models in Pi Roam through Claude Code, with Earendil's pi-claude-code",
+	"license": "MIT",
+	"type": "module",
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "1.12.0"
+	}
+}

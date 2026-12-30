@@ -2,6 +2,9 @@ node_modules/
 # npm run build
 dist/
 
+# npm run bundle:roam
+roam/*/pi-claude-code.*.js
+
 # Devenv
 .devenv*
 devenv.local.nix

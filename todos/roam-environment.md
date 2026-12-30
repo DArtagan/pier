@@ -49,7 +49,8 @@ values redacted from output. This moves it, and doesn't redesign it.
 
 - **The agents' terminals** (`pi.terminals.tools`): shells kept by pi-env, outside any
   tool of ours. An agent can also read and type into the windows a person opened in the
-  session. Switched off and locked in `pi.json` (decided below);
+  session. Switched off (decided below): by hand at first, since `pi.json` can't
+  (`roam.md`, step 1), then blocked by a `beforeTool` hook of this plugin's;
   `todos/roam-agent-terminals.md` is how they come back.
 - **MCP servers run as programs, git for the Changes pane, `"!command"` keys:** the
   server's variables. The service's clean environment is the guard (`roam.md`, step 1).
@@ -78,8 +79,8 @@ sections). A Roam plugin may bundle the first and must take the second's pieces 
    say when a project's environment isn't ready.
 3. direnv, with worktrees' `.envrc`.
 4. Credentials: tokens, the SSH agent, redaction. Test that the value is in no store file.
-5. The policy (`pi.json`) that switches off Roam's `bash`, as the service's already does
-   the agents' terminals, and a test that fails if either is back.
+5. The policy (`pi.json`) that switches off Roam's `bash`, the hook that blocks the agents'
+   terminal tools, and a test that fails if either is back.
 6. `scripts/environment/`'s checks, run against Roam: the keep-out list and what a tool
    can still reach.
 

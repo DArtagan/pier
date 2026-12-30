@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pier.claude-code",
+	"version": "0.1.0",
+	"title": "Claude Code",
+	"description": "Claude's models through the claude command on this machine, on its own login, with Earendil's pi-claude-code.",
+	"requires": ["pi.environments", "pi.harness", "pi.providers"]
+}
