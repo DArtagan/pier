@@ -1,6 +1,7 @@
 // Bundles pi-claude-code for the Roam plugin in roam/claude-code/, from the pinned package's
 // source, unmodified: `npm run bundle:roam`. Roam builds a plugin's TypeScript itself, and
-// refuses what pi-claude-code's source does in four places, so the bundle answers each:
+// refuses some of what pi-claude-code's source does, and the rest here can't stay as it is in
+// a server of many sessions, so the bundle answers each:
 //
 //   - pi-ai: a plugin takes the one Roam runs, from Roam's API. `@earendil-works/pi-ai`
 //     becomes `@earendil-works/pi-roam/v1/<facet>`, which exports pi-ai's root whole.
@@ -10,6 +11,8 @@
 //     the script goes into the bundle as text, and `runtime.ts` writes it to a file.
 //   - `process.cwd()`, which Claude Code tells the model: `runtime.ts` answers it with the
 //     directory of the conversation a request is for.
+//   - `tmpdir`, where it leaves folders behind when a worker stops: `runtime.ts` answers it
+//     with a folder it removes.
 //
 // One bundle per facet, since each imports its own part of Roam's API. They're generated,
 // not committed; their types are (roam/claude-code/pi-claude-code.*.d.ts).
@@ -30,6 +33,7 @@ const source = join(
 // biome-ignore-start lint/style/useUnicodeRegex: as above
 const PI_AI = /^@earendil-works\/pi-ai$/;
 const PI_AI_MODELS = /^@earendil-works\/pi-ai\/providers\/all$/;
+const OS = /^node:os$/;
 const ANY = /.*/;
 // biome-ignore-end lint/style/useUnicodeRegex: as above
 
@@ -45,6 +49,13 @@ function piAi(facet: (typeof FACETS)[number]): Plugin {
 			builder.onResolve({ filter: PI_AI_MODELS }, () => ({
 				path: "models",
 				namespace: "builtin-models",
+			}));
+			builder.onResolve({ filter: OS }, ({ importer }) =>
+				importer.startsWith(source) ? { path: "os", namespace: "own-folder" } : undefined,
+			);
+			builder.onLoad({ filter: ANY, namespace: "own-folder" }, () => ({
+				contents: `export { ownFolder as tmpdir } from ${JSON.stringify(join(plugin, "runtime.ts"))};`,
+				resolveDir: plugin,
 			}));
 			builder.onLoad({ filter: ANY, namespace: "builtin-models" }, () => ({
 				contents: `const models = ${JSON.stringify(getBuiltinModels("anthropic"))};\nexport const getBuiltinModels = () => models;`,

@@ -137,8 +137,8 @@ const ask = (at: SessionId, text: string) =>
 		return answersOf(after).at(-1)!;
 	});
 
-/** The folders the plugin made for Claude Code's files. */
-const files = async () => (await readdir(join(dir, "tmp"))).filter((name) => name.startsWith("pier-claude-code-"));
+/** The folders made for Claude Code's files, the system prompt among them. */
+const files = async () => (await readdir(join(dir, "tmp"))).filter((name) => /^pi(?:er)?-claude-code-/u.test(name));
 
 /** The stand-in's processes that still run. */
 async function running(): Promise<number[]> {
@@ -171,9 +171,11 @@ beforeEach(async () => {
 afterEach(async () => {
 	await server.close(context);
 	await untilNoneRuns();
+	const left = await files();
 	if (temporary === undefined) delete process.env.TMPDIR;
 	else process.env.TMPDIR = temporary;
 	await rm(dir, { recursive: true, force: true });
+	assert.deepEqual(left, [], "files left once Roam stopped");
 });
 
 describe("Claude Code's models", () => {
@@ -255,6 +257,17 @@ describe("a session on Claude Code", () => {
 		const answer = await ask(await session(), "PAID");
 		assert.equal(answer.stopReason, "error");
 		assert.match(answer.errorMessage ?? "", /Claude Code billing/u);
+	});
+
+	it("removes what a killed worker left, when it next starts Claude Code", async () => {
+		// No process has this id: Linux's go up to 2^22.
+		const dead = join(dir, "tmp", "pier-claude-code-99999999-abcdef");
+		await mkdir(dead);
+		await start();
+		await models();
+		await ask(await session(), "hello");
+		assert.equal(existsSync(dead), false);
+		assert.equal((await files()).length, 1, "its own is kept while it runs");
 	});
 
 	it("leaves no Claude Code running once stopped", async () => {

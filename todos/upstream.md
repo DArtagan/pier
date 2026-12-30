@@ -93,6 +93,39 @@ is made, and kept"; `captures/cwd/`).
   message (directory, date) where the change happened, keeping the recorded prefix.
 - **Where.** `earendil-works/pi-claude-code`, with the working-directory gap above.
 
+### pi-claude-code: ends that nobody waits for
+
+Found 2026-12-29 and 2026-12-30, building pier's and Roam's use of it at `53f46bb`.
+
+- **The gaps.** Two, both in how it follows a process's end:
+  - Its model discovery listens for Claude Code's exit only once the output has ended. An
+    exit that came first is never heard, and the discovery waits for good (4 of 160, run 16
+    at a time).
+  - Its cleanup for a session starts closing Claude Code and doesn't wait
+    (`registerSessionResourceCleanup`, `void closeClaudeProcesses(…)`). A host that ends just
+    after leaves a folder in `/tmp` with the system prompt in it, one for each time.
+- **The workarounds.** A deadline around the discovery (`refreshClaudeCodeModels`;
+  `roam/claude-code/server.ts`), and in the Roam plugin a temporary folder of its own, which
+  it removes (`runtime.ts`). pier's daemon has only the first.
+- **The change.** Listen for the exit from the start; and a `closeClaudeProcesses()` that the
+  package exports, for a host to wait on.
+- **Where.** `earendil-works/pi-claude-code`.
+
+### Pi Roam: what its configuration and API don't reach
+
+Found 2026-12-30, at 1.12.0 (`todos/roam.md`, `todos/roam-agent-terminals.md`).
+
+- **The gaps.**
+  - `pi.json` can set and lock the coding tools' switches, and refuses the same for every
+    other set of agent tools: the kinds `toolSwitches` makes declare no `policy`. So the
+    agents' terminal tools can't be off by configuration.
+  - Nothing can set the environment a terminal, or the built-in `bash`, starts with.
+- **The workarounds.** A switch turned by hand on each host; a `bash` of our own, and later a
+  machine kind of our own.
+- **The change.** `serveToolSwitches` taking values and a lock, as the coding tools do; and a
+  registry through which a plugin gives a folder's variables.
+- **Where.** `apps/roam`, `plugins/harness` and `plugins/environments`.
+
 ### Durable: say what a store needs before opening it
 
 Found 2026-12-10, in the update to 1.9.0 (`docs/history.md`).

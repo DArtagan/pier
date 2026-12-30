@@ -109,8 +109,7 @@ What was checked (evidence, "Running it"): the npm package runs on NixOS on Nix'
   `npm run gate:roam`. pier's package carries it (`npm run build`), so dotfiles names
   `<pier>/lib/node_modules/pier/roam/claude-code` as a plugin source. It takes `claude` from
   `PI_CLAUDE_CODE_COMMAND`, as pier's service sets it. `pi.json` makes Opus 5.6 the default
-  (the README has the lines). **Left out for now:** a face of its own in Settings, so the
-  plan and why Claude Code can't be asked are in the provider's state, and not on the page.
+  (the README has the lines). What was left out is in `roam-later.md`.
 - **GitHub:** the agents' git config gets a credential helper that reads the agents' token
   from its file, so `git push` works in every project and the value is in no variable.
   `gh` needs it in a variable, so it goes through a small wrapper that sets it for `gh`

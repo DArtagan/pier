@@ -1,7 +1,7 @@
-// What pi-claude-code's source finds in place of two things Roam's plugins don't have
-// (scripts/roam/bundle.ts puts these names there, and this file in each bundle).
+// What pi-claude-code's source finds in place of what a Roam plugin doesn't have, or has to
+// do otherwise (scripts/roam/bundle.ts puts these names there, and this file in each bundle).
 import { AsyncLocalStorage } from "node:async_hooks";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -9,24 +9,50 @@ import { pathToFileURL } from "node:url";
 /** The text of pi-claude-code's inert-mcp.mjs, which the bundler writes in. */
 declare const INERT_MCP: string;
 
+const FOLDER = "pier-claude-code-";
 let folder: string | undefined;
 
 /**
+ * `tmpdir` to pi-claude-code: a private folder of this process's, made when first needed.
+ * pi-claude-code keeps a folder there for each Claude Code it starts, with the system prompt
+ * in it, and removes it when that one ends. But it doesn't wait for that when Durable ends a
+ * session, so a worker that stops leaves it. In a folder of our own, `removeFiles` gets it.
+ *
+ * A killed process removes nothing, so the next one does: a folder's name says whose it is.
+ */
+export function ownFolder(): string {
+	if (folder !== undefined) return folder;
+	for (const name of readdirSync(tmpdir())) {
+		const pid = name.startsWith(FOLDER) ? /^\d+/u.exec(name.slice(FOLDER.length))?.[0] : undefined;
+		if (pid !== undefined && !runs(Number(pid))) rmSync(join(tmpdir(), name), { recursive: true, force: true });
+	}
+	folder = mkdtempSync(join(tmpdir(), `${FOLDER}${process.pid}-`));
+	return folder;
+}
+
+/** Whether process `pid` is there, whoever's it is. */
+function runs(pid: number): boolean {
+	try {
+		return process.kill(pid, 0);
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM";
+	}
+}
+
+/**
  * `import.meta.url` to pi-claude-code is `piClaudeCode.url`: a file beside which its
- * `inert-mcp.mjs` lies, the script Claude Code runs to be told of the tools. Written to a
- * private folder when a request first needs it.
+ * `inert-mcp.mjs` lies, the script Claude Code runs to be told of the tools. Written when a
+ * request first needs it.
  */
 export const piClaudeCode = {
 	get url(): string {
-		if (folder === undefined) {
-			folder = mkdtempSync(join(tmpdir(), "pier-claude-code-"));
-			writeFileSync(join(folder, "inert-mcp.mjs"), INERT_MCP);
-		}
-		return pathToFileURL(join(folder, "claude-cli.ts")).href;
+		const script = join(ownFolder(), "inert-mcp.mjs");
+		if (!existsSync(script)) writeFileSync(script, INERT_MCP);
+		return pathToFileURL(join(ownFolder(), "claude-cli.ts")).href;
 	},
 };
 
-/** Remove what `piClaudeCode.url` wrote: the plugin's last act, once no Claude Code runs. */
+/** Remove this process's folder: the plugin's last act, once its Claude Codes are told to end. */
 export function removeFiles(): void {
 	if (folder !== undefined) rmSync(folder, { recursive: true, force: true });
 	folder = undefined;
