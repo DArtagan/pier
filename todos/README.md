@@ -44,7 +44,8 @@ everything else from tools, then choose each part's source. Decided that day: pa
 passing their whole environment (reversing 2026-10-29), an allowlist, four groups, base
 variables from the login shell, a project's `.env` passing as it is, a daemon-owned
 YAML config with a schema, the model told of secrets, `/cd` and the date by a note.
-Ready to build: its "Plan" has the steps, in order. The research and measurements are
+Steps 1, 2 and 5 (the config, the contract, the agents' credentials) are released in
+0.10.0 and live on both hosts; steps 3 and 4 remain. The research and measurements are
 in `environment.evidence.md`.
 
 **[credentials.md](credentials.md) — credentials: principles first, then a design**
