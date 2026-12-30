@@ -116,6 +116,8 @@ shows exactly what changed, and fails loudly when its text doesn't match.
 - A plugin imports Roam's `/v1` API alone. Its build refuses Chord, Durable's own tools,
   `import()`, `import.meta` and `process`-relative files, so an npm package that uses them
   is bundled first (`scripts/roam/bundle.ts` says how, for pi-claude-code).
+- What the plugin shares with pier's daemon is in `src/layer/`, and reaches it through that
+  bundle, since a plugin's folder has to hold all it imports: change it there, not in `roam/`.
 - A session, or a project under default settings that name a model, is refused until the
   model's provider has listed it: tests wait for the list first.
 - `apply` reloads a plugin whose built code changed: a comment alone changes nothing.

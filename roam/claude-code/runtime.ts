@@ -1,10 +1,10 @@
 // What pi-claude-code's source finds in place of what a Roam plugin doesn't have, or has to
 // do otherwise (scripts/roam/bundle.ts puts these names there, and this file in each bundle).
-import { AsyncLocalStorage } from "node:async_hooks";
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { requestDirectory as directoryOfRequest } from "../../src/layer/claude-code-directories.ts";
 
 /** The text of pi-claude-code's inert-mcp.mjs, which the bundler writes in. */
 declare const INERT_MCP: string;
@@ -58,27 +58,9 @@ export function removeFiles(): void {
 	folder = undefined;
 }
 
-const directory = new AsyncLocalStorage<string>();
-
 /**
  * `process.cwd` to pi-claude-code, which starts Claude Code there, and Claude Code tells the
- * model: the directory of the conversation the request is for (`inDirectory`). Outside a
- * request, such as when it's asked for its models, the home directory: never the server's.
- *
- * If the conversation's is gone, as a removed worktree is, this throws, as Node's own does, and
- * pi-claude-code, which asks at each request, ends it with the error: nothing reaches Claude.
- * No other folder stands in for it: what a session may use follows from its folder. Unchecked,
- * the request would wait for good, since pi-claude-code doesn't notice that Claude Code can't
- * start there.
+ * model: the directory of the conversation the request is for. Outside a request, such as when
+ * it's asked for its models, the home directory: never the server's.
  */
-export function requestDirectory(): string {
-	const path = directory.getStore();
-	if (path === undefined) return homedir();
-	if (statSync(path, { throwIfNoEntry: false })?.isDirectory()) return path;
-	throw new Error(
-		`this session's folder is gone: ${path}. Nothing was sent to Claude, and no other folder is used instead. Once it's back, send a message to go on.`,
-	);
-}
-
-/** Run `run` with `path` as pi-claude-code's working directory. */
-export const inDirectory = <T>(path: string, run: () => T): T => directory.run(path, run);
+export const requestDirectory = (): string => directoryOfRequest(homedir);

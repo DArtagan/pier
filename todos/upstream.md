@@ -61,10 +61,11 @@ upstream, pier drops the workaround and the entry here goes.
   tells the model that's its working directory. In a daemon serving conversations in
   many directories, that's the daemon's, and Claude noticed it didn't match the
   conversation's (`docs/history.md`). Nothing in a pi-ai request carries a directory.
-- **pier's workaround.** `src/layer/claude-code.ts`: `ConversationDirectories`
-  records each conversation's directory by its provider session id, and the provider
-  runs each request with `process.cwd()` patched, inside an `AsyncLocalStorage`
-  scope, to answer it. About 60 lines; it patches a process global.
+- **pier's workaround.** `src/layer/claude-code-directories.ts`, for the daemon and the Roam
+  plugin: an extension records each conversation's directory by its provider session id, and the provider
+  runs each request inside an `AsyncLocalStorage` scope, where `process.cwd()` answers it:
+  patched in the daemon, a process global, and replaced as the plugin is bundled. About 60
+  lines.
 - **The change.** A provider option, or a request option, for the directory Claude
   Code runs in: a `cwd` in pi-claude-code's options, or a resolver from the session
   id.
@@ -108,7 +109,7 @@ Found 2026-12-29 and 2026-12-30, building pier's and Roam's use of it at `53f46b
     (`registerSessionResourceCleanup`, `void closeClaudeProcesses(…)`). A host that ends just
     after leaves a folder in `/tmp` with the system prompt in it, one for each time.
 - **The workarounds.** A request whose directory is gone ends with an error, as the directory
-  is asked for (`src/layer/claude-code.ts`, `roam/claude-code/runtime.ts`); a start that fails
+  is asked for (`src/layer/claude-code-directories.ts`); a start that fails
   otherwise still waits. A deadline around the
   discovery (`refreshClaudeCodeModels`;
   `roam/claude-code/server.ts`), and in the Roam plugin a temporary folder of its own, which

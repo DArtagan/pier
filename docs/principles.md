@@ -87,7 +87,7 @@ when they were made, are in `docs/history.md`.
   it, and then:
   - keep the workaround in one place;
   - say in its comment that it's a workaround, and what upstream change would replace
-    it (as `src/layer/claude-code.ts` does for Claude Code's directory);
+    it (as `src/layer/claude-code-directories.ts` does for Claude Code's directory);
   - offer to raise the gap upstream. Raising it is outward-facing, so ask Will first.
 - **No patched or forked dependencies** where a contained workaround will do. A
   patched npm package complicates packaging, and a fork is one more thing to keep up.

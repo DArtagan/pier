@@ -13,9 +13,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	CLAUDE_CODE_PROVIDER,
 	ConversationDirectories,
-	inConversationDirectories,
 	loadClaudeCodeProvider,
+	scopeCwd,
 } from "../src/layer/claude-code.ts";
+import { inConversationDirectories } from "../src/layer/claude-code-directories.ts";
 import { createPrompt } from "../src/layer/prompt.ts";
 import { writeFakeClaude } from "./fake-claude.ts";
 
@@ -91,6 +92,7 @@ describe("conversation directories", () => {
 		};
 		faux.setResponses([answer, answer]);
 		const models = createModels();
+		scopeCwd();
 		models.setProvider(inConversationDirectories(faux.provider));
 		const registry = createRegistry();
 		registry.install(ConversationDirectories);
@@ -133,7 +135,7 @@ describe("conversation directories", () => {
 			const { items } = await conversation.entries({ order: "descending" }, 1, undefined, context);
 			expect(items[0]?.model?.[0]).toMatchObject({
 				stopReason: "error",
-				errorMessage: expect.stringContaining(`this conversation's directory is gone: ${cwd}.`),
+				errorMessage: expect.stringContaining(`the working directory is gone: ${cwd}.`),
 			});
 		} finally {
 			await harness.close(context);

@@ -242,7 +242,7 @@ describe("a session on Claude Code", () => {
 		await rm(folder, { recursive: true });
 		const refused = await ask(at, "where are you?");
 		assert.equal(refused.stopReason, "error");
-		assert.ok(refused.errorMessage?.includes(`this session's folder is gone: ${folder}.`), refused.errorMessage);
+		assert.ok(refused.errorMessage?.includes(`the working directory is gone: ${folder}.`), refused.errorMessage);
 		assert.equal(textOf(refused), "");
 		await mkdir(folder);
 		assert.equal(textOf(await ask(at, "and now?")), `cwd=${folder} model=opus`);
@@ -309,7 +309,7 @@ describe("a session on Claude Code", () => {
 		const edited = join(dir, "claude-code", "worker.ts");
 		// A change of code: a comment alone builds the same script, and nothing is reloaded.
 		const source = await readFile(edited, "utf8");
-		const changed = source.replace('name: "pier.claude-code"', 'name: "pier.claude-code-edited"');
+		const changed = source.replace('("pier.claude-code",', '("pier.claude-code-edited",');
 		assert.notEqual(changed, source);
 		await writeFile(edited, changed);
 		await until(server.plugins, ({ dirty }) => dirty.length > 0, within("the edit", context));

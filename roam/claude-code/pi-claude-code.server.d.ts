@@ -32,5 +32,3 @@ export function createClaudeCodeProvider(): Provider;
 export function closeClaudeProcesses(sessionId?: string): Promise<void>;
 /** Remove the files its requests wrote (runtime.ts). */
 export function removeFiles(): void;
-/** Run `run` with `path` as the directory Claude Code is started in. */
-export function inDirectory<T>(path: string, run: () => T): T;

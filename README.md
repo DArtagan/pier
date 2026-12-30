@@ -442,6 +442,8 @@ and out of the transcript; only isolation would stop a deliberate use.
 
 - `src/layer/` is what carries over to Earendil's Pi Roam (`docs/vision.md`), and never imports the
   host:
+  - `claude-code-directories.ts` has Claude Code run in each conversation's directory, for the
+    daemon and the Roam plugin;
   - `claude-code.ts` loads Earendil's
     [pi-claude-code](https://github.com/earendil-works/pi-claude-code), the provider that
     sends requests through Claude Code (below);
@@ -546,7 +548,8 @@ Things a host must know, all found by the gate:
   its working directory: pi-claude-code starts it in `process.cwd()`, and nothing in a
   request names a directory. pier's `ConversationDirectories` extension records each
   conversation's directory before its requests, and the provider pier loads runs each
-  request in a scope where `process.cwd()` answers it (`src/layer/claude-code.ts`).
+  request in a scope where `process.cwd()` answers it
+  (`src/layer/claude-code-directories.ts`, which the Roam plugin's bundle takes in too).
   A provider option upstream would replace that. When that directory is gone, as a removed
   worktree's is, the request ends with an error that says so, and nothing is sent; no other
   directory is used in its place, and no new conversation starts there. Once it's back, the
