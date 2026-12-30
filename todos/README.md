@@ -16,16 +16,25 @@ so it's removed rather than left to rot. Git keeps every deleted spec:
 
 ## Open
 
-**[wire-format.md](wire-format.md) — wire format and transport: remote access still open**
-The option space for the protocol and for reaching the daemon (Unix socket, SSH,
-loopback, tailnet, a tunnel), with Earendil's p2 as prior art. The local part was
-settled for the thin slice on 2026-11-13. Its remote-access options feed the sign-in
-deep dive in `web.md`, and then it goes.
+**[roam.md](roam.md) — moving to Pi Roam: the order, and what it takes**
+Decided by Will on 2026-12-29, after Roam's first release: pier becomes his Roam plugins,
+his Nix module and a terminal client. **Start here.** It orders the next three specs, and
+holds the service and the daemon's retirement. What was tried is in `roam.evidence.md`.
 
-**[web.md](web.md) — a web UI on Elanor, for this machine, the tailnet and the phone**
-Decided by Will on 2026-11-16, as an exception in `docs/principles.md`; deprecated
-once p4's web UI covers the same ground (p3's, when it was decided). Findings on Elanor, p3 and p2, then a plan
-that starts with a deep dive into sign-in.
+**[roam-environment.md](roam-environment.md) — the environment contract and credentials, as a Roam plugin**
+Step 1. Roam gives an agent's commands the server's whole environment and reads no
+project's direnv. The core of the design is tried; three questions for Will.
+
+**[roam-terminal.md](roam-terminal.md) — the terminal client, on Roam**
+Step 3. pier's client drove a Roam session through a bridge. Without `/fork` and `/tree`,
+which wait for upstream (Will, 2026-12-29).
+
+**[roam-conversations.md](roam-conversations.md) — pier's conversations, into Roam**
+Step 4, asked for by Will on 2026-12-29. Tried on a copy: 88 of 88 imported.
+
+**[tailnet-https.md](tailnet-https.md) — HTTPS on the tailnet, for Roam's page**
+What the phone needs: by a tailnet name, Roam answers only over HTTPS. Replaces the spec
+for a web UI of pier's own.
 
 **[upstream.md](upstream.md) — changes to raise upstream, on hold**
 The gaps pier works around (an idle release in Durable, pi's theme exports, a working
@@ -35,8 +44,8 @@ its workaround. On hold by Will's decision on 2026-11-24, until pier has settled
 **[remote.md](remote.md) — reaching another host's conversations over SSH**
 Decided by Will from 2026-11-17: remote attach, both directions, SSH run by each client
 (`pier proxy`), starting conversations on another pier, `pier connect` remembering piers
-that name themselves. Waits on `environment.md`: built first, then this is refreshed
-from it before any of it is built (Will, 2026-11-24).
+that name themselves. On hold since 2026-12-29: its decisions stand, and the Roam client
+builds them its own way (`roam-terminal.md`).
 
 **[environment.md](environment.md) — the environment contract: what a conversation's tools run with**
 Asked for by Will on 2026-11-24: define an environment's parts as a contract, keep
