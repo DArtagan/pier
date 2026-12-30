@@ -54,10 +54,9 @@ message.
 1. **All of them, or those not done?** Proposal: all, with pier's done ones archived.
 2. **One project per directory** in Roam, so sessions sit under their repository?
    Proposal: yes, with worktrees under their repository's.
-3. **What about those still going on in pier** after the import, for `/fork` or the agents'
-   SSH key? Their copies in Roam would fall behind. Proposal: import once, when the Roam
-   client is good enough to work in, and let a later run bring in only conversations
-   started in pier since.
+3. **When?** Proposal: once, when the Roam client is good enough to work in. A conversation
+   carried on in pier after that would differ from its copy, so a later run would bring in
+   only those started in pier since.
 
 ## Done when
 

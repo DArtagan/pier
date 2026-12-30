@@ -4,10 +4,21 @@
 
 > Read `AGENTS.md`, `docs/vision.md` and `docs/principles.md`, then this spec. It holds
 > the order of the move and the step that has no spec of its own (step 1, the service).
-> Find the first step not done and open its spec. Put that step's open questions to
-> Will before building. Record his answers verbatim and dated. Open
+> Take the step Will names, else the first not done, and open its spec. Put that step's
+> open questions to Will before building. Record his answers verbatim and dated. Open
 > `roam.evidence.md` only to re-examine a conclusion; re-run its check first if Roam's
 > version has moved.
+
+**Where it stands (2026-12-30).** Step 1 is half done, and step 2 can start:
+
+- **Done:** the Claude Code plugin (#42), in the release PR for 0.11.0 (#43). `main` built as
+  dotfiles' package that day, the plugin in it at
+  `lib/node_modules/pier/roam/claude-code`.
+- **Next in step 1, in dotfiles, once 0.11.0 is released:** pier's version bumped; Roam's
+  package and user service, for both hosts; its `pi.json`; GitHub through the token's file;
+  then Will switches the agents' terminal tools off on each host. Its questions are
+  answered. `direnv exec` from a Roam session is still to be tried.
+- **Step 2** has nothing built, and doesn't wait for that: `roam-terminal.md`.
 
 Written 2026-12-29. Pi Roam, which was p4, had its first public release on 2026-12-21,
 as an alpha (`@earendil-works/pi-roam` on npm). What it is: `docs/upstream.md`, "Pi Roam".
@@ -61,8 +72,7 @@ included. Step 4 is the largest thing known to be missing by then.
 `tailnet-https.md` stands apart: the phone and other hosts' browsers need it, and no
 step here does. So does `roam-agent-terminals.md`, which needs step 4.
 
-pier gets fixes and pi updates, and no new host features. After step 3 it stays running
-for what Roam can't do yet: `/fork`, and work that needs the agents' SSH key.
+pier gets fixes and pi updates, and no new host features.
 
 ## Between steps 3 and 4: without the contract
 
@@ -75,8 +85,7 @@ until the plugin is there:
   allowed by hand, which pier did itself.
 - **The service's own environment** is the only filter: the login shell's base variables and
   `GIT_CONFIG_GLOBAL`, with no `SSH_AUTH_SOCK`, no display and no session bus.
-- **GitHub:** the token's file, through git (below). **The agents' SSH key** (vulcanus, mini-nas):
-  that work stays in pier.
+- **GitHub:** the token's file, through git (below). The agents' SSH key waits for the plugin.
 - **No redaction:** a secret a command prints goes into the transcript.
 
 None of it was tried. `direnv exec` in particular is to be checked from a Roam session in
@@ -118,8 +127,8 @@ What was checked (evidence, "Running it"): the npm package runs on NixOS on Nix'
 
 ## Step 5: retiring the daemon
 
-When step 4 is done, and Will has worked in the Roam client for a while and misses
-nothing he needs. Then
+When Will has worked in the Roam client for a while and misses nothing he needs. It
+doesn't have to wait for step 4. Then
 `src/host/`'s daemon, protocol, store backup and old client go, with the gate's parts
 that drive the daemon. `pier.sqlite` stays on disk until he says otherwise.
 

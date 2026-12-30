@@ -83,8 +83,8 @@ The two jobs that last and the one that doesn't live apart:
 | When | pier |
 |---|---|
 | Roam is released and holds a conversation: **now** | Run it beside pier. The layer moves into Roam plugins, one piece at a time. pier's host gets fixes and pi updates, and no new features. |
-| A terminal client works on Roam, Earendil's or pier's | Will's conversations move, and he works in Roam. pier's host stays for what Roam can't do yet. |
-| Will's environment and credentials work in Roam too | The host retires. `pier` becomes Will's plugins, his Nix module, the terminal client, and the gate, as a check of Roam with his provider. |
+| A terminal client works on Roam, Earendil's or pier's | Will's conversations move, and he works in Roam. His environment and credentials follow as a plugin. |
+| Will works in Roam and misses nothing he needs | The host retires. `pier` becomes Will's plugins, his Nix module, the terminal client, and the gate, as a check of Roam with his provider. |
 | Earendil ships a terminal client that's good enough | pier's is removed. |
 | Roam drifts from self-hosting (Radius first, or hosted first), or from Claude subscriptions | pier stays as the lightweight local host for Durable. It needs Durable, not the app. |
 
