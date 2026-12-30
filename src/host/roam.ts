@@ -7,7 +7,8 @@
 //   page does, so none is left behind that nothing was said in.
 // - Done is archived, and what a Stop withdrew comes back to the editor.
 //
-// Roam doesn't say when Durable can't run a task, so no conversation shows as blocked.
+// Roam tells its API's users nothing of a task Durable can't run (its Debug pane alone shows
+// one), so no conversation shows as blocked.
 import { realpath } from "node:fs/promises";
 import type { ModelThinkingLevel } from "@earendil-works/pi-ai";
 import type { ConversationId, ConversationView, Cursor, SubmissionId, TaskId } from "@earendil-works/pi-durable";

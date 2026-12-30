@@ -653,7 +653,9 @@ export class RoamConversation {
 				ctx,
 			),
 		);
-		return { entries: (page.items as EntryRecord[]).map(shownEntry), more: page.more };
+		const entries = (page.items as EntryRecord[]).map(shownEntry);
+		// Roam gives every page newest last; Durable, whose loader this is, in the order asked for.
+		return { entries: order === "descending" ? entries.reverse() : entries, more: page.more };
 	}
 
 	/** Let go of it: its worker stops by itself once nobody holds it and nothing runs. */

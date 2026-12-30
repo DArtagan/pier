@@ -61,10 +61,8 @@ socket, and `client.ts` keeps `AttachedConversation`.
   Roam's page. It's refused while a run goes, which archiving would stop. If it's in the
   way: a mark of our own, as a small plugin.
 - **No numbers.** If he misses them: numbers per host, kept by a plugin.
-- **A question or an approval of Roam's** can only be answered on its page. The client says so,
-  and `/resume` shows the session as waiting (◆). Not tried with a real one.
-- **Nothing shows as blocked:** Roam doesn't say when Durable can't run a task. Such a session
-  stays "working", and Esc gives the task up.
+- **Approvals and questions** are answered on Roam's page, and **blocked tasks** show there
+  alone: both are in `roam-later.md`.
 - **`/model` leaves out a provider that's another plugin's** than Claude Code's: holding one
   takes its own code.
 

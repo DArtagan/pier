@@ -370,6 +370,67 @@ describe("a dropped connection", () => {
 	});
 });
 
+describe("a long session", () => {
+	const SENT = Array.from({ length: 34 }, (_, index) => `message ${index + 1}`);
+	const users = () => said().flatMap(([role, words]) => (role === "user" ? [words] : []));
+	const kinds = () => new Set(shown.current?.items.map((item) => item.kind));
+
+	it("has no hole after an outage it went on in, and loads its earlier messages page by page", async () => {
+		await shown.attach({ kind: "new" }, project);
+		await ask(SENT[0] as string);
+		proxy.cut();
+		await connection.closed;
+		const other = await RoamClient.connect(`127.0.0.1:${server.port}`, server.token(owner));
+		const [session] = await other.sessions();
+		const elsewhere = await other.open(session!.session, () => {});
+		for (const [index, text] of SENT.slice(1).entries()) {
+			await elsewhere.send(text, "followUp", `elsewhere-${index}`);
+		}
+		await eventually(
+			"the last answer",
+			() => elsewhere.view.docs["pi.live"]?.run === undefined && elsewhere.view.entries.at(-1)?.kind === "pi.assistant",
+		);
+		other.close();
+
+		await connect();
+		await shown.reattach(connection, project);
+		assert.ok(kinds().has("gap"), "more was missed than Roam's window holds");
+		await shown.fillGaps(context);
+		assert.deepEqual(users(), SENT);
+
+		const fresh = new AttachedConversation(connection);
+		await fresh.attach({ kind: "continue" }, project);
+		shown = fresh;
+		assert.ok(kinds().has("earlier"));
+		assert.ok(users().length < SENT.length);
+		for (let pages = 0; pages < 5 && kinds().has("earlier"); pages++) await fresh.loadEarlier(context);
+		assert.deepEqual([...kinds()], ["entry"]);
+		assert.deepEqual(users(), SENT);
+	});
+});
+
+describe("leaving", () => {
+	it("doesn't stop a run, which the next client finds finished", async () => {
+		await shown.attach({ kind: "new" }, project);
+		await submit("on its own");
+		connection.close();
+		await connection.closed;
+		await connect();
+		shown = new AttachedConversation(connection);
+		await shown.attach({ kind: "continue" }, project);
+		await eventually("the answer", () => said().length === 2 && live().run === undefined);
+	});
+
+	it("for a session that isn't there stays with the one shown", async () => {
+		await assert.rejects((await backend.connect()).request("submit", { text: "to nobody" }), /Not attached/u);
+		await shown.attach({ kind: "new" }, project);
+		await ask("still here");
+		await assert.rejects(shown.attach({ kind: "number", number: 99 }, project), /No such session/u);
+		await ask("and answering");
+		assert.equal(said().length, 4);
+	});
+});
+
 describe("Roam itself", () => {
 	it("refuses a wrong token without a retry's use, and what it has no command for", async () => {
 		await assert.rejects(RoamClient.connect(`127.0.0.1:${server.port}`, "wrong"), /refused the sign-in/u);

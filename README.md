@@ -190,8 +190,8 @@ What's different from pier's own conversations:
 - **`/done` archives it:** it's hidden, and takes no message, until it's restored on Roam's
   page. While a run goes it's refused, since archiving would stop it.
 - **Esc gives back what was queued**, into the editor.
-- **No `/fork` or `/tree`**, which Roam doesn't have yet, and nothing shows as blocked, which
-  Roam doesn't tell.
+- **No `/fork` or `/tree`**, which Roam doesn't have yet, and nothing shows as blocked: such a
+  session looks as if it's working, and Roam's page says why, in Session Info, under Tasks.
 - **What Roam asks a person** (an approval, a question) is answered on its page; the client
   says when it waits for that.
 - `/model` lists Claude Code's models and those of pi's own providers, not those of another
