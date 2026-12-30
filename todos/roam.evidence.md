@@ -1,7 +1,7 @@
 # Evidence for the move to Roam
 
-What `roam.md`, `roam-environment.md`, `roam-terminal.md`, `roam-conversations.md` and
-`tailnet-https.md` rest on. Not a spec: deleted with the last of them.
+What `roam.md`, `roam-environment.md`, `roam-agent-terminals.md`, `roam-terminal.md`,
+`roam-conversations.md` and `tailnet-https.md` rest on. Not a spec: deleted with the last of them.
 
 All of it was run on 2026-12-29 on thenixbeast, with `@earendil-works/pi-roam` 1.12.0 from
 npm, Node 26.15.1 from nixpkgs, pi-claude-code at `53f46bb` and Claude Code 2.1.358, with
@@ -51,6 +51,21 @@ No file in Roam, pi-env or Durable mentions direnv or devenv.
   code mode script both ran with the plugin's variables only.
 - With Roam's `bash` on as well, the plugin's ran, and Roam logged `pi.tools.coding: Error:
   installed without tools other extensions own: bash`. Switched off by policy, no error.
+
+## A terminal's environment
+
+`spike/pty.mjs`, `openTerminal` of `@earendil-works/pi-env` 1.12.0 with its own daemon, no Roam.
+`SHELL` is bash, and a variable is set in the process that starts the daemon:
+
+| Opened | `$SPIKE_LEAK` | variables |
+|---|---|---|
+| as Roam's terminals plugin does (adds `TERM` and two more) | `leaked` | 120 |
+| five variables, `inheritEnv: false`, the login shell | empty | 49 |
+| the same, `bash --noprofile --norc` | empty | 8 |
+
+Read, not run: Roam's `terminals/host.ts` passes a fixed `env` and no way to add to it.
+`MachineHost.terminals` is what a machine kind provides, and `badlogic/pi-roam-gondolin`
+provides one (`connector.ts`, `worker.ts`).
 
 ## Crashes
 

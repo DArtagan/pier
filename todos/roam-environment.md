@@ -3,8 +3,7 @@
 ## Opening prompt
 
 > Read `AGENTS.md`, `docs/principles.md`, `README.md` ("The environment tools run with"
-> and "Credentials"), then this spec. Put the open questions to Will first. Then build
-> the plan in order on a branch in a worktree, each step with tests that fail without
+> and "Credentials"), then this spec. Build the plan in order on a branch in a worktree, each step with tests that fail without
 > it, on Roam's `testServer` with its test model: no Claude turns are needed. The
 > design's core was tried on 2026-12-29 (`roam.evidence.md`, "A bash of our own");
 > re-run it if Roam's version has moved.
@@ -48,7 +47,8 @@ values redacted from output. This moves it, and doesn't redesign it.
 
 - **The agents' terminals** (`pi.terminals.tools`): shells kept by pi-env, outside any
   tool of ours. An agent can also read and type into the windows a person opened in the
-  session. Switched off and locked in `pi.json`, if Will agrees (below).
+  session. Switched off and locked in `pi.json` (decided below);
+  `todos/roam-agent-terminals.md` is how they come back.
 - **MCP servers run as programs, git for the Changes pane, `"!command"` keys:** the
   server's variables. The service's clean environment is the guard (`roam.md`, step 2).
 - **Other machines:** the contract is this machine's. In a session on an SSH host the
@@ -93,12 +93,11 @@ Will, 2026-12-29:
 - **The configuration's format:** *"JSON is fine then."* Roam's convention: a JSON file per
   plugin beside `pi.json`, which Roam checks and reports on, and Nix writes. pier's own
   stays YAML.
-
-## Open question for Will
-
-1. **May the agents' terminals go?** They let an agent keep a dev server or a REPL
-   running, which pier's agents never had. Proposal: off, until they can run under the
-   contract. People's own terminals in the page stay.
+- **The agents' terminals are off** until they run under the contract: *"Okay, we can turn
+  them off for now, but I'd like a spec to enable them in the future - in a way that
+  inherits our environment/credential work."* So the function that works out a folder's
+  variables is kept apart from the `bash` tool, for terminals to use later. People's own
+  terminals in the page stay.
 
 ## Done when
 

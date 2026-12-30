@@ -23,7 +23,13 @@ holds the service and the daemon's retirement. What was tried is in `roam.eviden
 
 **[roam-environment.md](roam-environment.md) — the environment contract and credentials, as a Roam plugin**
 Step 1. Roam gives an agent's commands the server's whole environment and reads no
-project's direnv. The core of the design is tried; three questions for Will.
+project's direnv. The core of the design is tried, and Will's questions are answered:
+ready to build.
+
+**[roam-agent-terminals.md](roam-agent-terminals.md) — agents' terminals in Roam, under the contract**
+Asked for by Will on 2026-12-29, for later: the shells an agent keeps open are switched off
+until they run with the same variables and credential rules as `bash`. Needs the plugin
+above first.
 
 **[roam-terminal.md](roam-terminal.md) — the terminal client, on Roam**
 Step 3. pier's client drove a Roam session through a bridge. Without `/fork` and `/tree`,
