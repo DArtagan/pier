@@ -194,7 +194,7 @@ interface Results {
 	hello: { version: number; pid: number };
 	/** `title`: its first message, cut short, as `list` gives it; none before the first. */
 	// `note`, `texts` and `archived` are Roam's (roam.ts): the daemon sends none of them.
-	/** `note`: what to say of a new one, in place of its number. */
+	/** `note`: what to say of a new one, in place of its number; or of what opening another did. */
 	attach: { conversation: ConversationId; number: number; created: boolean; title?: string; note?: string };
 	detach: Record<string, never>;
 	submit: { submission: SubmissionId };

@@ -5,7 +5,8 @@
 //   sessions apart within one run of it.
 // - A new conversation is a draft: Roam makes the session with its first message, as Roam's
 //   page does, so none is left behind that nothing was said in.
-// - Done is archived, and what a Stop withdrew comes back to the editor.
+// - Done is archived: Roam shows nothing of such a session, so opening one restores it.
+// - What a Stop withdrew comes back to the editor.
 //
 // Roam tells its API's users nothing of a task Durable can't run (its Debug pane alone shows
 // one), so no conversation shows as blocked.
@@ -17,8 +18,10 @@ import { uuidv7 } from "../layer/roam/api.ts";
 import {
 	chosenModel,
 	type ModelChoice,
+	type RoamArchived,
 	type RoamClient,
 	type RoamConversation,
+	RoamGone,
 	type RoamModel,
 	type RoamPlace,
 	type RoamSession,
@@ -53,7 +56,7 @@ export class RoamBackend implements Backend {
 	readonly descriptions = {
 		resume: "Open another session",
 		new: "Start a new session here",
-		done: "Archive this session: hidden, and closed until it's restored on Roam's page",
+		done: "Archive this session; opening it from /resume brings it back",
 		name: "Name this session",
 	};
 	readonly #signIn: () => Promise<RoamClient>;
@@ -196,12 +199,21 @@ export class RoamConnection implements Connection {
 			const found = models.find((each) => each.provider === provider && each.info.model === modelId);
 			return found === undefined ? {} : { contextWindow: found.info.contextWindow };
 		},
-		list: async ({ cwd, limit }) => {
-			const folder = cwd === undefined ? undefined : await realpath(cwd);
-			const sessions = (await this.#client.sessions()).filter(
-				(session) => folder === undefined || session.folder === folder,
-			);
-			return { conversations: sessions.slice(0, limit).map((session) => this.#summary(session)) };
+		// All of them, whatever the limit: a cut would take the archived ones, which come last.
+		list: async ({ cwd }) => {
+			if (cwd !== undefined) {
+				// Without the archived ones, whose folder Roam doesn't tell.
+				const folder = await realpath(cwd);
+				const here = (await this.#client.sessions()).filter((session) => session.folder === folder);
+				return { conversations: here.map((session) => this.#summary(session)) };
+			}
+			const [sessions, archived] = await Promise.all([this.#client.sessions(), this.#client.archived()]);
+			return {
+				conversations: [
+					...sessions.map((session) => this.#summary(session)),
+					...archived.map((session) => this.#archivedSummary(session)),
+				],
+			};
 		},
 		read: async ({ answeredAt }) => {
 			const session = this.#at?.session;
@@ -268,13 +280,31 @@ export class RoamConnection implements Connection {
 			const note = `new session in ${project === undefined ? "no project" : `the project ${project}`}; Roam makes it with your first message`;
 			return { conversation, number, created: true, note };
 		}
-		const opened = await this.#client.open(at.session, (changed) => this.#changed(changed));
+		const { opened, restored } = await this.#open(at.session, target.kind === "number");
 		this.#leave();
 		this.#at = at;
 		this.#show(at, opened);
 		// What was sent as the connection dropped.
 		await this.#resend(at);
-		return { conversation, number, created: false };
+		const note = "restored from Roam's archive; /done archives it again";
+		return { conversation, number, created: false, ...(restored ? { note } : {}) };
+	}
+
+	/**
+	 * Open `session`, brought back from the archive first if it's there and `restore` says so:
+	 * when a person picked it, not when a client that showed it as it was archived comes back.
+	 */
+	async #open(session: SessionId, restore: boolean): Promise<{ opened: RoamConversation; restored: boolean }> {
+		const open = () => this.#client.open(session, (changed) => this.#changed(changed));
+		try {
+			return { opened: await open(), restored: false };
+		} catch (error) {
+			if (!(restore && error instanceof RoamGone)) throw error;
+			const archived = (await this.#client.archived()).find((each) => each.session === session);
+			if (archived === undefined) throw error;
+			await this.#client.restore(archived);
+			return { opened: await open(), restored: true };
+		}
 	}
 
 	async #find(target: AttachTarget, cwd: string): Promise<Known> {
@@ -439,6 +469,18 @@ export class RoamConnection implements Connection {
 			if (at === this.#at) this.#tell(at, { event: "changed", view: this.#draftView(at) });
 		}
 		return { thinkingLevel: thinking };
+	}
+
+	#archivedSummary({ session, name, archivedAt }: RoamArchived): ConversationSummary {
+		const number = this.#backend.numberOf(session);
+		return {
+			id: number as ConversationId,
+			number,
+			...(name === undefined ? {} : { name }),
+			busy: false,
+			state: "done",
+			active: archivedAt,
+		};
 	}
 
 	#summary(session: RoamSession): ConversationSummary {

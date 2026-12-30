@@ -208,6 +208,13 @@ describe("a new session", () => {
 		assert.match(note ?? "", /no project/u);
 	});
 
+	it("works in the nearest folder that's there, from a worktree since removed", async () => {
+		await rm(join(project, ".worktrees"), { recursive: true });
+		const { note } = await shown.attach({ kind: "new" }, join(project, ".worktrees", "branch"));
+		assert.equal(agent().cwd, project);
+		assert.match(note ?? "", /the project Heron/u);
+	});
+
 	it("is one, whose messages are in order, when two are sent at once", async () => {
 		await shown.attach({ kind: "new" }, project);
 		await Promise.all([submit("first"), submit("second", "followUp")]);
@@ -303,7 +310,7 @@ describe("the list", () => {
 		await eventually("the work", async () => (await state()) === "working");
 	});
 
-	it("has the name a person gives, and leaves out an archived session", async () => {
+	it("has the name a person gives, and archived sessions as done, which opening one restores", async () => {
 		await shown.attach({ kind: "new" }, project);
 		await assert.rejects(connection.request("name", { name: "Early" }), /nothing was sent/u);
 		await ask("hello");
@@ -314,13 +321,32 @@ describe("the list", () => {
 		await connection.request("abort", {});
 		const archived = shown.number as number;
 		assert.deepEqual(await connection.request("done", {}), { marked: true, archived: true });
-		assert.deepEqual(await list(), []);
+		const listed = (await list()).map(({ name, state }) => ({ name, state }));
+		assert.deepEqual(listed, [{ name: "Heron work", state: "done" }]);
+		assert.deepEqual(await list(project), [], "Roam doesn't say where it worked");
 		assert.equal(
 			events.some((event) => event.event === "ended"),
 			false,
 			"its own doing is no news",
 		);
-		await assert.rejects(shown.attach({ kind: "number", number: archived }, project), /isn't there any more/u);
+		// A client that showed it doesn't bring it back by itself, and a person who picks it does.
+		await assert.rejects(shown.reattach(connection, project), /isn't there any more/u);
+		const { created, note } = await shown.attach({ kind: "number", number: archived }, project);
+		assert.equal(created, false);
+		assert.match(note ?? "", /restored/u);
+		assert.deepEqual(said()[0], ["user", "hello"]);
+		// It takes messages again. (The stand-in is told the history, SLOW with it, so it never finishes.)
+		await submit("are you back?");
+		await eventually("an answer under way", () => live().generation?.message !== undefined);
+		assert.notEqual((await list())[0]?.state, "done");
+	});
+
+	it("has every archived session, more than Roam gives at once", async () => {
+		const other = await RoamClient.connect(`127.0.0.1:${server.port}`, server.token(owner));
+		const place = await other.place(project);
+		for (let made = 0; made < 60; made++) await other.archive(await other.make(place, place.model!));
+		assert.equal((await list()).filter(({ state }) => state === "done").length, 60);
+		other.close();
 	});
 });
 

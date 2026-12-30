@@ -4,13 +4,14 @@
 // (the folders of 90 sessions took 30 ms) and starts no session's worker; opening a
 // conversation does.
 import { realpath } from "node:fs/promises";
-import { sep } from "node:path";
+import { dirname, sep } from "node:path";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
 import type { ConversationView, EntryId, EntryRecord } from "@earendil-works/pi-durable";
 import { WebSocket } from "ws";
 import {
 	AgentConversation,
 	AgentKind,
+	ArchivedList,
 	builtInModelProviders,
 	CLAUDE_CODE,
 	ClaudeModels,
@@ -42,6 +43,7 @@ import {
 	ThingsList,
 	ThisDevice,
 	until,
+	uuidv7,
 	type WebSocketLike,
 	type WithTicks,
 	Workspace,
@@ -82,6 +84,14 @@ export interface RoamSession {
 	/** Its newest final answer's time, and that of the newest one its owner has seen. */
 	readonly answeredAt?: number;
 	readonly readAt?: number;
+}
+
+/** An archived session. Roam tells no more of one: not its folder, nor what's in it. */
+export interface RoamArchived {
+	readonly session: SessionId;
+	readonly parent: WorkspaceId;
+	readonly name?: string;
+	readonly archivedAt: number;
 }
 
 /** A model a session can run. */
@@ -225,13 +235,47 @@ export class RoamClient {
 		});
 	}
 
+	/** Every archived session, the last archived first; not those in an archived project, which come back with it. */
+	async archived(): Promise<RoamArchived[]> {
+		return this.#ask(async (ctx) => {
+			const { info } = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
+			// Followed throughout: a list nobody follows starts over at its first page.
+			const at = { workspace: info.value.workspace, screen: uuidv7() };
+			const archive = await this.#host.get(ArchivedList, at, ctx, { follow: ["list"] });
+			try {
+				let list = await until(archive.list, () => true, ctx);
+				while (list.moreAfter) {
+					const had = list.rows.length;
+					// biome-ignore lint/performance/noAwaitInLoops: a page at a time, each after the last
+					await archive.more(ctx);
+					list = await until(archive.list, (value) => value.rows.length > had || !value.moreAfter, ctx);
+				}
+				return list.rows.flatMap(({ workspace, kind, name, parent, archivedAt }) =>
+					kind === SessionWorkspace.name
+						? [{ session: sessionOf(workspace), parent, ...(name === UNNAMED ? {} : { name }), archivedAt }]
+						: [],
+				);
+			} finally {
+				archive.release();
+			}
+		});
+	}
+
+	/** Bring an archived session back. */
+	async restore({ session, parent }: RoamArchived): Promise<void> {
+		await this.#ask(async (ctx) => {
+			const above = withTicks(await ctx.get(Workspace, { workspace: parent }), "move");
+			if (above === undefined) throw new RoamRefused("This session can't be restored here");
+			await above.archiveWorkspace({ workspace: session, archived: false }, ctx);
+		});
+	}
+
 	/**
 	 * Where a new session in `cwd` goes: the project whose folder is `cwd` or the nearest above
 	 * it, else Global.
 	 */
 	async place(cwd: string): Promise<RoamPlace> {
-		// As Roam spells a folder: its links resolved.
-		const folder = await realpath(cwd);
+		const folder = await standing(cwd);
 		return this.#ask(async (ctx) => {
 			const machine = await this.#machine(ctx);
 			const projects = await Promise.all(
@@ -313,7 +357,7 @@ export class RoamClient {
 		}).catch((error: unknown) => {
 			// Roam says as little of one that's gone as of one that never was.
 			const gone = error instanceof RoamRefused && isChordError(error.cause, "forbidden");
-			throw gone ? new RoamRefused("the session isn't there any more: archived, or deleted", { cause: error }) : error;
+			throw gone ? new RoamGone("the session isn't there any more: archived, or deleted", { cause: error }) : error;
 		});
 		const wait = within(OPEN_MS);
 		const held: { release(): void }[] = [];
@@ -353,7 +397,7 @@ export class RoamClient {
 		});
 	}
 
-	/** Archive `session`: it's hidden, and takes no message, until it's restored on Roam's page. */
+	/** Archive `session`: it's hidden, and takes no message, until it's restored (`restore`, or on Roam's page). */
 	async archive(session: SessionId): Promise<void> {
 		await this.#ask(async (ctx) => {
 			const { info } = await ctx.get(Workspace, { workspace: session });
@@ -444,11 +488,27 @@ export class RoamClient {
 	}
 }
 
+/** The session isn't among those that can be opened. */
+export class RoamGone extends RoamRefused {}
+
 /** The server doesn't take the token (any more). */
 class SignedOut extends RoamRefused {}
 
 /** Model providers by Roam's id: each one's kind, and the name pi gives it. */
 export type Providers = ReadonlyMap<string, { readonly kind: string; readonly name: string }>;
+
+/**
+ * `cwd` as Roam spells a folder, its links resolved; or the nearest above it that's there, as for
+ * a client still running in a worktree that was removed.
+ */
+async function standing(cwd: string): Promise<string> {
+	try {
+		return await realpath(cwd);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== "ENOENT" || dirname(cwd) === cwd) throw error;
+		return standing(dirname(cwd));
+	}
+}
 
 /** A failure as the caller sees it: `RoamRefused` when the server said no, itself when it may pass. */
 function told(error: unknown): unknown {

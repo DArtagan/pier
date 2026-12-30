@@ -86,7 +86,7 @@ const help = (roam: boolean) =>
 		"← on an empty editor opens /resume on the last conversation shown here that isn't done: Enter goes back, typing",
 		"  filters, Esc closes it. ◆ waiting for you, ● working, ⚠ blocked, ✓ done.",
 		roam
-			? "/done archives the session in Roam, until it's restored on Roam's page; /name <name> names it."
+			? "/done archives the session: /resume keeps it, last, and opening it brings it back. /name <name> names it."
 			: "/done files the conversation away until a message is sent in it; /name <name> names it (/name alone lets the model).",
 		"/new  /earlier  /compact [instructions]",
 		"/quit (or /exit), or Ctrl+C on an empty editor, leaves; a run goes on without you, and Esc is what stops it.",
@@ -383,6 +383,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 			tellBlocked();
 		}
 		forkedFrom = undefined;
+		if (note !== undefined && !created) status(note);
 		// The view can arrive before the reply that carries the number.
 		render();
 	};
@@ -531,7 +532,7 @@ export async function runTui(options: TuiOptions): Promise<number> {
 				if (archived === true) {
 					const gone = shownName() ?? "the session";
 					await attach({ kind: "new" });
-					status(`archived “${gone}”; Roam's page restores it`);
+					status(`archived “${gone}”; opening it from /resume brings it back`);
 					return;
 				}
 				status(marked ? "done: filed away, until a new message is sent" : "nothing to mark done: nothing was sent yet");

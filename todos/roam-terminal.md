@@ -57,9 +57,11 @@ socket, and `client.ts` keeps `AttachedConversation`.
 
 - **A name he gives can be changed by the agent**, with Roam's session tool; in pier the
   model couldn't. The first message doesn't replace it.
-- **`/done` archives:** the session leaves the list and takes no message until it's restored on
-  Roam's page. It's refused while a run goes, which archiving would stop. If it's in the
-  way: a mark of our own, as a small plugin.
+- **`/done` archives,** and `/resume` lists archived sessions as done; opening one restores it
+  (Will, 2026-12-30: *"Approach A please"*). So a done session can't be looked at and stay done,
+  and its folder isn't shown. The other way, if that's a nuisance: a mark of our own, as a
+  small plugin, with pier's behaviour. It's refused while a run goes, which archiving
+  would stop.
 - **No numbers.** If he misses them: numbers per host, kept by a plugin.
 - **Approvals and questions** are answered on Roam's page, and **blocked tasks** show there
   alone: both are in `roam-later.md`.

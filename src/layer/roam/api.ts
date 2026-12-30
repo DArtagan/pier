@@ -4,6 +4,7 @@
 // (`scripts/roam/bundle-api.ts`), of the version `package.json` pins. A server of another
 // version may refuse its contracts, so the two are updated together.
 export {
+	ArchivedList,
 	type Context,
 	type Ctx,
 	createHost,
