@@ -66,9 +66,9 @@ argument is picked from a menu of its own, with the arrows and Enter:
   message), and the directory when it isn't this one. Its counter counts the
   conversations not done, `(2/12)`; past them, the done ones by themselves, `(✓ 3/36)`.
   It opens with the conversation this pane showed last highlighted, so Enter goes back
-  to it; one that's done is passed over for the one shown before it. **Ctrl+R** opens it, over a draft too, which comes back if it
-  closes without a pick (Esc, or Ctrl+R again); **← on an empty editor** opens it as
-  well. (Both, for now: one of them is to stay.)
+  to it; one that's done is passed over for the one shown before it. **← on an empty
+  editor** opens it, and Esc closes it; with a draft in the editor, ← moves the cursor
+  as usual.
 - `/fork`: one of your messages. A new conversation starts with the history before it,
   and the message goes back into the editor, as pi's `/fork` does.
 - `/tree`: the conversation's family of forks, from the root down, to switch between.

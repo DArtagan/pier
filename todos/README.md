@@ -53,14 +53,11 @@ Asked for by Will on 2026-11-24: a system that a project's secrets can move into
 proposed principles, the tiers he chose, and the design questions that follow.
 
 **[navigation.md](navigation.md) — navigating conversations: states, the resume dialogue, flipping**
-Asked for by Will on 2026-12-02. Decided by 2026-12-07: `/done` and a tool for the
-model to mark a conversation done (undone by sending a message), `waiting` from read
-marks as p4's, `/name` and a tool for the model to name the conversation after its work,
-the resume dialogue grouped by state with forks under their parent, and titles, state
-and the bell for tmux; no jumping between panes. The dialogue opens on the previous
-conversation and filters as you type, opened by Ctrl+R and by ← on an empty editor
-until Will keeps one. The dotfiles tmux change is made. Ready to build. The research,
-the store's endings and the measurements are in `navigation.evidence.md`.
+Asked for by Will on 2026-12-02. Built and released in 0.9.0 and 0.9.1: states from
+read marks as p4's, `/done` and `/name` with tools for the model, the resume dialogue
+grouped by state, titles and the bell for tmux. ← on an empty editor is the one key
+(Will, 2026-12-29; Ctrl+R removed). Left: whether the two tools go behind code mode, for
+Will to decide; then the spec and `navigation.evidence.md` are deleted.
 
 ## Writing a spec
 

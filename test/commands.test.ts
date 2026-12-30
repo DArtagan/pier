@@ -20,7 +20,7 @@ import {
 	highlightRow,
 	highlightWhenOpen,
 	listLines,
-	ResumeKeys,
+	ResumeKey,
 } from "../src/host/commands.ts";
 import type { ConversationSummary, ModelSummary } from "../src/host/protocol.ts";
 import { installKeybindings } from "../src/host/tool-calls.ts";
@@ -300,7 +300,7 @@ describe("the resume dialogue", () => {
 			current: () => ({ number: 8, shown }),
 			conversations: async () => LISTED,
 		});
-		return { ...made, keys: new ResumeKeys(made.editor) };
+		return { ...made, key: new ResumeKey(made.editor) };
 	}
 
 	it("passes over a done conversation shown before, for the one before it", async () => {
@@ -388,52 +388,50 @@ describe("the resume dialogue", () => {
 		expect(sent).toEqual(["/resume 9"]);
 	});
 
-	it("opens with Ctrl+R over a draft, and gives the draft back on Esc, or Ctrl+R again", async () => {
-		const { editor: target, keys } = dialogue(6);
-		await type(target, "half a thought");
-		for (const close of [KEYS.escape, KEYS.ctrlR]) {
-			target.handleInput(KEYS.ctrlR);
-			// biome-ignore lint/performance/noAwaitInLoops: keys are pressed one after another
-			await settle();
-			expect(keys.open).toBe(true);
-			expect(menu(target)).toMatch(/→ ● #6/u);
-			target.handleInput(close);
-			await settle();
-			expect(keys.open).toBe(false);
-			expect(target.getText()).toBe("half a thought");
-			expect(target.isShowingAutocomplete()).toBe(false);
-		}
-	});
-
-	it("keeps the draft with the pane on a pick", async () => {
-		const { editor: target, sent, keys } = dialogue(6);
-		await type(target, "half a thought");
-		target.handleInput(KEYS.ctrlR);
-		await settle();
-		target.handleInput(KEYS.enter);
-		await settle();
-		expect(sent).toEqual(["/resume 6"]);
-		expect(keys.open).toBe(false);
-		expect(target.getText()).toBe("half a thought");
-	});
-
 	it("opens with ← on an empty editor, and ← moves the cursor in a draft", async () => {
-		const { editor: target, sent, keys } = dialogue(6);
+		const { editor: target, sent, key } = dialogue(6);
 		await type(target, "ab");
 		target.handleInput(KEYS.left);
 		await settle();
-		expect(keys.open).toBe(false);
+		expect(key.open).toBe(false);
 		await type(target, "X");
 		expect(target.getText()).toBe("aXb");
 
 		target.setText("");
 		target.handleInput(KEYS.left);
 		await settle();
-		expect(keys.open).toBe(true);
+		expect(key.open).toBe(true);
+		expect(menu(target)).toMatch(/→ ● #6/u);
 		target.handleInput(KEYS.enter);
 		await settle();
 		expect(sent).toEqual(["/resume 6"]);
+		expect(key.open).toBe(false);
 		expect(target.getText()).toBe("");
+	});
+
+	it("closes on Esc, leaving the editor empty", async () => {
+		const { editor: target, key } = dialogue(6);
+		target.handleInput(KEYS.left);
+		await settle();
+		expect(key.open).toBe(true);
+		target.handleInput(KEYS.escape);
+		await settle();
+		expect(key.open).toBe(false);
+		expect(target.getText()).toBe("");
+		expect(target.isShowingAutocomplete()).toBe(false);
+	});
+
+	it("doesn't open on Ctrl+R, with a draft or without", async () => {
+		const { editor: target, key } = dialogue(6);
+		target.handleInput(KEYS.ctrlR);
+		await settle();
+		expect(key.open).toBe(false);
+		expect(target.isShowingAutocomplete()).toBe(false);
+		await type(target, "half a thought");
+		target.handleInput(KEYS.ctrlR);
+		await settle();
+		expect(key.open).toBe(false);
+		expect(target.getText()).toBe("half a thought");
 	});
 });
 
