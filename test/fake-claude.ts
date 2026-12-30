@@ -33,10 +33,12 @@ export const DEFAULT_LISTED: readonly ListedModel[] = [
 export function fakeClaudeSource(models: readonly ListedModel[] | "fail" | "silent"): string {
 	const listing = typeof models === "string" ? undefined : models;
 	return `#!/usr/bin/env node
+// Exits once the answer is written: an exit straight after a write to a pipe can drop it,
+// and pi-claude-code then takes Claude Code as logged out and asks it nothing.
 if (process.argv[2] === "auth") {
-	console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai", subscriptionType: "max" }));
-	process.exit(0);
-}
+	const status = JSON.stringify({ loggedIn: true, authMethod: "claude.ai", subscriptionType: "max" });
+	process.stdout.end(status + "\\n", () => process.exit(0));
+} else {
 const listing = ${JSON.stringify(listing ?? null)};
 const silent = ${models === "silent"};
 if (silent) setInterval(() => {}, 1000);
@@ -54,6 +56,7 @@ process.stdin.on("end", () => {
 	const answer = { type: "control_response", response: { subtype: "success", request_id: JSON.parse(lines[0]).request_id, response: { models: listing } } };
 	process.stdout.end(JSON.stringify(answer) + "\\n", () => setTimeout(() => process.exit(0), 200));
 });
+}
 `;
 }
 
