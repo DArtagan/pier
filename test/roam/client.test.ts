@@ -411,11 +411,13 @@ describe("a long session", () => {
 		const elsewhere = await other.open(session!.session, () => {});
 		for (const [index, text] of SENT.slice(1).entries()) {
 			await elsewhere.send(text, "followUp", `elsewhere-${index}`);
+			// Each in a run of its own, so there are as many entries however fast this goes.
+			await eventually(`the answer to ${text}`, () => {
+				const [asked, answered] = elsewhere.view.entries.slice(-2);
+				const mine = asked?.kind === "pi.user" && asked.model?.[0]?.content === text;
+				return mine && answered?.kind === "pi.assistant" && elsewhere.view.docs["pi.live"]?.run === undefined;
+			});
 		}
-		await eventually(
-			"the last answer",
-			() => elsewhere.view.docs["pi.live"]?.run === undefined && elsewhere.view.entries.at(-1)?.kind === "pi.assistant",
-		);
 		other.close();
 
 		await connect();
