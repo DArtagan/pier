@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.10.0](https://github.com/DArtagan/pier/compare/v0.9.1...v0.10.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tui:** ← on an empty editor is the one key for the resume dialogue; Ctrl+R removed ([#39](https://github.com/DArtagan/pier/issues/39))
+* **config:** PIER_MODEL, PIER_THINKING, PIER_SKILLS and PIER_MAX_TURNS are no longer read; set model, thinking, skills and tools.maxTurns in config.yaml.
+* **environment:** run tool calls with the environment contract's variables only: the login shell's listed ones, the project's direnv, the configuration's, and pier's identity, never a pane's
+a pane's environment (an export, a nix shell, an ssh-agent) no longer reaches tools; put it in the project's .envrc or the configuration's tools.variables. Clients and daemons of 0.9.1 and before refuse this one's (protocol 8).
+
+### Features
+
+* a limit of tool rounds per run (PIER_MAX_TURNS), and crash-ended tasks logged by conversation ([a759ba6](https://github.com/DArtagan/pier/commit/a759ba662024c4e260e25c1a62a20058551ccc34))
+* Claude Opus 5.6 by default, from the models Claude Code offers at startup ([1114229](https://github.com/DArtagan/pier/commit/1114229a501c133af0e6492105c4e8ad836a379f))
+* **config:** read the daemon's configuration from config.yaml, JSON in YAML's syntax, checked against a published schema; variables say only where it is ([5ad655b](https://github.com/DArtagan/pier/commit/5ad655b1e3d12d250235117a2b047f7c0aef5323))
+* **credentials:** let tools push to GitHub with a token made for agents, and SSH through an ssh-agent of the daemon's, restricted to its hosts; granted values redacted from tool output ([5ad655b](https://github.com/DArtagan/pier/commit/5ad655b1e3d12d250235117a2b047f7c0aef5323))
+* **environment:** allow a new git worktree's .envrc when another worktree of the same repository allows the same file ([5ad655b](https://github.com/DArtagan/pier/commit/5ad655b1e3d12d250235117a2b047f7c0aef5323))
+* **environment:** read the login shell as a terminal starts it, interactive first, as p4's pi.shell-env does ([5ad655b](https://github.com/DArtagan/pier/commit/5ad655b1e3d12d250235117a2b047f7c0aef5323))
+* **environment:** run tool calls with the environment contract's variables only: the login shell's listed ones, the project's direnv, the configuration's, and pier's identity, never a pane's ([5ad655b](https://github.com/DArtagan/pier/commit/5ad655b1e3d12d250235117a2b047f7c0aef5323))
+* **prompt:** AGENTS.md files in pi's own format, as p4 has them ([a759ba6](https://github.com/DArtagan/pier/commit/a759ba662024c4e260e25c1a62a20058551ccc34))
+* run on pi 1.12.0 ([1114229](https://github.com/DArtagan/pier/commit/1114229a501c133af0e6492105c4e8ad836a379f))
+* run on pi 1.9.0; /model shows and searches a model's label, and ranks by its rank, as pi does ([a759ba6](https://github.com/DArtagan/pier/commit/a759ba662024c4e260e25c1a62a20058551ccc34))
+* **tui:** ← on an empty editor is the one key for the resume dialogue; Ctrl+R removed ([#39](https://github.com/DArtagan/pier/issues/39)) ([6bc9b4b](https://github.com/DArtagan/pier/commit/6bc9b4b7245d5b3dce108c4ef5a44fd9e9dde2ca))
+
+
+### Bug Fixes
+
+* **deps:** pi-claude-code at 53f46bb: replayed turns keep their thinking, and a stabler prompt-cache prefix ([1114229](https://github.com/DArtagan/pier/commit/1114229a501c133af0e6492105c4e8ad836a379f))
+* **deps:** ws 8.23.2, for two remote denial-of-service fixes ([a759ba6](https://github.com/DArtagan/pier/commit/a759ba662024c4e260e25c1a62a20058551ccc34))
+* **deps:** ws 8.23.4, for two remote denial-of-service fixes; yaml 2.9.1 ([1114229](https://github.com/DArtagan/pier/commit/1114229a501c133af0e6492105c4e8ad836a379f))
+* **store:** copy the store before a Durable release raises a document's version ([a759ba6](https://github.com/DArtagan/pier/commit/a759ba662024c4e260e25c1a62a20058551ccc34))
+* **tui:** show a tool's diagnostics as plain lines, not Durable's &lt;harness&gt; block ([a759ba6](https://github.com/DArtagan/pier/commit/a759ba662024c4e260e25c1a62a20058551ccc34))
+* **tui:** thinking levels described without token counts, as pi 1.11.0 does ([1114229](https://github.com/DArtagan/pier/commit/1114229a501c133af0e6492105c4e8ad836a379f))
+
 ## [0.9.1](https://github.com/DArtagan/pier/compare/v0.9.0...v0.9.1) (2026-12-09)
 
 
