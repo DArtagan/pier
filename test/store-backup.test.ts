@@ -48,10 +48,6 @@ beforeEach(async () => {
 	await mkdir(state, { mode: 0o700 });
 	store = join(state, "pier.sqlite");
 	claude = await writeFakeClaude(dir);
-	// A model of pi-claude-code's own list. The default is one Claude Code has to name, and its
-	// answer is sometimes lost on a busy machine (AGENTS.md, "Working with pi-claude-code"): the
-	// daemon then stops before it opens the store.
-	await writeFile(join(dir, "config.yaml"), "model: claude-code/claude-opus-5-5\n");
 });
 afterEach(async () => {
 	await rm(dir, { recursive: true, force: true });
@@ -100,8 +96,8 @@ function pier(args: string[], when?: string, then: () => Promise<unknown> = asyn
 				PI_CLAUDE_CODE_COMMAND: claude,
 				// The model list the daemon asks for at startup is kept here, not in ~/.pi/agent.
 				PI_CODING_AGENT_DIR: join(dir, "agent"),
-				// Not the user's configuration, but `dir`'s.
-				PIER_CONFIG: join(dir, "config.yaml"),
+				// None of the user's configuration: a file that isn't there is the defaults.
+				PIER_CONFIG: join(dir, "no-config.yaml"),
 			},
 			stdio: ["ignore", "pipe", "pipe"],
 		});

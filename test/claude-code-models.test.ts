@@ -67,6 +67,16 @@ describe("Claude Code's models", () => {
 		expect(opus?.thinkingLevelMap?.off).toBeNull();
 	});
 
+	it("are asked for again when another refresh of pi's cut the first short", async () => {
+		const models = await runtime(OFFERED);
+		// As the one registering a provider starts, when it gets going after ours: pi ends ours, and says nothing.
+		const asked = refreshClaudeCodeModels(models);
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		await models.refresh({ allowNetwork: false });
+		expect(await asked).toBeUndefined();
+		expect(ids(models)).toContain("claude-opus-5-6");
+	});
+
 	it("are kept, so the next start has them though Claude Code can't be asked", async () => {
 		await refreshClaudeCodeModels(await runtime(OFFERED));
 		const models = await runtime("fail");

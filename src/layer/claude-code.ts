@@ -26,7 +26,23 @@ export async function loadClaudeCodeProvider(): Promise<Provider> {
 		join(dir, "src/provider.ts"),
 	);
 	scopeCwd();
-	return inConversationDirectories(createClaudeCodeProvider());
+	return inConversationDirectories(countingAnswers(createClaudeCodeProvider()));
+}
+
+/** How many times Claude Code has been asked for its models, and answered. */
+let answers = 0;
+
+/** `provider`, which counts its answers: pi says nothing of a refresh that never asked. */
+function countingAnswers(provider: Provider): Provider {
+	const refreshModels = provider.refreshModels?.bind(provider);
+	if (refreshModels === undefined) return provider;
+	return {
+		...provider,
+		refreshModels: async (context) => {
+			await refreshModels(context);
+			if (context.allowNetwork && !context.signal.aborted) answers += 1;
+		},
+	};
 }
 
 /**
@@ -40,16 +56,29 @@ export async function loadClaudeCodeProvider(): Promise<Provider> {
  * its output has ended, so an exit that comes first is never heard, and the discovery
  * waits for good (its own 20-second timer sees the process gone, and does nothing). It
  * happened to 4 of 160 discoveries run 16 at a time, none of 160 run one by one.
+ *
+ * Asked twice if need be. Registering the provider starts a refresh of pi's own, which nothing
+ * can wait for, and of two refreshes of a provider pi ends the earlier, without an error. On a
+ * busy machine that can be this one, and the daemon then refused to start: the default model
+ * was one only Claude Code knew. There's one such refresh, so a second question is answered.
  */
 export async function refreshClaudeCodeModels(models: ModelRuntime, deadlineMs = 30_000): Promise<string | undefined> {
-	const { aborted, errors } = await models.refresh({
-		providers: [CLAUDE_CODE_PROVIDER],
-		allowNetwork: true,
-		signal: AbortSignal.timeout(deadlineMs),
-	});
-	// An aborted refresh reports no error of its own.
-	if (aborted) return `no answer within ${deadlineMs / 1000} s`;
-	return errors.get(CLAUDE_CODE_PROVIDER)?.message;
+	const signal = AbortSignal.timeout(deadlineMs);
+	const before = answers;
+	for (let tries = 0; tries < 2; tries++) {
+		// biome-ignore lint/performance/noAwaitInLoops: the second only if the first wasn't asked
+		const { aborted, errors } = await models.refresh({
+			providers: [CLAUDE_CODE_PROVIDER],
+			allowNetwork: true,
+			signal,
+		});
+		// An aborted refresh reports no error of its own.
+		if (aborted) return `no answer within ${deadlineMs / 1000} s`;
+		const error = errors.get(CLAUDE_CODE_PROVIDER);
+		if (error !== undefined) return error.message;
+		if (answers > before) return undefined;
+	}
+	return "pi ended the question twice, for refreshes of its own";
 }
 
 let cwdScoped = false;

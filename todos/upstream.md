@@ -38,6 +38,20 @@ upstream, pier drops the workaround and the entry here goes.
   it, or the same one, would fit.
 - **Where.** `packages/durable` belongs to Mario (p3's `docs/process.md`).
 
+### pi: a models refresh that's cut short says so
+
+Found 2026-12-31, from tests that failed now and then in CI (pi 1.12.0).
+
+- **The gap.** Of two refreshes of a provider's models, pi ends the earlier one (pi-ai's
+  `Models.refresh`), and its result has neither `aborted` nor an error. And
+  `ModelRuntime.registerNativeProvider()` starts one that nothing can wait for. So a refresh
+  asked for just after can end without having asked, and look like one that worked.
+- **pier's workaround.** `refreshClaudeCodeModels` (`src/layer/claude-code.ts`) counts the
+  provider's answers, and asks again when there's none.
+- **The change.** A result that says a refresh was superseded, or a registration that can be
+  waited for.
+- **Where.** `earendil-works/pi`, `packages/ai` and `packages/coding-agent`.
+
 ### pi: export the theme controller and theme
 
 - **The gap.** pi's default "system" theme takes tool blocks' backgrounds from the

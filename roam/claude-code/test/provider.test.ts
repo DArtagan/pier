@@ -210,15 +210,16 @@ describe("Claude Code's models", () => {
 		assert.equal((await models()).length, 2);
 	});
 
-	it("are given up on past the deadline", { timeout: 60_000 }, async () => {
+	it("are given up on past the plugin's own deadline", async () => {
+		// A second of it, in this copy: pi-claude-code's own, 20 s, would come before the plugin's 30.
+		const edited = join(dir, "claude-code", "server.ts");
+		const source = await readFile(edited, "utf8");
+		const shortened = source.replace("DEADLINE_MS = 30_000;", "DEADLINE_MS = 1_000;");
+		assert.notEqual(shortened, source);
+		await writeFile(edited, shortened);
 		await behave("silent");
 		await start();
-		// Its own 20 seconds, or the plugin's 30.
-		await asOwner(async (ctx) => {
-			const { problem: said } = await claude(ctx);
-			for (let tries = 0; tries < 350 && said.value === ""; tries++) await sleep(100);
-			assert.match(said.value, /timed out|no answer within/u);
-		});
+		await problem(/claude gave no answer within 1 s/u);
 	});
 });
 
