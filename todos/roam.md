@@ -42,6 +42,11 @@ as an alpha (`@earendil-works/pi-roam` on npm). What it is: `docs/upstream.md`, 
   sync, that's fine with me."* It is: dotfiles' `pier.nix` is one module both hosts
   import, and Roam's sits beside it.
 
+- **Small plugins** (Will, 2026-12-30): *"I'd rather have smaller, more modular plugins, than
+  monoliths."* And what `pier roam` can do by itself needs no plugin. So each plugin does one
+  thing. `roam-environment.md` has the environment and the credentials in one: whether they
+  part is to be settled with him before it's built.
+
 Will, 2026-12-29:
 
 - **The direction**, as Claude proposed it, with `/fork` and `/tree` left out: *"Yes
