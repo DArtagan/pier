@@ -1,13 +1,17 @@
 # pier
 
-pi on [Pi Durable](https://earendil.com/posts/pi-durable): one daemon per host owns
-every pi session, and terminals (later web and phone) attach to it as thin clients.
+Pi on [Pi Durable](https://earendil.com/posts/pi-durable): one daemon per host owns
+every Pi session, and terminals (later web and phone) attach to it as thin clients.
 Like a pier: it stays put, and boats tie up and cast off.
 
+Pi is a trademark of Earendil Inc. This project is not affiliated with, endorsed by, or
+sponsored by Earendil Inc. (See Earendil's
+[Pi trademark policy](https://earendil.com/posts/pi-trademark-policy/).)
+
 **Status:** a deliberately thin slice, in daily use: a daemon, a Unix socket, and a
-terminal client drawn with pi's own components. Claude runs on a Durable Harness
+terminal client drawn with Pi's own components. Claude runs on a Durable Harness
 through Claude Code, with your Claude subscription, and survives a crash mid-tool, Esc,
-compaction and forks (pi 1.12.0). See [`todos/`](todos/) for what's next.
+compaction and forks (Pi 1.12.0). See [`todos/`](todos/) for what's next.
 
 ## Use
 
@@ -33,7 +37,7 @@ Alt+Enter queues a follow-up, and Alt+Up takes what's queued back into the edito
 is the one way to stop a run. Leaving is another thing, `/quit` (`/exit` too) or Ctrl+C
 on an empty editor (Ctrl+C clears one that isn't): it never stops a run, which goes on in the
 daemon until its final answer, for `pier resume <n>` to show. Up in an empty
-editor recalls the conversation's earlier messages, from every session, as in pi. When
+editor recalls the conversation's earlier messages, from every session, as in Pi. When
 the daemon restarts, the client reconnects and carries on where it left off. Queued
 messages stay above the editor until the run takes them in; the client's own lines
 ("new conversation #3", "compacting in the background", errors) go into
@@ -54,11 +58,11 @@ the working line while it lasts; `/resume`, `/tree` and `pier list` show the
 conversation as `blocked`; and the daemon logs it. A blocked background task holds
 nothing up and Esc doesn't reach it, so only the transcript and the log tell of it.
 
-Typing `/` opens pi's menu of commands, which more letters filter; a command's
+Typing `/` opens Pi's menu of commands, which more letters filter; a command's
 argument is picked from a menu of its own, with the arrows and Enter:
 
 - `/model` and `/thinking`: the models the daemon has credentials for, and the levels
-  the conversation's model supports (one it doesn't is clamped, as pi clamps it).
+  the conversation's model supports (one it doesn't is clamped, as Pi clamps it).
 - `/resume`: every conversation, grouped by state (below), each group newest first, and
   filtered as you type (every word must match; what's left stays in its groups). A
   conversation's forks share its row, with a count (`+2 forks`), and `/tree` picks
@@ -70,7 +74,7 @@ argument is picked from a menu of its own, with the arrows and Enter:
   editor** opens it, and Esc closes it; with a draft in the editor, ← moves the cursor
   as usual.
 - `/fork`: one of your messages. A new conversation starts with the history before it,
-  and the message goes back into the editor, as pi's `/fork` does.
+  and the message goes back into the editor, as Pi's `/fork` does.
 - `/tree`: the conversation's family of forks, from the root down, to switch between.
   A fork is shown by its first message of its own, with how many it has, its newest,
   and when it was last used. A fork from before the first message belongs to the family
@@ -78,33 +82,33 @@ argument is picked from a menu of its own, with the arrows and Enter:
   back to one reads its context from the cache (99.8%, measured by hand), as long as it's
   been idle under the hour pi-claude-code's cache entries last.
 
-The client runs fullscreen, on the alternate screen, as pi does by default: it scrolls
+The client runs fullscreen, on the alternate screen, as Pi does by default: it scrolls
 (PageUp, Ctrl+Home, Ctrl+End), jumps between your messages (Ctrl+Up, Ctrl+Down),
 searches (Ctrl+Shift+F), copies a mouse selection, and leaves the transcript in the
-terminal's scrollback when you leave. `--tui-mode regular`, pi's flag, draws it in the
+terminal's scrollback when you leave. `--tui-mode regular`, Pi's flag, draws it in the
 terminal's own scrollback instead.
 
-It looks like pi, as it's drawn by pi's components, in pi's theme, with your `theme`,
-`hideThinkingBlock` and `showHardwareCursor` from pi's `settings.json` (the last puts
+It looks like Pi, as it's drawn by Pi's components, in Pi's theme, with your `theme`,
+`hideThinkingBlock` and `showHardwareCursor` from Pi's `settings.json` (the last puts
 the terminal's own cursor in the editor, so a pane that loses focus shows none, or a
 hollow one when the terminal's window does):
 
-- **Model responses** with their thinking (Ctrl+T hides it), **tool calls** in pi's
+- **Model responses** with their thinking (Ctrl+T hides it), **tool calls** in Pi's
   coloured blocks (grey while running, green done, red failed), with edits as diffs and
   long output collapsed (Ctrl+O expands it), and **compaction summaries** (Ctrl+O too).
-- **pi's working line** in the editor's border while a run goes, and after each run a
+- **Pi's working line** in the editor's border while a run goes, and after each run a
   **run line**, with the facts pine-of-glass's cachemire prints: `◍ run: 3 turns · 9s ·
   read 5.8k (99.9% cached) · wrote 1.2k · out 0.1k`.
-- **A footer** as pi's: the conversation and directory; tokens, what its model
+- **A footer** as Pi's: the conversation and directory; tokens, what its model
   responses would have cost at API prices ("(sub)": you're on the plan), the context
   used, the model and thinking level; and the Claude plan's 5-hour and 7-day windows,
   as pi-quotas shows them.
 - A long outage leaves no hole: the client loads what it missed. `/earlier` loads older
   messages.
-- **Ctrl+Z** suspends the client to the shell, as pi's does, and `fg` brings it back;
+- **Ctrl+Z** suspends the client to the shell, as Pi's does, and `fg` brings it back;
   the daemon, and a run in it, carries on meanwhile.
 
-The terminal must answer pi's color query for tool blocks' backgrounds; a tmux pane no
+The terminal must answer Pi's color query for tool blocks' backgrounds; a tmux pane no
 client is showing may not, and then they're blank.
 
 pier says what Durable says (its README, "Concepts"): a **turn** is one model response
@@ -184,8 +188,8 @@ $XDG_STATE_HOME/pier/               the state ($PIER_STATE_DIR; default ~/.local
 
 The daemon also runs in the state directory, so Claude Code, started from it outside
 any conversation's directory, sees nothing of a project. pier writes nothing else. It
-reads its own configuration (below, "Configuration"), and pi's `~/.pi/agent` (models'
-settings and credentials, shared with classic pi); its log is the daemon's standard
+reads its own configuration (below, "Configuration"), and Pi's `~/.pi/agent` (models'
+settings and credentials, shared with classic Pi); its log is the daemon's standard
 error (the journal, under systemd).
 
 **The copies from before an upgrade.** A Durable release can change the store two
@@ -234,7 +238,7 @@ No file means the defaults.
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/DArtagan/pier/main/schemas/pier-config.schema.json
 model: claude-code/claude-opus-5-6   # provider/model, for new conversations
-thinking: high                       # one of pi's thinking levels
+thinking: high                       # one of Pi's thinking levels
 skills:                              # skill directories, absolute (below, "Skills")
   - /nix/store/…-ketch/share/skills/ketch
 tools:
@@ -246,7 +250,7 @@ tools:
 ```
 
 **YAML to write, JSON to check.** The file is YAML for people, and holds JSON only, as
-upstream's configuration files do (pi's `settings.json`, Roam's `pi.json`): it's read with
+upstream's configuration files do (Pi's `settings.json`, Roam's `pi.json`): it's read with
 YAML's JSON schema, so a bare word is a string unless it's `true`, `false`, `null` or a
 number (`yes`, `0x10` and dates stay strings), and a tag, an anchor or alias, a key that
 isn't a string, or a repeated key stops the daemon. What's read is checked against
@@ -277,7 +281,7 @@ that directory says about itself. pier reads three things from it:
 
 - **its environment**: what `direnv` exports for the directory, from the nearest
   `.envrc` at it or above it (below);
-- **its instructions**: the AGENTS.md files from `/` down to it (pi's walk);
+- **its instructions**: the AGENTS.md files from `/` down to it (Pi's walk);
 - **its skills**: `.agents/skills` and `.pi/skills` in it and each directory above it, up
   to the repository's root (below, "Skills").
 
@@ -405,7 +409,7 @@ and out of the transcript; only isolation would stop a deliberate use.
   - `claude-code.ts` loads Earendil's
     [pi-claude-code](https://github.com/earendil-works/pi-claude-code), the provider that
     sends requests through Claude Code (below);
-  - `prompt.ts` builds the system prompt from AGENTS.md files, found the way pi finds
+  - `prompt.ts` builds the system prompt from AGENTS.md files, found the way Pi finds
     them;
   - `skills.ts` lists the skills the model is offered (below);
   - `environment.ts` is the environment contract: the variables tool calls run with
@@ -424,8 +428,8 @@ and out of the transcript; only isolation would stop a deliberate use.
 - `scripts/` holds the tools pier's upkeep runs:
   - `gate/`, the gate: real Claude Code turns against a Durable Harness, each step in
     its own process so it can be killed;
-  - `update/`, the mechanical steps of a pi update (`docs/updating.md`): upstream's
-    clones and changelogs, pier's copies of pi, the wire format, and the live store on
+  - `update/`, the mechanical steps of a Pi update (`docs/updating.md`): upstream's
+    clones and changelogs, pier's copies of Pi, the wire format, and the live store on
     a copy, its way back included;
   - `environment/`, tool commands run as the environment contract does (above),
     outside any terminal: what works, what's kept out (`contract-check.mjs`), and what
@@ -435,7 +439,7 @@ and out of the transcript; only isolation would stop a deliberate use.
   - `generate-schemas.ts`, which writes `schemas/` (`npm run generate:schemas`).
 - `schemas/` holds the configuration file's JSON Schema, generated, and shipped in the
   package (above, "Configuration").
-- `bench/` holds measurements rerun at each pi update: `wire.ts`, what a conversation
+- `bench/` holds measurements rerun at each Pi update: `wire.ts`, what a conversation
   watch sends, and `transcript.ts`, the terminal client with a long transcript.
 - One-off measurements, a spec's research, go in `captures/` (AGENTS.md, "Captures"),
   and the spec's evidence quotes what they showed.
@@ -447,7 +451,7 @@ and out of the transcript; only isolation would stop a deliberate use.
   - `docs/vision.md` says what pier is for, and how it changes as Pi Roam does.
   - `docs/principles.md` holds the principles all work on pier keeps to.
   - `docs/releasing.md` says how release-please makes versions.
-  - `docs/updating.md` says how to move pier to a new pi release, and its dependencies
+  - `docs/updating.md` says how to move pier to a new Pi release, and its dependencies
     with it.
   - `docs/history.md` records Will's decisions, the gate's findings and the wrong
     turns.
@@ -476,14 +480,14 @@ SQLite storage, and every event (`transcript.jsonl`).
 pier talks to Claude with Earendil's pi-claude-code. It sends each request through
 `claude -p`, on Claude Code's own login, so it uses your Claude subscription. Claude
 Code only talks to the model; Durable runs the tools. It's a plain pi-ai provider,
-registered with `ModelRuntime.registerNativeProvider()`, so it needs nothing from pi's
+registered with `ModelRuntime.registerNativeProvider()`, so it needs nothing from Pi's
 extension API. Its models are `claude-code/<model>`.
 
 **Its models are what your Claude Code offers.** pi-claude-code's own list stops at the
 models it knew when it was written, so the daemon asks Claude Code which it offers each
-time it starts, as pi does, and logs them ("Claude Code's models: …"). A new model
+time it starts, as Pi does, and logs them ("Claude Code's models: …"). A new model
 arrives with a Claude Code that knows it, at the daemon's next start. Each takes its
-name, price and context window from pi's own list of Anthropic's models, so a model pi
+name, price and context window from Pi's own list of Anthropic's models, so a model Pi
 doesn't know yet is listed with a price of $0 and a 200k window. The answer is kept in
 `~/.pi/agent/models-store.json`, for when Claude Code can't be asked. The default,
 `claude-code/claude-opus-5-6`, needs Claude Code 2.1.354 or later; with an older one
@@ -494,7 +498,7 @@ Things a host must know, all found by the gate:
 - **Release each conversation's warm Claude Code process.** pi-claude-code keeps one
   per conversation for straight continuations, and frees it when pi-ai's
   `cleanupSessionResources(sessionId)` is called with the conversation's provider
-  session id. pi does that when a session ends. Durable does it only when the Harness
+  session id. Pi does that when a session ends. Durable does it only when the Harness
   closes, so pier's daemon also does it once a conversation has idled for five
   minutes.
 - **Claude Code would run in the host's directory**, which it reports to the model as
@@ -508,7 +512,7 @@ Things a host must know, all found by the gate:
 - **The prompt cache** survives an idle conversation for up to an hour: every entry is
   written with a 1-hour lifetime.
 
-pier first used pi-claude-bridge instead, through a shim standing in for pi's extension
+pier first used pi-claude-bridge instead, through a shim standing in for Pi's extension
 API. It's in git history, and `docs/history.md` records what it took.
 
 ## Skills
@@ -530,14 +534,14 @@ request, so a change shows on the next one:
   repository, only its own directory.
 
 When two skills share a name, the project's wins, then the nearer directory, then the
-earlier one in the list. pier reads nothing of classic pi's for skills: not
-`~/.pi/agent/skills`, not `settings.json`, not pi packages. Without `skills`, only
+earlier one in the list. pier reads nothing of classic Pi's for skills: not
+`~/.pi/agent/skills`, not `settings.json`, not Pi packages. Without `skills`, only
 projects' skills are offered.
 
 **No trust check.** A project's skills load without asking, as its AGENTS.md does. A
 repository you open can put instructions in the prompt either way, and a prompt on
 skills alone would protect little.
-agentskills.io suggests gating them on trust, as classic pi does. Isolating what a
+agentskills.io suggests gating them on trust, as classic Pi does. Isolating what a
 conversation can reach is the place to revisit this.
 
 ## Known gaps
@@ -550,13 +554,13 @@ conversation can reach is the place to revisit this.
 - The socket is chmodded to 0600 just after it starts listening; in its 0700 directory
   that gap doesn't matter.
 - A project's skills load without asking, as its AGENTS.md does (below, "Skills").
-- Images show only as pi's placeholders (`[Image: [image/png] 64x64]`): Alacritty has
+- Images show only as Pi's placeholders (`[Image: [image/png] 64x64]`): Alacritty has
   no image protocol, and pi-tui shows none under tmux. Claude sees them: by hand, it read
   a PNG and named its colour.
 
 ## Versions
 
-pi's packages are pinned exactly in `package.json`, all to one release (1.12.0). Pi
+Pi's packages are pinned exactly in `package.json`, all to one release (1.12.0). Pi
 Durable is experimental, and breaking changes land in minor and even patch releases,
 so bump them together and deliberately, as `docs/updating.md` says.
 
@@ -579,9 +583,9 @@ restore; going back to one older than that means putting the copy in place by ha
 (stop the daemon, copy it over `pier.sqlite`, and delete `pier.sqlite-wal` and
 `pier.sqlite-shm` beside it).
 
-pier doesn't follow the pi that nixpkgs ships. Its packages come
+pier doesn't follow the Pi that nixpkgs ships. Its packages come
 from its own lockfile, so nothing ties the two together. What pier shares with classic
-pi is `~/.pi/agent`: settings and credentials.
+Pi is `~/.pi/agent`: settings and credentials.
 
 pi-claude-code isn't on npm. It's pinned to a commit, as a GitHub tarball
 (`codeload.github.com`), so installs need no git and no SSH key.

@@ -4,6 +4,9 @@ Claude's models in Pi Roam, through the `claude` command on the Pi's machine and
 Claude subscription pays. It's Earendil's [pi-claude-code](https://github.com/earendil-works/pi-claude-code),
 unmodified, at the commit pier pins: Claude Code only talks to the model, and Roam runs the tools.
 
+Pi is a trademark of Earendil Inc. This project is not affiliated with, endorsed by, or sponsored by Earendil Inc.
+(See Earendil's [Pi trademark policy](https://earendil.com/posts/pi-trademark-policy/).)
+
 ## What it adds
 
 - **A model provider, "Claude Code"** (`pier.claude-code.models`), made by the plugin at Global: every session may
