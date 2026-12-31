@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.11.0](https://github.com/DArtagan/pier/compare/v0.10.0...v0.11.0) (2026-12-31)
+
+
+### Features
+
+* **roam:** `pier roam`, the terminal client on Pi Roam ([b258989](https://github.com/DArtagan/pier/commit/b2589892a5114ecb0b5c5d7daf3c3c18dd69bd16))
+* **roam:** Claude in Pi Roam through pi-claude-code, as a plugin ([#42](https://github.com/DArtagan/pier/issues/42)) ([757e58d](https://github.com/DArtagan/pier/commit/757e58d22e67fa7414b96d2c6db50487fd2dae13))
+
+
+### Bug Fixes
+
+* a conversation whose directory is gone, as after a worktree is removed, says so instead of hanging ([b258989](https://github.com/DArtagan/pier/commit/b2589892a5114ecb0b5c5d7daf3c3c18dd69bd16))
+* the daemon no longer refuses to start when pi cuts short its question for Claude Code's models ([b258989](https://github.com/DArtagan/pier/commit/b2589892a5114ecb0b5c5d7daf3c3c18dd69bd16))
+* **tui:** a message that couldn't be sent goes back into the editor ([b258989](https://github.com/DArtagan/pier/commit/b2589892a5114ecb0b5c5d7daf3c3c18dd69bd16))
+
 ## [0.10.0](https://github.com/DArtagan/pier/compare/v0.9.1...v0.10.0) (2026-12-30)
 
 
