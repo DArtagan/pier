@@ -19,7 +19,7 @@ import * as durable from "@earendil-works/pi-durable";
 import { createRegistry, Harness } from "@earendil-works/pi-durable";
 import { applySqliteMigrations, SQLITE_MIGRATIONS } from "@earendil-works/pi-durable/storage/sqlite";
 import { openNodeSqliteDatabase, openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	backupBeforeUpgrade,
 	backupsOf,
@@ -38,6 +38,9 @@ let dir: string;
 let state: string;
 let store: string;
 let claude: string;
+
+// A test may run several daemons, one after another: past vitest's 5 s on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 beforeEach(async () => {
 	dir = await mkdtemp(join(tmpdir(), "pier-store-backup-"));

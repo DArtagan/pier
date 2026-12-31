@@ -36,6 +36,28 @@ it costs Will, and what's known. It isn't a plan.
   they do in pier, through `bash`. Tools of their own are a choice for later, and the first
   one decides on code mode (`docs/upstream.md`).
 
+## The terminal client (`pier roam`)
+
+- **Approvals and questions can't be answered in it** (Will, 2026-12-30: *"let's add this to the
+  roam-later list"*). When Roam waits for a person, the client says so once, with the page's
+  address, and `/resume` shows the session as waiting (◆). Neither was tried with a real one.
+  Answering would take drawing Roam's requests in the terminal: `SessionRequests` and
+  `Request` in `/v1` list and hold them (read by name only).
+- **Its sign-in is called "A browser"** in Roam's list of sign-ins. Roam names one from the
+  request's `User-Agent`, by the browsers and systems it knows (`browser-label.ts`, 1.12.0), as
+  it makes it, and offers nothing to rename it after. So a plugin couldn't add a name to
+  pier's sign-in, only make another in its place. Left as it is (Will, 2026-12-30: *"If it
+  could be something that strictly augments but doesn't duplicate: that would be interesting.
+  Otherwise I'm okay with keeping this status quo"*). What would do: Roam taking a name from
+  the client, or letting one be renamed.
+- **A blocked task looks like work.** When Durable can't run a task (its plugin was removed, or a
+  newer Roam started it), pier says so and why; here the session just stays "working". Roam's page
+  shows it: Session Info, Tasks. That comes from the Debug plugin's own object, which isn't in
+  `/v1`. A small plugin of ours could serve it, as Debug does (`observeTaskGraph`, on
+  `/v1/worker/harness`), and the client already draws blocked tasks for the daemon. Better: Roam's
+  session summary says it, which would be a request upstream. Claude's proposal: neither,
+  until a session has been stuck this way.
+
 ## Upkeep
 
 - **`scripts/update/` doesn't know Roam.** It clones pi's `main`, but compares nothing in

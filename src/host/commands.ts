@@ -16,6 +16,7 @@ import {
 	type SlashCommand,
 } from "@earendil-works/pi-tui";
 import { type ConversationState, STATE_MARKS } from "../layer/conversation.ts";
+import type { Backend } from "./connection.ts";
 import type { ConversationSummary, ModelSummary } from "./protocol.ts";
 
 /** The commands whose argument is picked from a menu; without one, the menu opens. */
@@ -77,6 +78,8 @@ export interface CommandSource {
 	userMessages(): readonly { id: EntryId; text: string }[];
 	/** The directory the client runs in. */
 	cwd: string;
+	/** What's behind the client (`Backend`): by default, all of the commands as they are, and numbers shown. */
+	backend?: Pick<Backend, "numbered" | "without" | "descriptions">;
 	/**
 	 * Called with the row of the dialogue to highlight when it opens (`/resume ` with nothing
 	 * typed), as `backTo` picks it. The menu doesn't exist yet when it's called;
@@ -158,7 +161,12 @@ export function family(
 
 /** pi's autocomplete, with pier's commands and their arguments' completions. */
 export function commandCompletions(source: CommandSource): CombinedAutocompleteProvider {
-	const commands = COMMANDS.map((command): SlashCommand => ({ ...command }));
+	const { backend } = source;
+	const numbered = backend?.numbered ?? true;
+	const commands = COMMANDS.filter(({ name }) => backend?.without.has(name) !== true).map((command): SlashCommand => {
+		const description = backend?.descriptions[command.name];
+		return { ...command, ...(description === undefined ? {} : { description }) };
+	});
 	const complete = (name: string, completions: NonNullable<SlashCommand["getArgumentCompletions"]>) => {
 		const command = commands.find((each) => each.name === name);
 		if (command !== undefined) command.getArgumentCompletions = completions;
@@ -210,13 +218,14 @@ export function commandCompletions(source: CommandSource): CombinedAutocompleteP
 		const numberWidth = Math.max(0, ...rows.map((row) => `#${row.lead.number}`.length));
 		// Filtered, the rows stay in their groups, best match first within each, so the
 		// conversations not done still come first, and the counter can count them.
-		const found = groupedFilter(rows, prefix);
+		const found = groupedFilter(rows, prefix, numbered);
 		source.counted?.(found.filter((row) => row.lead.state !== "done").length, found.length);
 		if (found.length === 0) return null;
 		return found.map((row) => {
 			const { lead } = row;
 			const mark = lead.state === undefined ? " " : STATE_MARKS[lead.state];
-			const main = `${mark} ${`#${lead.number}`.padEnd(numberWidth)}  ${displayName(row)}`;
+			const number = numbered ? `${`#${lead.number}`.padEnd(numberWidth)}  ` : "";
+			const main = `${mark} ${number}${displayName(row)}`;
 			const forks = row.members.length - 1;
 			const more = [
 				row.members.some((each) => each.number === current) ? "current" : undefined,
@@ -357,8 +366,8 @@ export function arrange(conversations: readonly ConversationSummary[]): Dialogue
 }
 
 /** `rows` that match what's typed, every word, in their groups' order, the best match first within each. */
-function groupedFilter(rows: readonly DialogueRow[], prefix: string): DialogueRow[] {
-	const found = fuzzyFilter([...rows], prefix, rowSearchText);
+function groupedFilter(rows: readonly DialogueRow[], prefix: string, numbered: boolean): DialogueRow[] {
+	const found = fuzzyFilter([...rows], prefix, (row) => rowSearchText(row, numbered));
 	const group = (row: DialogueRow) => groupOf(row.lead);
 	// `sort` is stable: within a group, the filter's order stands.
 	return found.sort((a, b) => group(a) - group(b));
@@ -429,18 +438,27 @@ export function displayName(row: DialogueRow): string {
 	return oneLine(named ?? row.lead.title ?? "(empty)", 80);
 }
 
+/** The conversations whose name has every word of `words`; only those it's the whole of, if any are. */
+export function byName(conversations: readonly ConversationSummary[], words: string): ConversationSummary[] {
+	const wanted = words.toLowerCase().trim();
+	const nameOf = (each: ConversationSummary) => (each.name ?? "").toLowerCase();
+	const whole = conversations.filter((each) => nameOf(each) === wanted);
+	if (whole.length > 0) return whole;
+	return conversations.filter((each) => wanted.split(/\s+/u).every((word) => nameOf(each).includes(word)));
+}
+
 /**
  * `pier list`'s lines, a family of forks to a line in the dialogue's order: the state's
- * mark, the number, the name or first message, how many forks, and with `all`, the directory.
+ * mark, the number (if `numbered`), the name or first message, how many forks, and with
+ * `all`, the directory.
  */
-export function listLines(conversations: readonly ConversationSummary[], all: boolean): string[] {
+export function listLines(conversations: readonly ConversationSummary[], all: boolean, numbered = true): string[] {
 	return arrange(conversations).map((row) => {
 		const { lead } = row;
 		const mark = lead.state === undefined ? " " : STATE_MARKS[lead.state];
 		const forks = row.members.length - 1;
 		const parts = [
-			`${mark} #${lead.number}`,
-			displayName(row),
+			...(numbered ? [`${mark} #${lead.number}`, displayName(row)] : [`${mark} ${displayName(row)}`]),
 			...(forks === 0 ? [] : [`+${forks} fork${forks === 1 ? "" : "s"}`]),
 			...(all && lead.cwd !== undefined ? [lead.cwd] : []),
 		];
@@ -452,9 +470,9 @@ export function listLines(conversations: readonly ConversationSummary[], all: bo
  * What typing in the dialogue matches a row against: every member's number, name and first
  * message, the done reason, the directory and the state's word.
  */
-function rowSearchText(row: DialogueRow): string {
+function rowSearchText(row: DialogueRow, numbered: boolean): string {
 	return [
-		...row.members.map((each) => `#${each.number} ${each.name ?? ""} ${each.title ?? ""}`),
+		...row.members.map((each) => `${numbered ? `#${each.number} ` : ""}${each.name ?? ""} ${each.title ?? ""}`),
 		row.lead.done?.reason ?? "",
 		row.lead.cwd ?? "",
 		row.lead.state ?? "",

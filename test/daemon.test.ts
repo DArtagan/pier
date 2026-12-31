@@ -97,6 +97,13 @@ describe("daemon", () => {
 		return { client: connected, conversation: new AttachedConversation(connected) };
 	}
 
+	/** Another directory than `dir`, there as a pane's own is. */
+	async function anotherDirectory(): Promise<string> {
+		const path = join(dir, "elsewhere");
+		await mkdir(path, { recursive: true });
+		return path;
+	}
+
 	/** Resolves with the first view that satisfies `predicate`. */
 	function until(conversation: AttachedConversation, predicate: (view: TranscriptView) => boolean) {
 		return new Promise<TranscriptView>((resolve) => {
@@ -544,7 +551,7 @@ describe("daemon", () => {
 		const first = conversation.id;
 		await connected.request("submit", { text: "first conversation" });
 		await until(conversation, answered("one"));
-		await conversation.attach({ kind: "new" }, join(dir, "elsewhere"));
+		await conversation.attach({ kind: "new" }, await anotherDirectory());
 		await connected.request("submit", { text: "second conversation" });
 		await until(conversation, answered("two"));
 
@@ -761,6 +768,17 @@ describe("daemon", () => {
 		await until(conversation, answered("still attached"));
 	});
 
+	it("starts no conversation in a directory that's gone, nor in one above it", async () => {
+		await start([]);
+		const { client: connected, conversation } = await client();
+		const gone = join(dir, "worktree");
+		await expect(conversation.attach({ kind: "new" }, gone)).rejects.toThrow(/this directory is gone/u);
+		await expect(conversation.attach({ kind: "continue" }, gone)).rejects.toThrow(/this directory is gone/u);
+		await conversation.attach({ kind: "new" }, dir);
+		expect(conversation.number).toBe(1);
+		connected.close();
+	});
+
 	it("stops reconnecting when told to, or when a daemon refuses", async () => {
 		const stop = new AbortController();
 		const waiting = connectWhenUp(socketPath, { signal: stop.signal, firstDelayMs: 10 });
@@ -947,7 +965,7 @@ describe("daemon", () => {
 		await until(conversation, answered("answered"));
 		await conversation.attach({ kind: "new" }, dir);
 		const empty = conversation.id;
-		await conversation.attach({ kind: "new" }, join(dir, "elsewhere"));
+		await conversation.attach({ kind: "new" }, await anotherDirectory());
 
 		const { conversations } = await connected.request("list", {});
 		expect(conversations.map((summary) => summary.id)).toEqual([used]);
@@ -979,7 +997,7 @@ describe("daemon", () => {
 		// Not one in another directory, nor one with a message in it.
 		await connected.request("submit", { text: "something" });
 		await until(conversation, answered("answered"));
-		await conversation.attach({ kind: "new" }, join(dir, "elsewhere"));
+		await conversation.attach({ kind: "new" }, await anotherDirectory());
 		const elsewhere = conversation.id;
 		await conversation.attach({ kind: "new" }, dir);
 		expect([left.id, elsewhere]).not.toContain(conversation.id);

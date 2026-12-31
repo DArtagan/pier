@@ -147,6 +147,11 @@ describe("the pane's title", () => {
 		expect(paneTitle(3, undefined, undefined)).toBe("#3");
 		expect(paneTitle(3, "Named", "done")).toBe("#3 Named ✓");
 	});
+
+	it("has no number for a conversation known by its name", () => {
+		expect(paneTitle(null, "Named", "working")).toBe("Named ●");
+		expect(paneTitle(null, undefined, undefined)).toBe("new session");
+	});
 });
 
 describe("the bell", () => {

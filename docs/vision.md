@@ -54,7 +54,7 @@ What Roam is now is in `docs/upstream.md`, "Earendil's direction".
 The two jobs that last and the one that doesn't live apart:
 
 - **`src/layer/`** is what carries over to Pi Roam, as plugins: the provider
-  (`claude-code.ts`, with `ConversationDirectories`), and the environment contract with
+  (`claude-code.ts`; `claude-code-directories.ts`, which the plugin shares), and the environment contract with
   its credentials (`environment.ts`, `credentials.ts`). Roam has its own prompt and
   skills, in place of `prompt.ts` and `skills.ts`. The layer may use pi's and Durable's
   packages, never the host: `test/layer.test.ts` fails if it imports anything from

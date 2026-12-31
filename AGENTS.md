@@ -41,8 +41,8 @@ shows exactly what changed, and fails loudly when its text doesn't match.
   measures the prompt cache; `PIER_GATE_IDLE_MINUTES=0` skips it). Run it when the
   provider, pi's version, or how pier drives the Harness changes, not as a matter of
   routine. It runs on an agent dir of its own (`PI_CODING_AGENT_DIR`).
-- `npm run test:roam`: the Roam plugins in `roam/`, offline, in Roam's own test server
-  (`node:test`, not vitest). `npm run gate:roam`: the Claude Code plugin against the real
+- `npm run test:roam`: the Roam plugins in `roam/` and the client of `pier roam`
+  (`test/roam/`), offline, in Roam's own test server (`node:test`, not vitest). `npm run gate:roam`: the Claude Code plugin against the real
   Claude Code, about ten Opus turns, on Node 26.15.1 or newer. Run it when pi-claude-code's
   commit, Roam's version or that plugin changes.
 - **Larger changes go on a branch in a worktree under `.worktrees/`** (gitignored):
@@ -116,11 +116,26 @@ shows exactly what changed, and fails loudly when its text doesn't match.
 - A plugin imports Roam's `/v1` API alone. Its build refuses Chord, Durable's own tools,
   `import()`, `import.meta` and `process`-relative files, so an npm package that uses them
   is bundled first (`scripts/roam/bundle.ts` says how, for pi-claude-code).
+- What the plugin shares with pier's daemon is in `src/layer/`, and reaches it through that
+  bundle, since a plugin's folder has to hold all it imports: change it there, not in `roam/`.
 - A session, or a project under default settings that name a model, is refused until the
   model's provider has listed it: tests wait for the list first.
 - `apply` reloads a plugin whose built code changed: a comment alone changes nothing.
 - `testServer` can't load a plugin from inside this repository, which has Roam in its
   `node_modules`: tests copy it to a folder of its own.
+
+## Working on `pier roam`
+
+- **Only `src/layer/roam/api.ts` imports Roam.** Another import of it would compile, and fail in
+  the package, which has no Roam.
+- **Entry ids are a session's own:** every session has a store, and its ids start over.
+- **A list member** (`listOf`: a workspace's `children`, an agent's `settings`) has a value only
+  while it's followed: `until`, a watch, or the hold's `follow`.
+- **An archived session's holders aren't told.** Its row leaves its parent's `children`.
+- **To try it by hand**, a Roam of your own touches no other: `pi-roam --dir <folder> start
+  --port <n>` on Node 26.15.1, with `roam/claude-code/` in the folder's `plugins/` (after
+  `npm run bundle:roam`), and `PIER_ROAM_DIR=<folder> npm run pier -- roam`. Set
+  `PIER_STATE_DIR` too.
 
 ## Specs
 

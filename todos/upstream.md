@@ -38,6 +38,20 @@ upstream, pier drops the workaround and the entry here goes.
   it, or the same one, would fit.
 - **Where.** `packages/durable` belongs to Mario (p3's `docs/process.md`).
 
+### pi: a models refresh that's cut short says so
+
+Found 2026-12-31, from tests that failed now and then in CI (pi 1.12.0).
+
+- **The gap.** Of two refreshes of a provider's models, pi ends the earlier one (pi-ai's
+  `Models.refresh`), and its result has neither `aborted` nor an error. And
+  `ModelRuntime.registerNativeProvider()` starts one that nothing can wait for. So a refresh
+  asked for just after can end without having asked, and look like one that worked.
+- **pier's workaround.** `refreshClaudeCodeModels` (`src/layer/claude-code.ts`) counts the
+  provider's answers, and asks again when there's none.
+- **The change.** A result that says a refresh was superseded, or a registration that can be
+  waited for.
+- **Where.** `earendil-works/pi`, `packages/ai` and `packages/coding-agent`.
+
 ### pi: export the theme controller and theme
 
 - **The gap.** pi's default "system" theme takes tool blocks' backgrounds from the
@@ -61,10 +75,11 @@ upstream, pier drops the workaround and the entry here goes.
   tells the model that's its working directory. In a daemon serving conversations in
   many directories, that's the daemon's, and Claude noticed it didn't match the
   conversation's (`docs/history.md`). Nothing in a pi-ai request carries a directory.
-- **pier's workaround.** `src/layer/claude-code.ts`: `ConversationDirectories`
-  records each conversation's directory by its provider session id, and the provider
-  runs each request with `process.cwd()` patched, inside an `AsyncLocalStorage`
-  scope, to answer it. About 60 lines; it patches a process global.
+- **pier's workaround.** `src/layer/claude-code-directories.ts`, for the daemon and the Roam
+  plugin: an extension records each conversation's directory by its provider session id, and the provider
+  runs each request inside an `AsyncLocalStorage` scope, where `process.cwd()` answers it:
+  patched in the daemon, a process global, and replaced as the plugin is bundled. About 60
+  lines.
 - **The change.** A provider option, or a request option, for the directory Claude
   Code runs in: a `cwd` in pi-claude-code's options, or a resolver from the session
   id.
@@ -97,17 +112,23 @@ is made, and kept"; `captures/cwd/`).
 
 Found 2026-12-29 and 2026-12-30, building pier's and Roam's use of it at `53f46bb`.
 
-- **The gaps.** Two, both in how it follows a process's end:
+- **The gaps.** Three, all in how it follows a process's end:
+  - A request whose Claude Code can't start never ends, as in a directory that's gone (a
+    removed worktree): the spawn's error is kept, and nothing reads it while the request
+    waits for output. Every time, not by chance.
   - Its model discovery listens for Claude Code's exit only once the output has ended. An
     exit that came first is never heard, and the discovery waits for good (4 of 160, run 16
     at a time).
   - Its cleanup for a session starts closing Claude Code and doesn't wait
     (`registerSessionResourceCleanup`, `void closeClaudeProcesses(…)`). A host that ends just
     after leaves a folder in `/tmp` with the system prompt in it, one for each time.
-- **The workarounds.** A deadline around the discovery (`refreshClaudeCodeModels`;
+- **The workarounds.** A request whose directory is gone ends with an error, as the directory
+  is asked for (`src/layer/claude-code-directories.ts`); a start that fails
+  otherwise still waits. A deadline around the
+  discovery (`refreshClaudeCodeModels`;
   `roam/claude-code/server.ts`), and in the Roam plugin a temporary folder of its own, which
-  it removes (`runtime.ts`). pier's daemon has only the first.
-- **The change.** Listen for the exit from the start; and a `closeClaudeProcesses()` that the
+  it removes (`runtime.ts`). pier's daemon has only the first two.
+- **The change.** Fail the request on the spawn's error; listen for the exit from the start; and a `closeClaudeProcesses()` that the
   package exports, for a host to wait on.
 - **Where.** `earendil-works/pi-claude-code`.
 

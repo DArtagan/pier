@@ -13,10 +13,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	CLAUDE_CODE_PROVIDER,
 	ConversationDirectories,
-	inConversationDirectories,
 	loadClaudeCodeProvider,
+	scopeCwd,
 } from "../src/layer/claude-code.ts";
+import { inConversationDirectories } from "../src/layer/claude-code-directories.ts";
 import { createPrompt } from "../src/layer/prompt.ts";
+import { writeFakeClaude } from "./fake-claude.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -90,6 +92,7 @@ describe("conversation directories", () => {
 		};
 		faux.setResponses([answer, answer]);
 		const models = createModels();
+		scopeCwd();
 		models.setProvider(inConversationDirectories(faux.provider));
 		const registry = createRegistry();
 		registry.install(ConversationDirectories);
@@ -109,6 +112,37 @@ describe("conversation directories", () => {
 		}
 		expect(seen).toEqual(dirs);
 		expect(dirs).not.toContain(process.cwd());
+	});
+
+	it("ends a request in a directory that's gone, with why, and asks Claude nothing", async () => {
+		// pi-claude-code itself, with a fake Claude Code that has a login and fails any request.
+		const home = await mkdtemp(join(tmpdir(), "pier-cwd-gone-"));
+		const command = process.env.PI_CLAUDE_CODE_COMMAND;
+		process.env.PI_CLAUDE_CODE_COMMAND = await writeFakeClaude(home);
+		const cwd = join(home, "worktree");
+		const models = createModels();
+		models.setProvider(await loadClaudeCodeProvider());
+		const registry = createRegistry();
+		registry.install(ConversationDirectories);
+		const harness = await Harness.open(new MemoryStorage(), { models, registry }, context);
+		try {
+			const model = { provider: CLAUDE_CODE_PROVIDER, modelId: "claude-opus-5-5" };
+			const conversation = await harness.createConversation(
+				{ ownership: { kind: "ownerless" }, agent: { model, cwd } },
+				context,
+			);
+			await (await conversation.submit({ type: "input", content: "hi" }, context)).wait(context);
+			const { items } = await conversation.entries({ order: "descending" }, 1, undefined, context);
+			expect(items[0]?.model?.[0]).toMatchObject({
+				stopReason: "error",
+				errorMessage: expect.stringContaining(`the working directory is gone: ${cwd}.`),
+			});
+		} finally {
+			await harness.close(context);
+			if (command === undefined) delete process.env.PI_CLAUDE_CODE_COMMAND;
+			else process.env.PI_CLAUDE_CODE_COMMAND = command;
+			await rm(home, { recursive: true, force: true });
+		}
 	});
 });
 

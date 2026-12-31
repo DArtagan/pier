@@ -234,7 +234,13 @@ In order, cheapest first; stop and fix at the first failure.
    Claude: a daemon resumes every run the copy caught mid-way, and an update done in
    pier itself is one (tried 2026-11-29: the run's generation failed at once, "Claude
    Code status check failed", and its bash call was interrupted, in the copy only).
-4. **The Roam plugin's gate**, `npm run gate:roam`, on the Node Roam needs, for the same
+4. **`pier roam`**, `npm run test:roam`, and by hand on a Roam of the new version (`AGENTS.md`,
+   "Working on `pier roam`"): the tests sign in as Roam's test server does, not over its
+   private socket. That socket and the owner link aren't in `/v1`, so read their changes:
+   `git diff v<old> v<new> -- apps/roam/src/local-socket.ts apps/roam/plugins/sign-in`. The
+   client and the hosts' Roam go to the new version together.
+
+   **The Roam plugin's gate**, `npm run gate:roam`, on the Node Roam needs, for the same
    changes as the gate below. `PIER_GATE_IDLE_MINUTES=6` adds the idle.
 
    **The gate**, `npm run gate`, in the devenv shell: required for a pi bump, a

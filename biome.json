@@ -59,7 +59,7 @@
 			"linter": { "rules": { "suspicious": { "useExpect": "off" } } }
 		},
 		{
-			"includes": ["roam/*/test/**"],
+			"includes": ["roam/*/test/**", "test/roam/**"],
 			"linter": {
 				"rules": {
 					"performance": { "noAwaitInLoops": "off" },

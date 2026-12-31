@@ -4,7 +4,8 @@
 // a server of many sessions, so the bundle answers each:
 //
 //   - pi-ai: a plugin takes the one Roam runs, from Roam's API. `@earendil-works/pi-ai`
-//     becomes `@earendil-works/pi-roam/v1/<facet>`, which exports pi-ai's root whole.
+//     becomes `@earendil-works/pi-roam/v1/<facet>`, which exports pi-ai's root whole. So does
+//     Durable, for what pier's daemon and the plugin share (below).
 //   - `@earendil-works/pi-ai/providers/all`, which the API doesn't export: read here for
 //     Anthropic's models, and written into the bundle as data.
 //   - `import.meta.url`, by which it finds the script it runs as Claude Code's MCP server:
@@ -13,6 +14,10 @@
 //     directory of the conversation a request is for.
 //   - `tmpdir`, where it leaves folders behind when a worker stops: `runtime.ts` answers it
 //     with a folder it removes.
+//
+// The worker's also takes in what the plugin shares with pier's daemon
+// (src/layer/claude-code-directories.ts): a plugin's folder holds all it imports, so it can't
+// import from src/ itself.
 //
 // One bundle per facet, since each imports its own part of Roam's API. They're generated,
 // not committed; their types are (roam/claude-code/pi-claude-code.*.d.ts).
@@ -23,7 +28,9 @@ import { getBuiltinModels } from "@earendil-works/pi-ai/providers/all";
 import { build, type Plugin } from "esbuild";
 
 const FACETS = ["server", "worker"] as const;
-const plugin = resolve(import.meta.dirname, "..", "..", "roam", "claude-code");
+const root = resolve(import.meta.dirname, "..", "..");
+const plugin = join(root, "roam", "claude-code");
+const directories = join(root, "src", "layer", "claude-code-directories.ts");
 const source = join(
 	dirname(createRequire(import.meta.url).resolve("@earendil-works/pi-claude-code/package.json")),
 	"src",
@@ -31,20 +38,22 @@ const source = join(
 
 // esbuild runs these filters in Go, which has no `u` flag.
 // biome-ignore-start lint/style/useUnicodeRegex: as above
-const PI_AI = /^@earendil-works\/pi-ai$/;
+const PI = /^@earendil-works\/pi-(?:ai|durable)$/;
 const PI_AI_MODELS = /^@earendil-works\/pi-ai\/providers\/all$/;
 const OS = /^node:os$/;
 const ANY = /.*/;
 // biome-ignore-end lint/style/useUnicodeRegex: as above
 
-/** Resolves pi-ai as the facet's part of Roam's API, and its built-in models as data. */
-function piAi(facet: (typeof FACETS)[number]): Plugin {
+/** Resolves pi-ai and Durable as the facet's part of Roam's API, and pi-ai's built-in models as data. */
+function roamsOwn(facet: (typeof FACETS)[number]): Plugin {
 	return {
-		name: "pi-ai",
+		name: "roams-own",
 		setup(builder) {
-			builder.onResolve({ filter: PI_AI }, () => ({
+			builder.onResolve({ filter: PI }, () => ({
 				path: `@earendil-works/pi-roam/v1/${facet}`,
 				external: true,
+				// So an import nothing uses goes: the server's part of the API has none of Durable's hooks.
+				sideEffects: false,
 			}));
 			builder.onResolve({ filter: PI_AI_MODELS }, () => ({
 				path: "models",
@@ -74,7 +83,8 @@ export async function bundle(): Promise<void> {
 						'export { closeClaudeProcesses, discoverClaudeModels, getClaudeStatus } from "./claude-cli.ts";',
 						'export { modelFromDiscovery } from "./model-catalog.ts";',
 						'export { createClaudeCodeProvider } from "./provider.ts";',
-						`export { inDirectory, removeFiles } from ${JSON.stringify(join(plugin, "runtime.ts"))};`,
+						`export { removeFiles } from ${JSON.stringify(join(plugin, "runtime.ts"))};`,
+						...(facet === "worker" ? [`export * from ${JSON.stringify(directories)};`] : []),
 					].join("\n"),
 					resolveDir: source,
 					loader: "ts",
@@ -91,7 +101,7 @@ export async function bundle(): Promise<void> {
 					INERT_MCP: JSON.stringify(inertMcp),
 				},
 				inject: [join(plugin, "runtime.ts")],
-				plugins: [piAi(facet)],
+				plugins: [roamsOwn(facet)],
 				logLevel: "warning",
 			}),
 		),

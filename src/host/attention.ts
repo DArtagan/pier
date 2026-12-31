@@ -117,9 +117,18 @@ export function readToSend(shown: {
 	return newest;
 }
 
-/** The pane's title: `#24 Re-encode the Robin Hood discs ◆`, the mark only when it has a state. */
-export function paneTitle(number: number | undefined, name: string | undefined, state: ConversationState | undefined) {
-	const parts = [`#${number ?? "?"}`, ...(name === undefined || name === "" ? [] : [name])];
+/**
+ * The pane's title: `#24 Re-encode the Robin Hood discs ◆`, the mark only when it has a
+ * state. A `null` number is that of a conversation known by its name alone.
+ */
+export function paneTitle(
+	number: number | undefined | null,
+	name: string | undefined,
+	state: ConversationState | undefined,
+) {
+	const named = name === undefined || name === "" ? [] : [name];
+	const parts = number === null ? [...named] : [`#${number ?? "?"}`, ...named];
+	if (parts.length === 0) parts.push("new session");
 	if (state !== undefined) parts.push(STATE_MARKS[state]);
 	return parts.join(" ");
 }
@@ -137,17 +146,20 @@ export function ringsFor(before: ConversationState | undefined, after: Conversat
 export const BELL = "\x07";
 
 /**
- * Set the tmux pane option `@pier-conversation` to `number`, or unset it, when the client
+ * Set the tmux pane option `@pier-conversation` to `conversation` (its number, or `roam`), or unset it, when the client
  * runs in tmux: dotfiles' `automatic-rename-format` names a window after a pier pane's
  * title only where it's set. Outside tmux, nothing. Fails quietly: a window's name is a nicety.
  */
-export function tellTmux(number: number | undefined, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+export function tellTmux(
+	conversation: number | string | undefined,
+	env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
 	const pane = env.TMUX_PANE;
 	if (env.TMUX === undefined || env.TMUX === "" || pane === undefined || pane === "") return Promise.resolve();
 	const args =
-		number === undefined
+		conversation === undefined
 			? ["set-option", "-p", "-u", "-t", pane, "@pier-conversation"]
-			: ["set-option", "-p", "-t", pane, "@pier-conversation", String(number)];
+			: ["set-option", "-p", "-t", pane, "@pier-conversation", String(conversation)];
 	return new Promise((resolve) => {
 		execFile("tmux", args, { timeout: 2000 }, () => resolve());
 	});

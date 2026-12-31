@@ -5,13 +5,16 @@
 //   pier resume <n>      attach to conversation #<n>
 //   pier list [--all]    conversations here (or everywhere), newest first
 //   pier daemon          run the daemon in the foreground
+//   pier roam …          the same client on this host's Pi Roam, in place of the daemon:
+//                        `new`, `resume [words of its name]`, `list [--all]`, or continue here
 //   pier restore         with the daemon stopped, put back the store as it was before the
 //                        last upgrade this pier can read (after going back to an older pier)
 // The client runs fullscreen; `--tui-mode regular` keeps the terminal's scrollback, as in pi.
 // The socket is $PIER_SOCKET, or $XDG_RUNTIME_DIR/pier/pier.sock. The daemon reads its
 // configuration from $PIER_CONFIG, or $XDG_CONFIG_HOME/pier/config.yaml (config.ts): the
 // model, the skills it offers beside each project's own, and what tools run with.
-import { mkdir } from "node:fs/promises";
+// `pier roam` finds Roam by its data directory: $PIER_ROAM_DIR, or the default Pi's.
+import { mkdir, realpath } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { ModelRuntime, SettingsManager } from "@earendil-works/pi-coding-agent";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
@@ -20,9 +23,10 @@ import { Credentials } from "../layer/credentials.ts";
 import { BASE_VARIABLES, loginShell, probeLoginEnvironment } from "../layer/environment.ts";
 import { createPrompt } from "../layer/prompt.ts";
 import { createSkills } from "../layer/skills.ts";
-import { PierClient } from "./client.ts";
-import { listLines } from "./commands.ts";
+import { daemonBackend, PierClient } from "./client.ts";
+import { byName, listLines } from "./commands.ts";
 import { configPath, credentialsOf, describeConfig, readConfig } from "./config.ts";
+import type { Backend } from "./connection.ts";
 import { daemonAnswers, startDaemon } from "./daemon.ts";
 import { defaultMaxTurns, defaultModel, defaultThinkingLevel } from "./defaults.ts";
 import { skillPaths, socketPath, stateDir } from "./paths.ts";
@@ -30,7 +34,8 @@ import type { AttachTarget } from "./protocol.ts";
 import { backupBeforeUpgrade, newerStoreHint, restore, upgradeLine } from "./store-backup.ts";
 import { runTui, type TuiMode, takeTuiMode } from "./tui.ts";
 
-const USAGE = "usage: pier [--tui-mode fullscreen|regular] [new | resume <number> | list [--all] | daemon | restore]";
+const USAGE = `usage: pier [--tui-mode fullscreen|regular] [new | resume <number> | list [--all] | daemon | restore]
+       pier [--tui-mode fullscreen|regular] roam [new | resume [words of its name] | list [--all]]`;
 
 async function main(argv: string[]): Promise<number> {
 	const taken = takeTuiMode(argv);
@@ -39,7 +44,8 @@ async function main(argv: string[]): Promise<number> {
 		return 2;
 	}
 	const [command, ...rest] = taken.rest;
-	const attach = (target: AttachTarget) => attachTui(target, taken.mode);
+	const attach = async (target: AttachTarget) =>
+		attachTui({ backend: daemonBackend(await reachable()), target, mode: taken.mode });
 	switch (command) {
 		case undefined:
 			return attach({ kind: "continue" });
@@ -55,6 +61,8 @@ async function main(argv: string[]): Promise<number> {
 		}
 		case "list":
 			return list(rest.includes("--all"));
+		case "roam":
+			return roam(rest, taken.mode);
 		case "daemon":
 			return daemon();
 		case "restore":
@@ -69,16 +77,64 @@ async function main(argv: string[]): Promise<number> {
 	}
 }
 
-async function attachTui(target: AttachTarget, mode: TuiMode): Promise<number> {
+async function attachTui(
+	shown: { backend: Backend; target: AttachTarget; mode: TuiMode; resume?: boolean },
+	cwd = process.cwd(),
+): Promise<number> {
 	// pi's own settings, read only: its theme, and whether thinking starts hidden.
-	const settings = SettingsManager.create(process.cwd());
-	return runTui({
-		mode,
-		settings,
-		socketPath: await reachable(),
-		target,
-		cwd: process.cwd(),
-	});
+	return runTui({ ...shown, settings: SettingsManager.create(process.cwd()), cwd });
+}
+
+/** `pier roam`: the client on this host's Pi Roam. */
+async function roam([command, ...rest]: string[], mode: TuiMode): Promise<number> {
+	// Loaded for this alone: the rest of pier needs nothing of Roam's.
+	const [{ RoamBackend }, { RoamClient }, { roamDir }] = await Promise.all([
+		import("./roam.ts"),
+		import("../layer/roam/client.ts"),
+		import("../layer/roam/sign-in.ts"),
+	]);
+	const backend = new RoamBackend(() => RoamClient.signIn(roamDir(), join(stateDir(), "roam-tokens.json")));
+	// As Roam spells a folder, its links resolved.
+	const cwd = await realpath(process.cwd());
+	const attach = async (target: AttachTarget, resume = false) => {
+		const code = await attachTui({ backend, target, mode, resume }, cwd);
+		for (const text of backend.unsent) console.error(`pier: Roam didn't confirm this message: ${text}`);
+		return code;
+	};
+	switch (command) {
+		case undefined:
+			return attach({ kind: "continue" });
+		case "new":
+			return attach({ kind: "new" });
+		case "resume": {
+			const words = rest.join(" ");
+			if (words === "") return attach({ kind: "new" }, true);
+			const found = byName(await sessions(backend), words);
+			const [only] = found;
+			if (only !== undefined && found.length === 1) return attach({ kind: "number", number: only.number });
+			console.error(only === undefined ? `pier: no session's name has “${words}”` : "pier: more than one has that:");
+			for (const line of listLines(found, true, false)) console.error(line);
+			return 1;
+		}
+		case "list": {
+			const all = rest.includes("--all");
+			const listed = await sessions(backend, all ? undefined : cwd);
+			for (const line of listLines(listed, all, false)) console.log(line);
+			return 0;
+		}
+		default:
+			console.error(USAGE);
+			return 2;
+	}
+}
+
+async function sessions(backend: Backend, cwd?: string) {
+	const connection = await backend.connect();
+	try {
+		return (await connection.request("list", cwd === undefined ? {} : { cwd })).conversations;
+	} finally {
+		connection.close();
+	}
 }
 
 async function list(all: boolean): Promise<number> {

@@ -2,23 +2,13 @@
 // `claude -p` on Claude Code's own login, and pi runs the tools. It's a plain pi-ai
 // provider, so it needs no shim on Durable. It ships TypeScript, which Node won't strip
 // under node_modules, so it's loaded with jiti, as pi loads it.
-import { AsyncLocalStorage } from "node:async_hooks";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import type { Context as ChordContext } from "@earendil-works/chord/context";
-import type { Provider, SimpleStreamOptions } from "@earendil-works/pi-ai";
+import type { Provider } from "@earendil-works/pi-ai";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import {
-	AgentDoc,
-	CompactionTask,
-	defineExtension,
-	type Extension,
-	GenerationTask,
-	type HookApi,
-	hook,
-	ProviderDoc,
-} from "@earendil-works/pi-durable";
+import { AgentDoc, type Extension } from "@earendil-works/pi-durable";
 import { createJiti } from "jiti";
+import { conversationDirectories, inConversationDirectories, requestDirectory } from "./claude-code-directories.ts";
 
 /** Its provider id: models are `claude-code/<model>`. */
 export const CLAUDE_CODE_PROVIDER = "claude-code";
@@ -35,7 +25,24 @@ export async function loadClaudeCodeProvider(): Promise<Provider> {
 	const { createClaudeCodeProvider } = await jiti.import<{ createClaudeCodeProvider: () => Provider }>(
 		join(dir, "src/provider.ts"),
 	);
-	return inConversationDirectories(createClaudeCodeProvider());
+	scopeCwd();
+	return inConversationDirectories(countingAnswers(createClaudeCodeProvider()));
+}
+
+/** How many times Claude Code has been asked for its models, and answered. */
+let answers = 0;
+
+/** `provider`, which counts its answers: pi says nothing of a refresh that never asked. */
+function countingAnswers(provider: Provider): Provider {
+	const refreshModels = provider.refreshModels?.bind(provider);
+	if (refreshModels === undefined) return provider;
+	return {
+		...provider,
+		refreshModels: async (context) => {
+			await refreshModels(context);
+			if (context.allowNetwork && !context.signal.aborted) answers += 1;
+		},
+	};
 }
 
 /**
@@ -49,73 +56,46 @@ export async function loadClaudeCodeProvider(): Promise<Provider> {
  * its output has ended, so an exit that comes first is never heard, and the discovery
  * waits for good (its own 20-second timer sees the process gone, and does nothing). It
  * happened to 4 of 160 discoveries run 16 at a time, none of 160 run one by one.
+ *
+ * Asked twice if need be. Registering the provider starts a refresh of pi's own, which nothing
+ * can wait for, and of two refreshes of a provider pi ends the earlier, without an error. On a
+ * busy machine that can be this one, and the daemon then refused to start: the default model
+ * was one only Claude Code knew. There's one such refresh, so a second question is answered.
  */
 export async function refreshClaudeCodeModels(models: ModelRuntime, deadlineMs = 30_000): Promise<string | undefined> {
-	const { aborted, errors } = await models.refresh({
-		providers: [CLAUDE_CODE_PROVIDER],
-		allowNetwork: true,
-		signal: AbortSignal.timeout(deadlineMs),
-	});
-	// An aborted refresh reports no error of its own.
-	if (aborted) return `no answer within ${deadlineMs / 1000} s`;
-	return errors.get(CLAUDE_CODE_PROVIDER)?.message;
+	const signal = AbortSignal.timeout(deadlineMs);
+	const before = answers;
+	for (let tries = 0; tries < 2; tries++) {
+		// biome-ignore lint/performance/noAwaitInLoops: the second only if the first wasn't asked
+		const { aborted, errors } = await models.refresh({
+			providers: [CLAUDE_CODE_PROVIDER],
+			allowNetwork: true,
+			signal,
+		});
+		// An aborted refresh reports no error of its own.
+		if (aborted) return `no answer within ${deadlineMs / 1000} s`;
+		const error = errors.get(CLAUDE_CODE_PROVIDER);
+		if (error !== undefined) return error.message;
+		if (answers > before) return undefined;
+	}
+	return "pi ended the question twice, for refreshes of its own";
 }
 
-// Claude Code tells the model its working directory, as the "primary working directory"
-// of its environment block, and pi-claude-code starts it in `process.cwd()`. That's right
-// in pi, one session per process, and wrong in a daemon that serves conversations in many
-// directories: Claude saw the daemon's directory and the conversation's disagree. Nothing
-// in a pi-ai request carries a directory, so pier remembers each conversation's, by its
-// provider session id, and runs each request in a scope where `process.cwd()` answers it.
-// Outside those scopes it answers as always. A provider option for this, upstream, would
-// replace all of it.
-
-/** Provider session id -> the conversation's directory. */
-const directories = new Map<string, string>();
-const scope = new AsyncLocalStorage<string>();
 let cwdScoped = false;
 
-function scopeCwd(): void {
+/**
+ * Have `process.cwd()` answer the conversation's directory inside a request, which is where
+ * pi-claude-code starts Claude Code (claude-code-directories.ts). Elsewhere it answers as always.
+ */
+export function scopeCwd(): void {
 	if (cwdScoped) return;
 	cwdScoped = true;
 	const real = process.cwd.bind(process);
-	process.cwd = () => scope.getStore() ?? real();
-}
-
-/** `provider`, with each request run in its conversation's directory. Exported for the tests. */
-export function inConversationDirectories(provider: Provider): Provider {
-	scopeCwd();
-	const within = <T>(options: SimpleStreamOptions | undefined, run: () => T): T => {
-		const directory = options?.sessionId === undefined ? undefined : directories.get(options.sessionId);
-		return directory === undefined ? run() : scope.run(directory, run);
-	};
-	return new Proxy(provider, {
-		get(target, key) {
-			const value: unknown = Reflect.get(target, key, target);
-			if (typeof value !== "function") return value;
-			if (key === "stream" || key === "streamSimple") {
-				return (...args: unknown[]) =>
-					within(args[2] as SimpleStreamOptions | undefined, () => value.apply(target, args));
-			}
-			return value.bind(target);
-		},
-	});
-}
-
-/** Record the directory of the conversation a request is for, before the request. */
-async function remember(api: HookApi, context: ChordContext): Promise<undefined> {
-	const provider = await api.snapshot(ProviderDoc, api.conversationId, context);
-	const agent = await api.snapshot(AgentDoc, api.conversationId, context);
-	if (provider !== undefined && agent?.cwd !== undefined) directories.set(provider.sessionId, agent.cwd);
-	return undefined;
+	process.cwd = () => requestDirectory(real);
 }
 
 /** Tells the provider each conversation's directory. Install it wherever pi-claude-code runs. */
-export const ConversationDirectories: Extension = defineExtension({
-	name: "pier.conversation-directories",
-	hooks: [
-		hook(GenerationTask, { beforeRequest: (_request, api, context) => remember(api, context) }),
-		// A summary can be a conversation's first request in this process.
-		hook(CompactionTask, { beforeCompact: (_compaction, api, context) => remember(api, context) }),
-	],
-});
+export const ConversationDirectories: Extension = conversationDirectories(
+	"pier.conversation-directories",
+	async (api, context) => (await api.snapshot(AgentDoc, api.conversationId, context))?.cwd,
+);

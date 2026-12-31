@@ -54,6 +54,15 @@ values redacted from output. This moves it, and doesn't redesign it.
   `todos/roam-agent-terminals.md` is how they come back.
 - **MCP servers run as programs, git for the Changes pane, `"!command"` keys:** the
   server's variables. The service's clean environment is the guard (`roam.md`, step 1).
+- **Roam itself, as its owner.** An agent's `bash` runs as Will, and Roam trusts every process of
+  his: it can ask the server's private socket for an owner link, or read the token `pier roam`
+  keeps (`roam-tokens.json`, in pier's state directory), and then do in Roam all its owner may:
+  other sessions, settings, plugins, this contract's own switches. Leaving variables out
+  doesn't touch it, nor does ending pier's sign-in, since the socket gives another. pier's file
+  adds a second way in, not more power. Only isolation closes it: a `bash` that can't reach
+  the socket or the file. Until then it's to be written down, beside README's "Variables
+  aren't a boundary", and shown by the checks (plan step 7). Read in Roam's source
+  (`plugins/sign-in/owner.ts`, 1.12.0), not tried from a session.
 - **Other machines:** the contract is this machine's. In a session on an SSH host the
   plugin must leave the environment alone, since this host's `PATH` means nothing there.
 
@@ -65,6 +74,25 @@ one daemon:
 - *Session worker:* the tool, and direnv for the session's folder.
 - A token's value crosses from server to worker for each call. To check: that it's never
   stored or logged on the way (Chord's outbox, telemetry).
+
+**The folder is the key to all of it** (`docs/principles.md`, section 4). Raised by Will on
+2026-12-30, when Claude had put the parent folder in place of one that was gone: *"Consider the
+future case of environments and credentials. This could potentially leak badly."* So:
+
+- A folder that's gone gets no environment and no credential, and every tool of ours is
+  refused there. The Claude Code plugin already ends such a session's requests; this plugin
+  checks for itself, since another provider wouldn't.
+- **Grants go by path alone,** in pier too (`grants`, `credentials.ts`). A folder made later at
+  the path of one that's gone, a new worktree or another project, inherits what was granted
+  there, and what a session there may use. To design: whether a grant also names what the
+  folder is (its repository, say).
+- **Moving a session is a person's act,** `/cd <folder>`: it says what the session would gain and
+  lose (the project's environment, the credentials by name) before it does it. Decided by
+  Will, 2026-12-30: *"do A now and C later"*, A being the refusal and C this. pier's design of
+  `/cd` is in `todos/environment.md`; Roam's part is `moveLocation`, and its page can already
+  move a session without asking any of it.
+- In a session on another machine the Claude Code plugin has Claude told the server's home
+  folder (`roam-later.md`): a folder nobody chose. To be put right with the rest.
 
 **The code.** `environment.ts` mixes what knows nothing of Durable (the login shell,
 direnv and its cache, worktrees' `.envrc`) with what does (the tool, the hook, the prompt
@@ -81,7 +109,8 @@ sections). A Roam plugin may bundle the first and must take the second's pieces 
 4. Credentials: tokens, the SSH agent, redaction. Test that the value is in no store file.
 5. The policy (`pi.json`) that switches off Roam's `bash`, the hook that blocks the agents'
    terminal tools, and a test that fails if either is back.
-6. `scripts/environment/`'s checks, run against Roam: the keep-out list and what a tool
+6. `/cd` in `pier roam`, as above.
+7. `scripts/environment/`'s checks, run against Roam: the keep-out list and what a tool
    can still reach.
 
 Carry over with it, as Roam settings the plugin gives (`HarnessSettings`):

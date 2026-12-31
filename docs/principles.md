@@ -87,7 +87,7 @@ when they were made, are in `docs/history.md`.
   it, and then:
   - keep the workaround in one place;
   - say in its comment that it's a workaround, and what upstream change would replace
-    it (as `src/layer/claude-code.ts` does for Claude Code's directory);
+    it (as `src/layer/claude-code-directories.ts` does for Claude Code's directory);
   - offer to raise the gap upstream. Raising it is outward-facing, so ask Will first.
 - **No patched or forked dependencies** where a contained workaround will do. A
   patched npm package complicates packaging, and a fork is one more thing to keep up.
@@ -124,6 +124,12 @@ when they were made, are in `docs/history.md`.
   - Each conversation's tools run with the environment contract's variables only
     (README, "The environment tools run with"): an allowlist, never a pane's
     environment.
+- **A conversation's directory is chosen by a person, and nothing stands in for it.** What a
+  conversation may use follows from its directory: the project's environment, its
+  instructions and skills, and the credentials granted there. So a directory guessed at is
+  access guessed at. When it's gone, as a removed worktree is, requests and new conversations
+  are refused, with why: never moved to the directory above, the home directory or the
+  server's. A person moves a conversation, and sees what it gains by it.
 - **Use what the environment already has** instead of building equivalents: Nix and
   devenv, systemd (for supervision and the cgroup kill), tmux, SSH.
 - **Few dependencies, all pinned, all fetchable without git or SSH:** tarballs, not

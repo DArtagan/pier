@@ -210,15 +210,16 @@ describe("Claude Code's models", () => {
 		assert.equal((await models()).length, 2);
 	});
 
-	it("are given up on past the deadline", { timeout: 60_000 }, async () => {
+	it("are given up on past the plugin's own deadline", async () => {
+		// A second of it, in this copy: pi-claude-code's own, 20 s, would come before the plugin's 30.
+		const edited = join(dir, "claude-code", "server.ts");
+		const source = await readFile(edited, "utf8");
+		const shortened = source.replace("DEADLINE_MS = 30_000;", "DEADLINE_MS = 1_000;");
+		assert.notEqual(shortened, source);
+		await writeFile(edited, shortened);
 		await behave("silent");
 		await start();
-		// Its own 20 seconds, or the plugin's 30.
-		await asOwner(async (ctx) => {
-			const { problem: said } = await claude(ctx);
-			for (let tries = 0; tries < 350 && said.value === ""; tries++) await sleep(100);
-			assert.match(said.value, /timed out|no answer within/u);
-		});
+		await problem(/claude gave no answer within 1 s/u);
 	});
 });
 
@@ -231,6 +232,21 @@ describe("a session on Claude Code", () => {
 		assert.equal(answer.errorMessage, undefined);
 		assert.equal(textOf(answer), `cwd=${folder} model=opus`);
 		assert.notEqual(folder, homedir());
+	});
+
+	it("asks Claude nothing once its folder is removed, and goes on when it's back", async () => {
+		await start();
+		await models();
+		const at = await session();
+		// Its Claude Code is warm, and would answer without being started again.
+		await ask(at, "hello");
+		await rm(folder, { recursive: true });
+		const refused = await ask(at, "where are you?");
+		assert.equal(refused.stopReason, "error");
+		assert.ok(refused.errorMessage?.includes(`the working directory is gone: ${folder}.`), refused.errorMessage);
+		assert.equal(textOf(refused), "");
+		await mkdir(folder);
+		assert.equal(textOf(await ask(at, "and now?")), `cwd=${folder} model=opus`);
 	});
 
 	it("is on the model pi.json names, when it names none", async () => {
@@ -294,7 +310,7 @@ describe("a session on Claude Code", () => {
 		const edited = join(dir, "claude-code", "worker.ts");
 		// A change of code: a comment alone builds the same script, and nothing is reloaded.
 		const source = await readFile(edited, "utf8");
-		const changed = source.replace('name: "pier.claude-code"', 'name: "pier.claude-code-edited"');
+		const changed = source.replace('("pier.claude-code",', '("pier.claude-code-edited",');
 		assert.notEqual(changed, source);
 		await writeFile(edited, changed);
 		await until(server.plugins, ({ dirty }) => dirty.length > 0, within("the edit", context));
