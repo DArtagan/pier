@@ -54,6 +54,15 @@ values redacted from output. This moves it, and doesn't redesign it.
   `todos/roam-agent-terminals.md` is how they come back.
 - **MCP servers run as programs, git for the Changes pane, `"!command"` keys:** the
   server's variables. The service's clean environment is the guard (`roam.md`, step 1).
+- **Roam itself, as its owner.** An agent's `bash` runs as Will, and Roam trusts every process of
+  his: it can ask the server's private socket for an owner link, or read the token `pier roam`
+  keeps (`roam-tokens.json`, in pier's state directory), and then do in Roam all its owner may:
+  other sessions, settings, plugins, this contract's own switches. Leaving variables out
+  doesn't touch it, nor does ending pier's sign-in, since the socket gives another. pier's file
+  adds a second way in, not more power. Only isolation closes it: a `bash` that can't reach
+  the socket or the file. Until then it's to be written down, beside README's "Variables
+  aren't a boundary", and shown by the checks (plan step 7). Read in Roam's source
+  (`plugins/sign-in/owner.ts`, 1.12.0), not tried from a session.
 - **Other machines:** the contract is this machine's. In a session on an SSH host the
   plugin must leave the environment alone, since this host's `PATH` means nothing there.
 
